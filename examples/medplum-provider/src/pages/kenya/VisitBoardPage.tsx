@@ -1,0 +1,271 @@
+// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
+// SPDX-License-Identifier: Apache-2.0
+import { Badge, Button, Card, Group, Loader, SegmentedControl, Stack, Table, Text, Title } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
+import { showNotification } from '@mantine/notifications';
+import type { WithId } from '@medplum/core';
+import { calculateAge, formatHumanName, normalizeErrorString } from '@medplum/core';
+import type { Bundle, Encounter, Patient } from '@medplum/fhirtypes';
+import { Document, useMedplum } from '@medplum/react';
+import { IconSearch } from '@tabler/icons-react';
+import type { JSX } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router';
+import { getKenyaStaffRole, KenyaListFields } from '../../components/kenya/kenyaRoleMenu';
+import type { VisitStage } from '../../utils/visits';
+import {
+  canTakeNextStep,
+  formatWaitingTime,
+  getVisitStage,
+  isOnTodaysBoard,
+  moveVisit,
+  OpenVisitStatuses,
+  VisitStages,
+} from '../../utils/visits';
+
+/** Roles that read the clinical record, so a row opens the visit chart (others open the patient). */
+const ClinicalRoles = ['nurse', 'clinician', 'laboratory', 'department', 'pharmacy'];
+const RefreshMs = 30_000;
+const PatientListPath = `/Patient?_count=20&_sort=-_lastUpdated&_fields=${KenyaListFields.Patient}`;
+
+interface VisitRow {
+  readonly encounter: WithId<Encounter>;
+  readonly patient?: Patient;
+  readonly stage: VisitStage;
+}
+
+/**
+ * Today's visits: every patient in the facility and where they are in the visit (booked, waiting for
+ * triage, waiting for clinician, with clinician). The landing page for front desk, nurses and
+ * clinicians. Each row offers the next step the signed-in role may take.
+ * @returns The visit board page.
+ */
+export function VisitBoardPage(): JSX.Element {
+  const medplum = useMedplum();
+  const navigate = useNavigate();
+  const role = getKenyaStaffRole(medplum.getUserConfiguration());
+  const isPhone = useMediaQuery('(max-width: 48em)');
+  const [rows, setRows] = useState<VisitRow[]>();
+  const [filter, setFilter] = useState<string>(defaultFilter(role));
+  const [busy, setBusy] = useState<string>();
+
+  const load = useCallback(async (): Promise<void> => {
+    const bundle = await medplum.search(
+      'Encounter',
+      { status: OpenVisitStatuses.join(','), _include: 'Encounter:subject', _count: '200', _sort: 'date' },
+      { cache: 'no-cache' }
+    );
+    setRows(toRows(bundle));
+  }, [medplum]);
+
+  useEffect(() => {
+    load().catch((err) => showNotification({ color: 'red', message: normalizeErrorString(err) }));
+    const timer = setInterval(() => load().catch(console.error), RefreshMs);
+    return () => clearInterval(timer);
+  }, [load]);
+
+  const open = (row: VisitRow): void => {
+    const patientId = row.patient?.id;
+    if (!patientId) {
+      return;
+    }
+    const clinical = !role || ClinicalRoles.includes(role);
+    navigate(clinical ? `/Patient/${patientId}/Encounter/${row.encounter.id}` : `/Patient/${patientId}`)?.catch(
+      console.error
+    );
+  };
+
+  const takeNextStep = async (row: VisitRow): Promise<void> => {
+    const next = row.stage.next;
+    if (!next) {
+      return;
+    }
+    setBusy(row.encounter.id);
+    try {
+      await moveVisit(medplum, row.encounter, next.status);
+      showNotification({ color: 'green', message: `${patientName(row)}: ${next.label.toLowerCase()} done` });
+      await load();
+      if (next.status === 'in-progress') {
+        open(row);
+      }
+    } catch (err) {
+      showNotification({ color: 'red', message: normalizeErrorString(err) });
+    } finally {
+      setBusy(undefined);
+    }
+  };
+
+  const shown = (rows ?? []).filter((r) => filter === 'all' || r.stage.status === filter);
+  const counts = new Map(VisitStages.map((s) => [s.status, (rows ?? []).filter((r) => r.stage === s).length]));
+
+  return (
+    <Document>
+      <Stack gap="md">
+        <Group justify="space-between">
+          <Title order={2}>Today&apos;s visits</Title>
+          <Button variant="light" leftSection={<IconSearch size={16} />} onClick={() => navigate(PatientListPath)?.catch(console.error)}>
+            Find patient to check in
+          </Button>
+        </Group>
+
+        <SegmentedControl
+          fullWidth={isPhone}
+          orientation={isPhone ? 'vertical' : 'horizontal'}
+          value={filter}
+          onChange={setFilter}
+          data={[
+            { value: 'all', label: `All (${rows?.length ?? 0})` },
+            ...VisitStages.map((s) => ({ value: s.status, label: `${s.label} (${counts.get(s.status) ?? 0})` })),
+          ]}
+        />
+
+        {!rows && <Loader />}
+        {rows && shown.length === 0 && (
+          <Text c="dimmed">
+            No patients here yet. Front desk checks patients in from their record (Find patient → Check in).
+          </Text>
+        )}
+
+        {isPhone ? (
+          <Stack gap="sm">
+            {shown.map((row) => (
+              <Card key={row.encounter.id} withBorder padding="sm" onClick={() => open(row)}>
+                <Group justify="space-between" wrap="nowrap">
+                  <Stack gap={2}>
+                    <Text fw={600}>{patientName(row)}</Text>
+                    <Text size="sm" c="dimmed">
+                      {patientDetails(row)}
+                    </Text>
+                  </Stack>
+                  <Stack gap={4} align="flex-end">
+                    <Badge color={row.stage.color}>{row.stage.label}</Badge>
+                    <Text size="sm">{formatWaitingTime(row.encounter)}</Text>
+                  </Stack>
+                </Group>
+                <NextStepButton row={row} role={role} busy={busy} onClick={takeNextStep} fullWidth />
+              </Card>
+            ))}
+          </Stack>
+        ) : (
+          shown.length > 0 && (
+            <Table highlightOnHover verticalSpacing="sm">
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>Patient</Table.Th>
+                  <Table.Th>Visit</Table.Th>
+                  <Table.Th>Stage</Table.Th>
+                  <Table.Th>Waiting</Table.Th>
+                  <Table.Th />
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {shown.map((row) => (
+                  <Table.Tr key={row.encounter.id} style={{ cursor: 'pointer' }} onClick={() => open(row)}>
+                    <Table.Td>
+                      <Text fw={600}>{patientName(row)}</Text>
+                      <Text size="sm" c="dimmed">
+                        {patientDetails(row)}
+                      </Text>
+                    </Table.Td>
+                    <Table.Td>{row.encounter.type?.[0]?.text ?? row.encounter.type?.[0]?.coding?.[0]?.display}</Table.Td>
+                    <Table.Td>
+                      <Badge color={row.stage.color}>{row.stage.label}</Badge>
+                    </Table.Td>
+                    <Table.Td>{formatWaitingTime(row.encounter)}</Table.Td>
+                    <Table.Td>
+                      <NextStepButton row={row} role={role} busy={busy} onClick={takeNextStep} />
+                    </Table.Td>
+                  </Table.Tr>
+                ))}
+              </Table.Tbody>
+            </Table>
+          )
+        )}
+      </Stack>
+    </Document>
+  );
+}
+
+interface NextStepButtonProps {
+  readonly row: VisitRow;
+  readonly role: string | undefined;
+  readonly busy: string | undefined;
+  readonly onClick: (row: VisitRow) => Promise<void>;
+  readonly fullWidth?: boolean;
+}
+
+function NextStepButton({ row, role, busy, onClick, fullWidth }: NextStepButtonProps): JSX.Element | null {
+  if (!row.stage.next || !canTakeNextStep(row.stage, role)) {
+    return null;
+  }
+  return (
+    <Button
+      size="xs"
+      mt={fullWidth ? 'sm' : undefined}
+      fullWidth={fullWidth}
+      loading={busy === row.encounter.id}
+      disabled={!!busy}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick(row).catch(console.error);
+      }}
+    >
+      {row.stage.next.label}
+    </Button>
+  );
+}
+
+/**
+ * Each role starts on the stage it works: nurses on triage, clinicians on their waiting list.
+ * @param role - The Kenya staff role code, if any.
+ * @returns The stage filter to start on.
+ */
+function defaultFilter(role: string | undefined): string {
+  if (role === 'nurse') {
+    return 'arrived';
+  }
+  if (role === 'clinician') {
+    return 'triaged';
+  }
+  return 'all';
+}
+
+function toRows(bundle: Bundle): VisitRow[] {
+  const patients = new Map<string, Patient>();
+  for (const entry of bundle.entry ?? []) {
+    if (entry.resource?.resourceType === 'Patient') {
+      patients.set(`Patient/${entry.resource.id as string}`, entry.resource);
+    }
+  }
+  const rows: VisitRow[] = [];
+  for (const entry of bundle.entry ?? []) {
+    const encounter = entry.resource;
+    if (encounter?.resourceType !== 'Encounter' || !isOnTodaysBoard(encounter)) {
+      continue;
+    }
+    const stage = getVisitStage(encounter.status);
+    if (stage) {
+      const ref = encounter.subject?.reference;
+      rows.push({ encounter: encounter as WithId<Encounter>, patient: ref ? patients.get(ref) : undefined, stage });
+    }
+  }
+  return rows;
+}
+
+function patientName(row: VisitRow): string {
+  const name = row.patient?.name?.[0];
+  return name ? formatHumanName(name) : (row.encounter.subject?.display ?? 'Unknown patient');
+}
+
+function patientDetails(row: VisitRow): string {
+  const p = row.patient;
+  if (!p) {
+    return '';
+  }
+  return [p.gender, p.birthDate ? ageText(p.birthDate) : undefined].filter(Boolean).join(' · ');
+}
+
+function ageText(birthDate: string): string {
+  const { years, months } = calculateAge(birthDate);
+  return years >= 2 ? `${years} y` : `${months} mo`;
+}

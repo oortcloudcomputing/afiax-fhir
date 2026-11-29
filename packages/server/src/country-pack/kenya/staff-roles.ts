@@ -108,15 +108,19 @@ function clinical(...writable: string[]): AccessPolicyResource[] {
   );
 }
 
-const patients = { name: 'Patients', target: '/Patient?_count=20&_sort=-_lastUpdated' };
+const patients = {
+  name: 'Patients',
+  target: '/Patient?_count=20&_sort=-_lastUpdated&_fields=name,birthDate,gender,identifier,telecom',
+};
 const newPatient = { name: 'New patient', target: '/onboarding' };
 const schedule = { name: 'Schedule', target: '/schedule' };
 const tasks = { name: 'My tasks', target: '/Task?_sort=-_lastUpdated&status=requested,accepted,in-progress' };
 const messages = { name: 'Messages', target: '/Communication?status=in-progress' };
-const visits = { name: 'Visits', target: '/Encounter?_sort=-date&status=arrived,triaged,in-progress' };
-const cover = { name: 'Insurance cover', target: '/Coverage?_sort=-_lastUpdated' };
-const bills = { name: 'Bills', target: '/Invoice?_sort=-date' };
-const claims = { name: 'Claims', target: '/Claim?_sort=-created' };
+/** Today's visit board in the provider app: check-in → triage → clinician. */
+const visits = { name: "Today's visits", target: '/kenya/visits' };
+const cover = { name: 'Insurance cover', target: '/Coverage?_sort=-_lastUpdated&_fields=beneficiary,status,payor,period' };
+const bills = { name: 'Bills', target: '/Invoice?_sort=-date&_fields=subject,status,date,totalGross' };
+const claims = { name: 'Claims', target: '/Claim?_sort=-created&_fields=patient,status,created,insurer,total' };
 const queue = (department: string, name: string): { name: string; target: string } => ({
   name,
   target: `/kenya/queue/${department}`,
@@ -127,7 +131,7 @@ export const KenyaStaffRoles: readonly KenyaStaffRole[] = [
     code: 'front-desk',
     display: 'Front desk',
     description: 'Registers patients, adds SHA cover and starts visits. No access to the clinical record.',
-    menu: [{ title: 'Front desk', link: [patients, newPatient, visits, schedule, cover] }],
+    menu: [{ title: 'Front desk', link: [visits, patients, newPatient, schedule, cover] }],
     resources: [
       ...write('Patient', 'RelatedPerson', 'Person', 'Encounter', 'Appointment', 'Coverage'),
       ...write('CoverageEligibilityRequest', 'CoverageEligibilityResponse', 'Task', 'Communication'),
@@ -139,7 +143,7 @@ export const KenyaStaffRoles: readonly KenyaStaffRole[] = [
     code: 'nurse',
     display: 'Nurse',
     description: 'Triage, vital signs, nursing notes and medicines given. Reads orders but does not prescribe.',
-    menu: [{ title: 'Nursing', link: [patients, visits, tasks, messages] }],
+    menu: [{ title: 'Nursing', link: [visits, patients, tasks, messages] }],
     resources: [
       ...write('Patient', 'RelatedPerson', 'Encounter', 'Appointment', 'Task', 'Communication'),
       ...clinical(
@@ -161,7 +165,7 @@ export const KenyaStaffRoles: readonly KenyaStaffRole[] = [
     code: 'clinician',
     display: 'Clinician',
     description: 'Diagnoses, orders and prescribes. Full clinical record.',
-    menu: [{ title: 'Clinical', link: [patients, newPatient, visits, schedule, tasks, messages] }],
+    menu: [{ title: 'Clinical', link: [visits, patients, newPatient, schedule, tasks, messages] }],
     resources: [
       ...write('Patient', 'RelatedPerson', 'Encounter', 'Appointment', 'Task', 'Communication', 'ChargeItem'),
       ...clinical(...clinicalTypes),
@@ -231,7 +235,7 @@ export const KenyaStaffRoles: readonly KenyaStaffRole[] = [
     display: 'Cashier',
     description:
       'Bills visits, takes payments, submits SHA claims and records SHA remittances. No access to the clinical record.',
-    menu: [{ title: 'Billing', link: [patients, bills, claims, cover] }],
+    menu: [{ title: 'Billing', link: [bills, patients, claims, cover] }],
     resources: [
       ...read('Patient', 'Encounter'),
       ...write('ChargeItem', 'Invoice', 'PaymentNotice', 'Account', 'Claim', 'ClaimResponse', 'Task'),
@@ -247,7 +251,7 @@ export const KenyaStaffRoles: readonly KenyaStaffRole[] = [
     description: 'Manages staff, roles and the facility set-up. Project administrator.',
     admin: true,
     menu: [
-      { title: 'Clinical', link: [patients, visits, schedule] },
+      { title: 'Clinical', link: [visits, patients, schedule] },
       { title: 'Billing', link: [bills, claims] },
       {
         title: 'Admin',

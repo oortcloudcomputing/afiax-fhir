@@ -46,6 +46,23 @@ describe('Kenya patient chart in the provider app', () => {
     expect(kenyaTabs).toEqual(expect.arrayContaining(['Clinical summary', 'Vaccinations', 'National records']));
     expect(kenyaTabs).not.toContain('DoseSpot');
     expect(getPatientPageTabs(undefined).map((t) => t.label)).not.toContain('Clinical summary');
+    expect(kenyaTabs[1]).toBe('Clinical summary');
+  });
+
+  test('a cashier sees only the tabs their access policy allows', () => {
+    const cashierPolicy = {
+      resourceType: 'AccessPolicy' as const,
+      resource: [
+        { resourceType: 'Patient', readonly: true },
+        { resourceType: 'Encounter', readonly: true },
+        { resourceType: 'Task' },
+      ],
+    };
+    const labels = getPatientPageTabs(undefined, true, cashierPolicy).map((t) => t.label);
+    expect(labels).toEqual(expect.arrayContaining(['Timeline', 'Visits', 'Tasks']));
+    expect(labels).not.toContain('Meds');
+    expect(labels).not.toContain('Clinical summary');
+    expect(labels).not.toContain('Edit');
   });
 
   test('the Clinical summary tab shows the Kenya clinical summary', async () => {

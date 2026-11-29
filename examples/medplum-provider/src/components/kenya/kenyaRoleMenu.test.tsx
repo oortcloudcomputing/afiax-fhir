@@ -8,7 +8,7 @@ import { MemoryRouter } from 'react-router';
 import { describe, expect, test, vi } from 'vitest';
 import { App } from '../../App';
 import { act, render, screen } from '../../test-utils/render';
-import { getKenyaRoleMenus, getKenyaStaffRole } from './kenyaRoleMenu';
+import { getKenyaRoleHome, getKenyaRoleMenus, getKenyaStaffRole, upgradeTarget } from './kenyaRoleMenu';
 
 const frontDesk: WithId<UserConfiguration> = {
   resourceType: 'UserConfiguration',
@@ -39,10 +39,27 @@ describe('Kenya role menus', () => {
     const menus = getKenyaRoleMenus(frontDesk);
     expect(menus?.[0].title).toBe('Front desk');
     expect(menus?.[0].links?.map((l) => [l.label, l.href])).toEqual([
-      ['Patients', '/Patient?_count=20'],
+      ['Patients', '/Patient?_count=20&_fields=name,birthDate,gender,identifier,telecom'],
       ['New patient', '/onboarding'],
       ['Insurance cover', '/Coverage'],
     ]);
+  });
+
+  test('older configurations get the visit board and list columns', () => {
+    expect(upgradeTarget('/Encounter?_sort=-date&status=arrived,triaged,in-progress')).toBe('/kenya/visits');
+    expect(upgradeTarget('/Invoice?_sort=-date')).toBe('/Invoice?_sort=-date&_fields=subject,status,date,totalGross');
+    expect(upgradeTarget('/Patient?_fields=name')).toBe('/Patient?_fields=name');
+    expect(upgradeTarget('/kenya/pharmacy')).toBe('/kenya/pharmacy');
+  });
+
+  test('each role lands on its worklist', () => {
+    const home = (role: string): string | undefined =>
+      getKenyaRoleHome({ resourceType: 'UserConfiguration', option: [{ id: 'kenyaStaffRole', valueString: role }] });
+    expect(home('nurse')).toBe('/kenya/visits');
+    expect(home('pharmacy')).toBe('/kenya/pharmacy');
+    expect(home('laboratory')).toBe('/kenya/queue/laboratory');
+    expect(home('cashier')).toMatch(/^\/Invoice\?/);
+    expect(getKenyaRoleHome(undefined)).toBeUndefined();
   });
 
   test('admin screens link to the admin app, or are left out without its address', () => {

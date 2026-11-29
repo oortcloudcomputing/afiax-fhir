@@ -55,11 +55,64 @@ export function getKenyaRoleMenus(
     .map((menu) => ({
       title: menu.title,
       links: (menu.link ?? []).flatMap((link) => {
-        const href = resolveTarget(link.target ?? '', adminAppUrl);
-        return href ? [{ label: link.name, href, icon: getIcon(link.target ?? '') }] : [];
+        const target = upgradeTarget(link.target ?? '');
+        const href = resolveTarget(target, adminAppUrl);
+        const label = target === VisitBoardPath ? "Today's visits" : link.name;
+        return href ? [{ label, href, icon: getIcon(target) }] : [];
       }),
     }))
     .filter((menu) => menu.links.length > 0);
+}
+
+/** Today's visit board (check-in → triage → clinician). */
+export const VisitBoardPath = '/kenya/visits';
+
+/** The columns a staff list shows when its menu link names none (otherwise only ID and Last updated show). */
+export const KenyaListFields: Record<string, string> = {
+  Patient: 'name,birthDate,gender,identifier,telecom',
+  Invoice: 'subject,status,date,totalGross',
+  Claim: 'patient,status,created,insurer,total',
+  Coverage: 'beneficiary,status,payor,period',
+};
+
+/** Where each Kenya staff role lands after sign-in: the worklist it works from. */
+const KenyaRoleHomes: Record<string, string> = {
+  'front-desk': VisitBoardPath,
+  nurse: VisitBoardPath,
+  clinician: VisitBoardPath,
+  'facility-admin': VisitBoardPath,
+  pharmacy: '/kenya/pharmacy',
+  laboratory: '/kenya/queue/laboratory',
+  department: '/kenya/queue/radiology',
+  cashier: `/Invoice?_sort=-date&_fields=${KenyaListFields.Invoice}`,
+};
+
+/**
+ * Returns the landing page for a Kenya staff role.
+ * @param config - The signed-in user's configuration.
+ * @returns The role's home page, or undefined when the user has no Kenya staff role.
+ */
+export function getKenyaRoleHome(config: UserConfiguration | undefined): string | undefined {
+  const role = getKenyaStaffRole(config);
+  return role ? KenyaRoleHomes[role] : undefined;
+}
+
+/**
+ * Brings menu targets saved in older role configurations up to date: the open-visits search becomes
+ * the visit board, and search lists without columns get the role's columns.
+ * @param target - The menu link target.
+ * @returns The target to link to.
+ */
+export function upgradeTarget(target: string): string {
+  if (target.startsWith('/Encounter?') && target.includes('status=arrived')) {
+    return VisitBoardPath;
+  }
+  const match = /^\/([A-Za-z]+)\?(.*)$/.exec(target);
+  const fields = match ? KenyaListFields[match[1]] : undefined;
+  if (!match || !fields || new URLSearchParams(match[2]).has('_fields')) {
+    return target;
+  }
+  return `${target}&_fields=${fields}`;
 }
 
 function resolveTarget(target: string, adminAppUrl: string | undefined): string | undefined {
@@ -72,6 +125,9 @@ function resolveTarget(target: string, adminAppUrl: string | undefined): string 
 }
 
 function getIcon(target: string): JSX.Element {
+  if (target === VisitBoardPath) {
+    return <IconListCheck />;
+  }
   if (target.startsWith('/kenya/pharmacy')) {
     return <IconPill />;
   }

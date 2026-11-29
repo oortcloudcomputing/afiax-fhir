@@ -8,6 +8,7 @@ import type { JSX } from 'react';
 import { useCallback, useEffect, useState } from 'react';
 import type { Location } from 'react-router';
 import { Outlet, useLocation, useNavigate } from 'react-router';
+import { CheckInBar } from '../../components/kenya/CheckInBar';
 import { DoseSpotPharmacyDialog } from '../../components/pharmacy/DoseSpotPharmacyDialog';
 import { usePatient } from '../../hooks/usePatient';
 import { OrderLabsPage } from '../labs/OrderLabsPage';
@@ -32,7 +33,8 @@ export function PatientPage(): JSX.Element {
   const [outcome, setOutcome] = useState<OperationOutcome>();
   const patient = usePatient({ setOutcome });
   const [isLabsModalOpen, setIsLabsModalOpen] = useState(false);
-  const tabs = getPatientPageTabs(membership, getProjectSettingString(medplum.getProject(), 'countryPack') === 'kenya');
+  const isKenya = getProjectSettingString(medplum.getProject(), 'countryPack') === 'kenya';
+  const tabs = getPatientPageTabs(membership, isKenya, medplum.getAccessPolicy());
   const [currentTab, setCurrentTab] = useState<string>(() => {
     return (getTabFromLocation(location, tabs) ?? tabs[0]).id;
   });
@@ -100,7 +102,7 @@ export function PatientPage(): JSX.Element {
                 setIsLabsModalOpen(true);
               }}
               pharmacyDialogComponent={
-                getProjectSettingString(medplum.getProject(), 'countryPack') === 'kenya'
+                isKenya
                   ? undefined
                   : DoseSpotPharmacyDialog
               }
@@ -109,6 +111,7 @@ export function PatientPage(): JSX.Element {
         </div>
 
         <div className={classes.content}>
+          {isKenya && <CheckInBar patient={patient} />}
           <PatientTabsNavigation tabs={tabs} currentTab={currentTab} onTabChange={onTabChange} />
           <Outlet />
         </div>

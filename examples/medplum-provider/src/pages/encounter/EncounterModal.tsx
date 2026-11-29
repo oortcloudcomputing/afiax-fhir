@@ -12,6 +12,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { usePatient } from '../../hooks/usePatient';
 import { createEncounter } from '../../utils/encounter';
+import { AmbulatoryClass } from '../../utils/visits';
 import classes from './EncounterModal.module.css';
 
 export const EncounterModal = (): JSX.Element => {
@@ -19,20 +20,21 @@ export const EncounterModal = (): JSX.Element => {
   const medplum = useMedplum();
   const patient = usePatient();
   const [isOpen, setIsOpen] = useState(true);
-  const [start, setStart] = useState<Date | undefined>();
-  const [end, setEnd] = useState<Date | undefined>();
-  const [encounterClass, setEncounterClass] = useState<Coding | undefined>();
-  const [planDefinitionData, setPlanDefinitionData] = useState<PlanDefinition | undefined>();
-  const [status, setStatus] = useState<Encounter['status'] | undefined>();
-  const [isLoading, setIsLoading] = useState(false);
-  // Kenya: a KNHTS visit type is required and the care template is optional
+  // Kenya: a KNHTS visit type is required and the care template is optional. The visit starts now,
+  // as an outpatient visit waiting for triage, and the end time is optional (UX baseline card F1).
   const isKenya = getProjectSettingString(medplum.getProject(), 'countryPack') === 'kenya';
+  const [start, setStart] = useState<Date | undefined>(() => (isKenya ? new Date() : undefined));
+  const [end, setEnd] = useState<Date | undefined>();
+  const [encounterClass, setEncounterClass] = useState<Coding | undefined>(isKenya ? AmbulatoryClass : undefined);
+  const [planDefinitionData, setPlanDefinitionData] = useState<PlanDefinition | undefined>();
+  const [status, setStatus] = useState<Encounter['status'] | undefined>(isKenya ? 'arrived' : undefined);
+  const [isLoading, setIsLoading] = useState(false);
   const [visitType, setVisitType] = useState<string | null>(isKenya ? 'OPD-VISIT' : null);
 
   const handleCreateEncounter = async (): Promise<void> => {
     const missingTemplate = !isKenya && !planDefinitionData;
     const missingVisitType = isKenya && !visitType;
-    if (!patient || !encounterClass || !start || !end || !status || missingTemplate || missingVisitType) {
+    if (!patient || !encounterClass || !start || (!end && !isKenya) || !status || missingTemplate || missingVisitType) {
       showNotification({
         color: 'yellow',
         icon: <IconAlertSquareRounded />,
@@ -54,7 +56,8 @@ export const EncounterModal = (): JSX.Element => {
         patient,
         planDefinitionData,
         undefined,
-        type ? [type] : undefined
+        type ? [type] : undefined,
+        isKenya ? status : undefined
       );
       showNotification({ icon: <IconCircleCheck />, title: 'Success', message: 'Encounter created' });
       navigate(`/Patient/${patient.id}/Encounter/${encounter.id}`)?.catch(console.error);
@@ -93,6 +96,7 @@ export const EncounterModal = (): JSX.Element => {
                   name="start"
                   label="Start Time"
                   required={true}
+                  defaultValue={start?.toISOString()}
                   onChange={(value) => {
                     setStart(new Date(value));
                   }}
@@ -101,9 +105,9 @@ export const EncounterModal = (): JSX.Element => {
                 <DateTimeInput
                   name="end"
                   label="End Time"
-                  required={true}
+                  required={!isKenya}
                   onChange={(value) => {
-                    setEnd(new Date(value));
+                    setEnd(value ? new Date(value) : undefined);
                   }}
                 />
 
@@ -112,6 +116,7 @@ export const EncounterModal = (): JSX.Element => {
                   label="Class"
                   binding="http://terminology.hl7.org/ValueSet/v3-ActEncounterCode"
                   required={true}
+                  defaultValue={encounterClass}
                   onChange={setEncounterClass}
                   path="Encounter.type"
                 />
@@ -124,6 +129,7 @@ export const EncounterModal = (): JSX.Element => {
                   binding="http://hl7.org/fhir/ValueSet/encounter-status|4.0.1"
                   maxValues={1}
                   required={true}
+                  defaultValue={status}
                   onChange={(value) => {
                     if (value) {
                       setStatus(value as typeof status);

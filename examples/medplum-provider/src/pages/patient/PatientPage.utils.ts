@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
 // SPDX-License-Identifier: Apache-2.0
-import type { Patient, ProjectMembership } from '@medplum/fhirtypes';
+import { AccessPolicyInteraction, accessPolicySupportsInteraction } from '@medplum/core';
+import type { AccessPolicy, Patient, ProjectMembership, ResourceType } from '@medplum/fhirtypes';
 import { hasDoseSpotIdentifier } from '../../components/utils';
 
 export function patientPathPrefix(patientId: string): string {
@@ -39,15 +40,46 @@ export function getPatientPageTabOrThrow(tabId: string): PatientPageTabInfo {
  * Currently filters out the DoseSpot tab if the user doesn't have DoseSpot access.
  * @param membership - The current user's project membership.
  * @param isKenya - Whether the project uses the Kenya country pack (adds the Kenya tabs, drops DoseSpot).
+ * @param accessPolicy - The user's access policy; tabs for record types it denies are left out, so
+ * staff never meet a "Forbidden" tab. Undefined (admins) shows every tab.
  * @returns Filtered array of patient page tabs.
  */
-export function getPatientPageTabs(membership: ProjectMembership | undefined, isKenya = false): PatientPageTabInfo[] {
+export function getPatientPageTabs(
+  membership: ProjectMembership | undefined,
+  isKenya = false,
+  accessPolicy?: AccessPolicy
+): PatientPageTabInfo[] {
   // DoseSpot is US e-prescribing; Kenya projects get the Kenya tabs instead
   const hasDoseSpot = !isKenya && hasDoseSpotIdentifier(membership);
-  return [
-    ...PatientPageTabs.filter((tab) => tab.id !== 'dosespot' || hasDoseSpot),
-    ...(isKenya ? KenyaPatientPageTabs : []),
-  ];
+  const tabs = isKenya
+    ? // Kenya: the clinical summary comes first, after the timeline (UX baseline: it was the 12th tab)
+      [PatientPageTabs[0], ...KenyaPatientPageTabs, ...PatientPageTabs.slice(1)]
+    : PatientPageTabs;
+  return tabs.filter(
+    (tab) => (tab.id !== 'dosespot' || hasDoseSpot) && (!accessPolicy || isTabAllowed(tab.id, accessPolicy))
+  );
+}
+
+/** The record type each tab reads ('edit' writes the Patient). Tabs not listed are always shown. */
+const TabResourceTypes: Record<string, ResourceType> = {
+  encounter: 'Encounter',
+  tasks: 'Task',
+  meds: 'MedicationRequest',
+  labs: 'ServiceRequest',
+  devices: 'Device',
+  documentreference: 'DocumentReference',
+  careplan: 'CarePlan',
+  message: 'Communication',
+  'kenya-summary': 'AllergyIntolerance',
+  'kenya-immunizations': 'Immunization',
+};
+
+function isTabAllowed(tabId: string, accessPolicy: AccessPolicy): boolean {
+  if (tabId === 'edit') {
+    return accessPolicySupportsInteraction(accessPolicy, AccessPolicyInteraction.UPDATE, 'Patient');
+  }
+  const resourceType = TabResourceTypes[tabId];
+  return !resourceType || accessPolicySupportsInteraction(accessPolicy, AccessPolicyInteraction.SEARCH, resourceType);
 }
 
 /** Kenya projects: the clinical summary, vaccinations and national records (DHA identity, Shared Health Record). */

@@ -25,7 +25,12 @@ import {
 import type { JSX } from 'react';
 import { Suspense, useState } from 'react';
 import { Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router';
-import { getKenyaRoleMenus, getKenyaStaffRole } from './components/kenya/kenyaRoleMenu';
+import {
+  getKenyaRoleHome,
+  getKenyaRoleMenus,
+  getKenyaStaffRole,
+  VisitBoardPath,
+} from './components/kenya/kenyaRoleMenu';
 import { TaskDetailsModal } from './components/tasks/TaskDetailsModal';
 import { hasDoseSpotIdentifier } from './components/utils';
 import { getConfig, getIdleTimeoutMs } from './config';
@@ -51,6 +56,7 @@ import { MarketplaceFacilityPage } from './pages/kenya/MarketplaceFacilityPage';
 import { MarketplaceProfilePage } from './pages/kenya/MarketplaceProfilePage';
 import { HomeReadingsPage } from './pages/kenya/HomeReadingsPage';
 import { VideoVisitsPage } from './pages/kenya/VideoVisitsPage';
+import { VisitBoardPage } from './pages/kenya/VisitBoardPage';
 import { DepartmentQueuePage } from './pages/kenya/DepartmentQueuePage';
 import { OfferRequestsPage } from './pages/kenya/OfferRequestsPage';
 import { PharmacyPage } from './pages/kenya/PharmacyPage';
@@ -114,6 +120,13 @@ export function App(): JSX.Element | null {
     kenyaRoleMenus = [{ links: [{ icon: <IconPill />, label: 'Offer requests', href: '/erx/offers' }] }];
   }
   let home = setupDismissed ? '/Patient?_count=20&_fields=name,email,gender&_sort=-_lastUpdated' : '/getstarted';
+  // Kenya staff land on their role's worklist (visit board, pharmacy, lab queue, bills), never on set-up
+  const kenyaRoleHome = isKenya ? getKenyaRoleHome(medplum.getUserConfiguration()) : undefined;
+  if (kenyaRoleHome) {
+    home = kenyaRoleHome;
+  } else if (isKenya && setupDismissed) {
+    home = VisitBoardPath;
+  }
   if (isNetworkChemist) {
     home = '/erx/offers';
   }
@@ -174,6 +187,7 @@ export function App(): JSX.Element | null {
                       ]
                     : []),
                   { icon: <IconUserPlus />, label: 'New Patient', href: '/onboarding' },
+                  ...(isKenya ? [{ icon: <IconListCheck />, label: "Today's visits", href: VisitBoardPath }] : []),
                   // Kenya staff without a role still reach the department queues
                   ...(isKenya ? [{ icon: <IconListCheck />, label: 'Department queues', href: '/kenya/queue' }] : []),
                   ...(isKenya ? [{ icon: <IconBed />, label: 'Bed board', href: '/kenya/beds' }] : []),
@@ -268,6 +282,7 @@ export function App(): JSX.Element | null {
               {isKenya && <Route path="/kenya/pharmacy/dispense" element={<PharmacyPage />} />}
               {isKenya && <Route path="/kenya/pharmacy/stock" element={<PharmacyPage />} />}
               {isKenya && <Route path="/kenya/pharmacy/counter" element={<PharmacyPage />} />}
+              {isKenya && <Route path={VisitBoardPath} element={<VisitBoardPage />} />}
               {isKenya && <Route path="/kenya/beds" element={<BedBoardPage />} />}
               {isKenya && <Route path="/kenya/bed-referrals" element={<BedReferralsPage />} />}
               {isKenya && <Route path="/kenya/clinic-hours" element={<ClinicHoursPage />} />}

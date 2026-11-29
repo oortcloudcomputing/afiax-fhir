@@ -20,18 +20,19 @@ import type {
 export async function createEncounter(
   medplum: MedplumClient,
   start: Date,
-  end: Date,
+  end: Date | undefined,
   classification: Coding,
   patient: Patient,
   planDefinition: PlanDefinition | undefined,
   schedule?: Schedule,
-  type?: CodeableConcept[]
+  type?: CodeableConcept[],
+  status: Encounter['status'] = 'planned'
 ): Promise<Encounter> {
   const appointment = await medplum.createResource({
     resourceType: 'Appointment',
     status: 'booked',
     start: start.toISOString(),
-    end: end.toISOString(),
+    end: end?.toISOString(),
     participant: [
       {
         actor: createReference(patient),
@@ -46,12 +47,12 @@ export async function createEncounter(
 
   const encounter: Encounter = await medplum.createResource({
     resourceType: 'Encounter',
-    status: 'planned',
-    statusHistory: [],
+    status,
+    statusHistory: status === 'planned' ? [] : [{ status, period: { start: new Date().toISOString() } }],
     classHistory: [],
     class: classification,
     // Visit type (Kenya: KNHTS healthcare facility encounter types) and the visit's times
-    ...(type ? { type, period: { start: start.toISOString(), end: end.toISOString() } } : {}),
+    ...(type ? { type, period: { start: start.toISOString(), end: end?.toISOString() } } : {}),
     subject: createReference(patient),
     appointment: [createReference(appointment)],
     participant: [
@@ -64,7 +65,7 @@ export async function createEncounter(
   // If we have a schedule reference, add a busy slot to prevent future
   // scheduling operations (such as $find or $book) from thinking this
   // time is free.
-  if (schedule) {
+  if (schedule && end) {
     await medplum.createResource({
       resourceType: 'Slot',
       start: start.toISOString(),

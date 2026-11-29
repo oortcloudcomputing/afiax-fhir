@@ -75,4 +75,30 @@ describe('SignInPage', () => {
     // After successful sign-in, user is redirected to /getstarted
     expect(await screen.findByText('Get started with Afiax Provider')).toBeInTheDocument();
   });
+
+  test('Demo link signs in to the demo account for the role', async () => {
+    const client = new MockClient({ profile: null, clientId: 'my-client-id' });
+    const startLogin = vi.spyOn(client, 'startLogin').mockResolvedValue({ login: 'l1', code: 'c1' });
+    const processCode = vi.spyOn(client, 'processCode').mockImplementation(async () => {
+      (client as MockClient).setProfile(DrAliceSmith);
+      return DrAliceSmith;
+    });
+    await act(async () => {
+      setup('/signin?demo=nurse', client);
+    });
+
+    expect(startLogin).toHaveBeenCalledWith(
+      expect.objectContaining({ email: 'demo-nurse@demo.afiax.africa', password: 'demo1234' })
+    );
+    expect(processCode).toHaveBeenCalledWith('c1');
+  });
+
+  test('Unknown demo role shows the normal form', async () => {
+    const client = new MockClient({ profile: null, clientId: 'my-client-id' });
+    const startLogin = vi.spyOn(client, 'startLogin');
+    setup('/signin?demo=superadmin', client);
+
+    expectSigninPageRendered();
+    expect(startLogin).not.toHaveBeenCalled();
+  });
 });

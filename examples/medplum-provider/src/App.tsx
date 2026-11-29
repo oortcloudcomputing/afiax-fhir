@@ -48,6 +48,7 @@ import { DoseSpotFavoritesPage } from './pages/integrations/DoseSpotFavoritesPag
 import { DoseSpotNotificationsPage } from './pages/integrations/DoseSpotNotificationsPage';
 import { IntegrationsPage } from './pages/integrations/IntegrationsPage';
 import { BedReferralAlerts } from './components/kenya/BedReferralAlerts';
+import { KenyaBottomNav } from './components/kenya/KenyaBottomNav';
 import { PharmacyOrderAlerts } from './components/kenya/PharmacyOrderAlerts';
 import { BedBoardPage } from './pages/kenya/BedBoardPage';
 import { BedReferralsPage } from './pages/kenya/BedReferralsPage';
@@ -315,6 +316,8 @@ export function App(): JSX.Element | null {
           )}
         </Routes>
       </Suspense>
+      {/* Phones: the role's main destinations in a bottom bar (Material 3 navigation bar) */}
+      {isKenya && profile && kenyaRoleMenus && !isNetworkChemist ? <KenyaBottomNav menus={kenyaRoleMenus} /> : null}
       <IdleSignOut timeoutMs={getIdleTimeoutMs()} />
     </AppShell>
   );

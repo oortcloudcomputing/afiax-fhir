@@ -33,6 +33,13 @@
   overflow: hidden;
 }
 
+/* Phones: leave room for the bottom navigation bar */
+@media (max-width: 37.5em) {
+  .kenyaChart {
+    height: calc(100vh - var(--app-shell-header-height, 0px) - 72px);
+  }
+}
+
 .kenyaBody {
   display: flex;
   flex: 1;

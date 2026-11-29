@@ -5,10 +5,16 @@ import { getProjectSettingString, getReferenceString, isOk } from '@medplum/core
 import type { OperationOutcome } from '@medplum/fhirtypes';
 import { Document, OperationOutcomeAlert, PatientSummary, useMedplum } from '@medplum/react';
 import type { JSX } from 'react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMediaQuery } from '@mantine/hooks';
 import type { Location } from 'react-router';
 import { Outlet, useLocation, useNavigate } from 'react-router';
-import { CheckInBar } from '../../components/kenya/CheckInBar';
+import { ChartMenu } from '../../components/kenya/chart/ChartMenu';
+import { KenyaChartContext } from '../../components/kenya/chart/KenyaChartContext';
+import { PatientBanner } from '../../components/kenya/chart/PatientBanner';
+import { RecordVitalsDrawer } from '../../components/kenya/chart/RecordVitalsDrawer';
+import { useOpenVisit } from '../../hooks/useOpenVisit';
+import { canCreate } from '../../utils/kenyaChart';
 import { DoseSpotPharmacyDialog } from '../../components/pharmacy/DoseSpotPharmacyDialog';
 import { usePatient } from '../../hooks/usePatient';
 import { OrderLabsPage } from '../labs/OrderLabsPage';
@@ -33,6 +39,15 @@ export function PatientPage(): JSX.Element {
   const [outcome, setOutcome] = useState<OperationOutcome>();
   const patient = usePatient({ setOutcome });
   const [isLabsModalOpen, setIsLabsModalOpen] = useState(false);
+  // Kenya chart (UX phase 2): banner, left menu, Record vitals panel
+  const openVisit = useOpenVisit(patient);
+  const [vitalsOpen, setVitalsOpen] = useState(false);
+  const [chartVersion, setChartVersion] = useState(0);
+  const isPhone = useMediaQuery('(max-width: 37.5em)');
+  const kenyaChart = useMemo(
+    () => ({ openVisit, recordVitals: () => setVitalsOpen(true), version: chartVersion }),
+    [openVisit, chartVersion]
+  );
   const isKenya = getProjectSettingString(medplum.getProject(), 'countryPack') === 'kenya';
   const tabs = getPatientPageTabs(membership, isKenya, medplum.getAccessPolicy());
   const [currentTab, setCurrentTab] = useState<string>(() => {
@@ -88,6 +103,37 @@ export function PatientPage(): JSX.Element {
     );
   }
 
+  if (isKenya) {
+    return (
+      <KenyaChartContext.Provider value={kenyaChart}>
+        <div key={getReferenceString(patient)} className={classes.kenyaChart}>
+          <PatientBanner patient={patient} />
+          {isPhone && <ChartMenu compact tabs={tabs} currentTab={currentTab} onSelect={onTabChange} />}
+          <div className={classes.kenyaBody}>
+            {!isPhone && (
+              <ScrollArea className={classes.kenyaMenu}>
+                <ChartMenu tabs={tabs} currentTab={currentTab} onSelect={onTabChange} />
+              </ScrollArea>
+            )}
+            <div className={classes.kenyaContent}>
+              <Outlet />
+            </div>
+          </div>
+        </div>
+        <RecordVitalsDrawer
+          opened={vitalsOpen}
+          onClose={() => setVitalsOpen(false)}
+          openVisit={openVisit}
+          canCheckIn={canCreate(medplum.getAccessPolicy(), 'Encounter')}
+          onSaved={() => setChartVersion((v) => v + 1)}
+        />
+        <Modal opened={isLabsModalOpen} onClose={handleCloseLabsModal} size="xl" centered title="Order Labs">
+          <OrderLabsPage onSubmitLabOrder={handleCloseLabsModal} />
+        </Modal>
+      </KenyaChartContext.Provider>
+    );
+  }
+
   return (
     <>
       <div key={getReferenceString(patient)} className={classes.container}>
@@ -111,7 +157,6 @@ export function PatientPage(): JSX.Element {
         </div>
 
         <div className={classes.content}>
-          {isKenya && <CheckInBar patient={patient} />}
           <PatientTabsNavigation tabs={tabs} currentTab={currentTab} onTabChange={onTabChange} />
           <Outlet />
         </div>

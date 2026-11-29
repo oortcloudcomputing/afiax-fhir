@@ -24,3 +24,29 @@
   overflow: auto;
   border-inline-start: 1px solid light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4));
 }
+
+/* Kenya chart (UX phase 2): banner on top, labelled menu on the left, page beside it */
+.kenyaChart {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - var(--app-shell-header-height, 0px));
+  overflow: hidden;
+}
+
+.kenyaBody {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.kenyaMenu {
+  width: 240px;
+  flex-shrink: 0;
+  border-inline-end: 1px solid var(--mantine-color-default-border);
+}
+
+.kenyaContent {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+}

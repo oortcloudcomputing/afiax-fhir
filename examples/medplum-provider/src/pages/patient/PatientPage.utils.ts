@@ -51,10 +51,7 @@ export function getPatientPageTabs(
 ): PatientPageTabInfo[] {
   // DoseSpot is US e-prescribing; Kenya projects get the Kenya tabs instead
   const hasDoseSpot = !isKenya && hasDoseSpotIdentifier(membership);
-  const tabs = isKenya
-    ? // Kenya: the clinical summary comes first, after the timeline (UX baseline: it was the 12th tab)
-      [PatientPageTabs[0], ...KenyaPatientPageTabs, ...PatientPageTabs.slice(1)]
-    : PatientPageTabs;
+  const tabs = isKenya ? getKenyaChartTabs() : PatientPageTabs;
   return tabs.filter(
     (tab) => (tab.id !== 'dosespot' || hasDoseSpot) && (!accessPolicy || isTabAllowed(tab.id, accessPolicy))
   );
@@ -72,6 +69,7 @@ const TabResourceTypes: Record<string, ResourceType> = {
   message: 'Communication',
   'kenya-summary': 'AllergyIntolerance',
   'kenya-immunizations': 'Immunization',
+  vitals: 'Observation',
 };
 
 function isTabAllowed(tabId: string, accessPolicy: AccessPolicy): boolean {
@@ -82,8 +80,50 @@ function isTabAllowed(tabId: string, accessPolicy: AccessPolicy): boolean {
   return !resourceType || accessPolicySupportsInteraction(accessPolicy, AccessPolicyInteraction.SEARCH, resourceType);
 }
 
+/**
+ * Kenya chart menu (UX phase 2, KenyaEMR 3 layout): the sections of the left menu and the pages in
+ * each, by tab id. Summary opens first; the old Clinical summary tab is part of it.
+ */
+export const KenyaChartSections: { title: string; ids: string[] }[] = [
+  {
+    title: 'Chart',
+    ids: ['summary', 'encounter', 'vitals', 'meds', 'labs', 'kenya-immunizations', 'documentreference', 'careplan'],
+  },
+  { title: 'Work', ids: ['tasks', 'message'] },
+  { title: 'Record', ids: ['kenya-national', 'timeline', 'edit', 'export'] },
+];
+
+/** Staff words for the chart pages (Kenya). */
+const KenyaChartLabels: Record<string, string> = {
+  encounter: 'Visits',
+  meds: 'Medicines',
+  labs: 'Results and orders',
+  documentreference: 'Documents',
+  careplan: 'Care plans',
+  message: 'Messages',
+  edit: 'Edit details',
+};
+
+/**
+ * The Kenya chart's pages, in menu order.
+ * @returns The pages, labelled in staff words.
+ */
+export function getKenyaChartTabs(): PatientPageTabInfo[] {
+  const all = [...KenyaPatientPageTabs, ...PatientPageTabs];
+  return KenyaChartSections.flatMap((section) =>
+    section.ids.flatMap((id) => {
+      const tab = all.find((t) => t.id === id);
+      // The chart opens on Summary, so the timeline gets its own address
+      const url = id === 'timeline' ? 'timeline' : tab?.url;
+      return tab && url !== undefined ? [{ ...tab, url, label: KenyaChartLabels[id] ?? tab.label }] : [];
+    })
+  );
+}
+
 /** Kenya projects: the clinical summary, vaccinations and national records (DHA identity, Shared Health Record). */
 export const KenyaPatientPageTabs: PatientPageTabInfo[] = [
+  { id: 'summary', url: 'summary', label: 'Summary' },
+  { id: 'vitals', url: 'vitals', label: 'Vitals' },
   { id: 'kenya-summary', url: 'kenya-summary', label: 'Clinical summary' },
   { id: 'kenya-immunizations', url: 'kenya-immunizations', label: 'Vaccinations' },
   { id: 'kenya-national', url: 'kenya-national', label: 'National records' },

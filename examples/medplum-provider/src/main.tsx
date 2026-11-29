@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
 // SPDX-License-Identifier: Apache-2.0
-import { MantineProvider, createTheme } from '@mantine/core';
+import type { MantineColorsTuple } from '@mantine/core';
+import { Button, Card, MantineProvider, createTheme } from '@mantine/core';
 import '@mantine/core/styles.css';
 import { Notifications } from '@mantine/notifications';
 import '@mantine/notifications/styles.css';
@@ -28,22 +29,45 @@ const medplum = new MedplumClient({
   autoBatchTime: 100,
 });
 
+// Material Design 3 rules in Afiax colours (UX phase 2): Afiax cerulean as the primary colour at a
+// shade white text can sit on (WCAG AA), fully rounded buttons, 16 px body text, 48 px touch targets
+const afiaxCerulean: MantineColorsTuple = [
+  '#e1f8ff',
+  '#cdeeff',
+  '#9cdbfb',
+  '#67c7f6',
+  '#3db6f2',
+  '#22acf0',
+  '#00a9e0',
+  '#0093c7',
+  '#0083b3',
+  '#00719d',
+];
+
 const theme = createTheme({
+  primaryColor: 'afiax',
+  primaryShade: { light: 9, dark: 5 },
+  colors: { afiax: afiaxCerulean },
+  defaultRadius: 'md',
   headings: {
     sizes: {
-      h1: {
-        fontSize: '1.125rem',
-        fontWeight: '500',
-        lineHeight: '2.0',
-      },
+      h1: { fontSize: '1.375rem', fontWeight: '500', lineHeight: '1.75rem' },
+      h2: { fontSize: '1.375rem', fontWeight: '500', lineHeight: '1.75rem' },
+      h3: { fontSize: '1.25rem', fontWeight: '500', lineHeight: '1.75rem' },
+      h4: { fontSize: '1.125rem', fontWeight: '500', lineHeight: '1.5rem' },
+      h5: { fontSize: '1rem', fontWeight: '600', lineHeight: '1.5rem' },
     },
   },
   fontSizes: {
-    xs: '0.6875rem',
+    xs: '0.75rem',
     sm: '0.875rem',
-    md: '0.875rem',
-    lg: '1.0rem',
-    xl: '1.125rem',
+    md: '1rem',
+    lg: '1.125rem',
+    xl: '1.375rem',
+  },
+  components: {
+    Button: Button.extend({ defaultProps: { radius: 'xl' } }),
+    Card: Card.extend({ defaultProps: { radius: 'md' } }),
   },
 });
 
@@ -64,7 +88,8 @@ root.render(
   <StrictMode>
     <MedplumProvider medplum={medplum} navigate={navigate}>
       <MantineProvider theme={theme}>
-        <Notifications position="bottom-right" />
+        {/* Confirmations as Material snackbars: bottom centre, never in the way */}
+        <Notifications position="bottom-center" />
         <RouterProvider router={router} />
       </MantineProvider>
     </MedplumProvider>

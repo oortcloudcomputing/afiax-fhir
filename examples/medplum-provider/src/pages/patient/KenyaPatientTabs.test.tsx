@@ -43,10 +43,10 @@ describe('Kenya patient chart in the provider app', () => {
       identifier: [{ system: 'https://dosespot.com/clinician-id', value: '1' }],
     };
     const kenyaTabs = getPatientPageTabs(doseSpotMember, true).map((t) => t.label);
-    expect(kenyaTabs).toEqual(expect.arrayContaining(['Clinical summary', 'Vaccinations', 'National records']));
+    expect(kenyaTabs).toEqual(expect.arrayContaining(['Summary', 'Vitals', 'Vaccinations', 'National records']));
     expect(kenyaTabs).not.toContain('DoseSpot');
     expect(getPatientPageTabs(undefined).map((t) => t.label)).not.toContain('Clinical summary');
-    expect(kenyaTabs[1]).toBe('Clinical summary');
+    expect(kenyaTabs.slice(0, 3)).toEqual(['Summary', 'Visits', 'Vitals']);
   });
 
   test('a cashier sees only the tabs their access policy allows', () => {
@@ -61,7 +61,7 @@ describe('Kenya patient chart in the provider app', () => {
     const labels = getPatientPageTabs(undefined, true, cashierPolicy).map((t) => t.label);
     expect(labels).toEqual(expect.arrayContaining(['Timeline', 'Visits', 'Tasks']));
     expect(labels).not.toContain('Meds');
-    expect(labels).not.toContain('Clinical summary');
+    expect(labels).not.toContain('Vitals');
     expect(labels).not.toContain('Edit');
   });
 

@@ -72,6 +72,8 @@ import {
   KenyaNationalRecordsTab,
 } from './pages/patient/KenyaPatientTabs';
 import { KenyaRegistrationPage } from './pages/patient/KenyaRegistrationPage';
+import { KenyaSummaryPage } from './pages/patient/KenyaSummaryPage';
+import { KenyaVitalsPage } from './pages/patient/KenyaVitalsPage';
 import { LabsPage } from './pages/patient/LabsPage';
 import { MedicationsPage } from './pages/patient/MedicationsPage';
 import { PatientPage } from './pages/patient/PatientPage';
@@ -251,6 +253,8 @@ export function App(): JSX.Element | null {
                 <Route path="Task/:taskId" element={<TasksTab />} />
                 {hasDoseSpot && <Route path="dosespot" element={<DoseSpotTab />} />}
                 <Route path="timeline" element={<TimelineTab />} />
+                {isKenya && <Route path="summary" element={<KenyaSummaryPage />} />}
+                {isKenya && <Route path="vitals" element={<KenyaVitalsPage />} />}
                 {isKenya && <Route path="kenya-summary" element={<KenyaClinicalSummaryTab />} />}
                 {isKenya && <Route path="kenya-immunizations" element={<KenyaImmunizationsTab />} />}
                 {isKenya && <Route path="kenya-national" element={<KenyaNationalRecordsTab />} />}
@@ -265,7 +269,7 @@ export function App(): JSX.Element | null {
                   <Route path="edit" element={<ResourceEditPage />} />
                   <Route path="history" element={<ResourceHistoryPage />} />
                 </Route>
-                <Route path="" element={<TimelineTab />} />
+                <Route path="" element={isKenya ? <KenyaSummaryPage /> : <TimelineTab />} />
               </Route>
               <Route path="/Communication" element={<MessagesPage />}>
                 <Route index element={<MessagesPage />} />

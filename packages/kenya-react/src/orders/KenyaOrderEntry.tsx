@@ -15,6 +15,7 @@ import {
 import { showNotification } from '@mantine/notifications';
 import type { KenyaCdsAlert, KenyaOrderCategoryCode } from '@medplum/core';
 import {
+  calculateAge,
   getKenyaFrequency,
   getKenyaOrderCategory,
   getKenyaPrescriptionCode,
@@ -25,7 +26,7 @@ import {
   KenyaRoutes,
   normalizeErrorString,
 } from '@medplum/core';
-import type { Basic, Coding, Encounter, MedicationRequest, Parameters, Reference } from '@medplum/fhirtypes';
+import type { Basic, Coding, Encounter, MedicationRequest, Parameters, Patient, Reference } from '@medplum/fhirtypes';
 import { useMedplum } from '@medplum/react';
 import { IconStar, IconStarFilled, IconX } from '@tabler/icons-react';
 import type { JSX } from 'react';
@@ -34,6 +35,8 @@ import { CdsAlertList } from '../clinical/CdsAlertList';
 import { parseCdsAlerts } from '../clinical/clinical-utils';
 import type { KnhtsSearchKind } from '../coding/KnhtsCodeInput';
 import { KnhtsCodeInput } from '../coding/KnhtsCodeInput';
+import type { KenyaDosePatient, KenyaDoseSuggestion } from './kenya-dose-guide';
+import { getKenyaDoseWarning, suggestKenyaDose } from './kenya-dose-guide';
 import type { KenyaOrderFavourite } from './kenya-order-favourites';
 import {
   addKenyaOrderFavourite,
@@ -45,6 +48,9 @@ import {
   saveKenyaOrderFavourites,
 } from './kenya-order-favourites';
 import { suggestKenyaDispenseQuantity, suggestKenyaDoseDefaults } from './kenya-prescribing';
+
+/** LOINC body weight. */
+const BodyWeightLoinc = '29463-7';
 
 const searchKindByCategory: Record<KenyaOrderCategoryCode, KnhtsSearchKind> = {
   medication: 'medication',
@@ -94,6 +100,32 @@ export function KenyaOrderEntry(props: KenyaOrderEntryProps): JSX.Element {
   const [managing, setManaging] = useState(false);
   const category = getKenyaOrderCategory(categoryCode);
   const isMedication = categoryCode === 'medication';
+  // Age and latest weight, for suggested doses (children are dosed by weight)
+  const [dosePatient, setDosePatient] = useState<KenyaDosePatient>({});
+  const [suggestion, setSuggestion] = useState<{ code: string; dose?: KenyaDoseSuggestion }>();
+
+  useEffect(() => {
+    const ref = encounter.subject?.reference;
+    if (!ref?.startsWith('Patient/')) {
+      return;
+    }
+    Promise.all([
+      medplum.readReference<Patient>({ reference: ref }).catch(() => undefined),
+      medplum
+        .searchOne('Observation', { subject: ref, code: `http://loinc.org|${BodyWeightLoinc}`, _sort: '-date' })
+        .catch(() => undefined),
+    ])
+      .then(([patient, weight]) => {
+        const age = patient?.birthDate ? calculateAge(patient.birthDate) : undefined;
+        const kg = weight?.valueQuantity?.value;
+        let weightKg: number | undefined;
+        if (typeof kg === 'number') {
+          weightKg = weight?.valueQuantity?.unit === 'g' ? kg / 1000 : kg;
+        }
+        setDosePatient({ ageYears: age?.years, ageMonths: age?.months, weightKg });
+      })
+      .catch(console.error);
+  }, [medplum, encounter.subject?.reference]);
 
   // Check a medicine against the patient's record as soon as it is chosen (before it is signed)
   useEffect(() => {
@@ -174,6 +206,7 @@ export function KenyaOrderEntry(props: KenyaOrderEntryProps): JSX.Element {
 
   function reset(): void {
     setCode(undefined);
+    setSuggestion(undefined);
     setNote('');
     setDosage('');
     setDoseValue('');
@@ -310,10 +343,22 @@ export function KenyaOrderEntry(props: KenyaOrderEntryProps): JSX.Element {
           setCode(value);
           setOverride('');
           if (isMedication) {
-            // Route and unit from the product name ("... Oral Capsule"); the prescriber can change them
-            const defaults = suggestKenyaDoseDefaults(value?.display);
-            setRoute(defaults.route ?? '');
-            setDoseUnit(defaults.unit ?? '');
+            // Prefill the usual dose for this patient (age, weight); every field stays editable
+            const suggested = suggestKenyaDose(value?.display, dosePatient);
+            setSuggestion(value?.code ? { code: value.code, dose: suggested } : undefined);
+            setTypedQuantity(undefined);
+            if (suggested) {
+              setDoseValue(suggested.doseValue);
+              setDoseUnit(suggested.doseUnit);
+              setFrequency(suggested.frequency);
+              setRoute(suggested.route);
+              setDuration(suggested.durationDays ?? '');
+            } else {
+              // Route and unit from the product name ("... Oral Capsule")
+              const defaults = suggestKenyaDoseDefaults(value?.display);
+              setRoute(defaults.route ?? '');
+              setDoseUnit(defaults.unit ?? '');
+            }
           }
         }}
       />
@@ -368,6 +413,26 @@ export function KenyaOrderEntry(props: KenyaOrderEntryProps): JSX.Element {
             value={dosage}
             onChange={(e) => setDosage(e.currentTarget.value)}
           />
+          {suggestion?.code === code?.code && suggestion?.dose && (
+            <Text size="sm" c="blue.8" data-testid="dose-suggestion">
+              Suggested: {suggestion.dose.basis}. {suggestion.dose.note ? `${suggestion.dose.note}. ` : ''}Check it and
+              change any field.
+            </Text>
+          )}
+          {suggestion?.code === code?.code &&
+            !suggestion?.dose &&
+            dosePatient.ageYears !== undefined &&
+            dosePatient.ageYears < 12 &&
+            dosePatient.weightKg === undefined && (
+              <Text size="sm" c="orange.8">
+                No weight recorded: record the child&apos;s weight for a suggested dose.
+              </Text>
+            )}
+          {getKenyaDoseWarning(dose, doseUnit) && (
+            <Text size="sm" c="red" fw={600} data-testid="dose-warning">
+              {getKenyaDoseWarning(dose, doseUnit)}
+            </Text>
+          )}
           {dose && doseUnit && frequency && route && (
             <Text size="sm" c="dimmed">
               {dose} {doseUnit} · {getKenyaFrequency(frequency)?.display} ·{' '}

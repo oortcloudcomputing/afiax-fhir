@@ -99,6 +99,9 @@ export const LabPath = '/kenya/lab';
 /** The nurse task list: triage, repeat vitals, doses to give and clinician requests, overdue first. */
 export const NurseTasksPath = '/kenya/nursing';
 
+/** The patient list: photo, IDs, today's visit, alerts and what is new for me. */
+export const PatientListPath = '/kenya/patients';
+
 /** The tracking board: everyone in the building, time at stage against target, orders by department. */
 export const TrackingBoardPath = '/kenya/tracking';
 
@@ -117,6 +120,7 @@ const FixedLabels: Record<string, string> = {
   [LabPath]: 'Laboratory',
   [NurseTasksPath]: 'Nurse tasks',
   [TrackingBoardPath]: 'Tracking board',
+  [PatientListPath]: 'Patients',
 };
 
 /** The columns a staff list shows when its menu link names none (otherwise only ID and Last updated show). */
@@ -156,6 +160,10 @@ export function getKenyaRoleHome(config: UserConfiguration | undefined): string 
  * @returns The target to link to.
  */
 export function upgradeTarget(target: string): string {
+  // The plain patient search list became the patient list
+  if (target.startsWith('/Patient?')) {
+    return PatientListPath;
+  }
   if (target === '/kenya/queue/laboratory') {
     return LabPath;
   }
@@ -213,7 +221,7 @@ function getIcon(target: string): JSX.Element {
   if (target.startsWith('/onboarding')) {
     return <IconUserPlus />;
   }
-  if (target.startsWith('/Patient')) {
+  if (target === PatientListPath || target.startsWith('/Patient')) {
     return <IconUsers />;
   }
   if (target.startsWith('/Encounter')) {

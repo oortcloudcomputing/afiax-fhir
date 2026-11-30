@@ -13,6 +13,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { OpenVisit } from '../../../hooks/useOpenVisit';
 import type { TriageResult } from '../../../utils/visits';
 import { getTriagePriority, TriagePriorities, triageVisit } from '../../../utils/visits';
+import { kenyaAlert } from '../kenyaAlert';
 
 export interface TriageDrawerProps {
   readonly opened: boolean;
@@ -77,7 +78,18 @@ export function TriageDrawer({ opened, onClose, openVisit, onChanged }: TriageDr
       await triageVisit(medplum, visit, { priority, reason });
       await openVisit.reload();
       onChanged?.();
-      showNotification({ color: 'green', message: 'Triage done: sent to the clinician' });
+      if (priority === 'EM') {
+        // Not silent: the nurse hears it too, and every clinician's screen alerts within seconds
+        kenyaAlert(
+          'EMERGENCY sent to the clinicians',
+          'All clinicians are alerted now. Stay with the patient and start emergency care.',
+          true,
+          'red',
+          () => undefined
+        );
+      } else {
+        showNotification({ color: 'green', message: 'Triage done: sent to the clinician' });
+      }
       onClose();
     } catch (err) {
       showNotification({ color: 'red', message: normalizeErrorString(err) });

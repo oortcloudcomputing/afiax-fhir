@@ -44,6 +44,39 @@ async function setup(status: Encounter['status']): Promise<{ medplum: MockClient
 }
 
 describe('KenyaEncounterOrders', () => {
+  test('choosing a medicine prefills the suggested dose, which stays editable', async () => {
+    const { medplum, encounter } = await setup('in-progress');
+    const realPost = medplum.post.bind(medplum);
+    jest
+      .spyOn(medplum, 'post')
+      .mockImplementation(((url: string | URL, body: unknown) =>
+        url.toString().includes('$cds-check')
+          ? Promise.resolve({ resourceType: 'Parameters', parameter: [] })
+          : realPost(url, body)) as typeof medplum.post);
+    await act(async () => {
+      renderWithMedplum(medplum, <KenyaEncounterOrders encounter={encounter} />);
+    });
+    await act(async () => {
+      fireEvent.change(screen.getByRole('textbox', { name: /Medicine \(KNHTS HPT registry\)/ }), {
+        target: { value: 'amox' },
+      });
+    });
+    fireEvent.click(await screen.findByText('Amoxicillin 500 mg Oral Capsule (GE10160)', {}, { timeout: 3000 }));
+    expect(await screen.findByTestId('dose-suggestion')).toHaveTextContent('Suggested: Adult dose');
+    expect(screen.getByRole('textbox', { name: /^Dose/ })).toHaveValue('1');
+    expect(screen.getByRole('combobox', { name: /Unit/ })).toHaveValue('capsule');
+    expect(screen.getByRole('combobox', { name: /Frequency/ })).toHaveValue('TDS');
+    expect(screen.getByRole('combobox', { name: /Route/ })).toHaveValue('RT10025');
+    expect(screen.getByRole('textbox', { name: /Duration/ })).toHaveValue('5');
+    expect(screen.getByRole('textbox', { name: /Quantity to dispense/ })).toHaveValue('15');
+
+    // The prescriber changes it; a slip like 1000 capsules is flagged
+    await act(async () => {
+      fireEvent.change(screen.getByRole('textbox', { name: /^Dose/ }), { target: { value: '1000' } });
+    });
+    expect(screen.getByTestId('dose-warning')).toHaveTextContent('1000 capsules per dose is unusually high');
+  });
+
   test('a medicine with a high-severity CDS alert needs an override reason', async () => {
     const { medplum, encounter } = await setup('in-progress');
     const realPost = medplum.post.bind(medplum);

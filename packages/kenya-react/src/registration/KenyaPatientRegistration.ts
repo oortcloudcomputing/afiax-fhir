@@ -13,7 +13,7 @@ import type { HumanName, Identifier, Patient, PatientContact } from '@medplum/fh
 export type Gender = 'male' | 'female' | 'other' | 'unknown';
 
 const ID_SYSTEM_MAP = KenyaPatientIdentifierSystems;
-const CLIENT_REGISTRY_ID_URL = 'https://afiax.africa/fhir/StructureDefinition/client-registry-id';
+export const CLIENT_REGISTRY_ID_URL = 'https://afiax.africa/fhir/StructureDefinition/client-registry-id';
 const ROLE_CODE_SYSTEM = 'http://terminology.hl7.org/CodeSystem/v3-RoleCode';
 const CONTACT_ROLE_SYSTEM = 'http://terminology.hl7.org/CodeSystem/v2-0131';
 

@@ -2,7 +2,14 @@
 // SPDX-License-Identifier: Apache-2.0
 import { Anchor, Badge, Card, Group, Loader, SimpleGrid, Stack, Text, Title } from '@mantine/core';
 import { formatDate, formatDateTime } from '@medplum/core';
-import type { Condition, DiagnosticReport, Encounter, MedicationRequest, Patient, ResourceType } from '@medplum/fhirtypes';
+import type {
+  Condition,
+  DiagnosticReport,
+  Encounter,
+  MedicationRequest,
+  Patient,
+  ResourceType,
+} from '@medplum/fhirtypes';
 import { PatientClinicalSummaryPanel } from '@medplum/kenya-react';
 import { useMedplum } from '@medplum/react';
 import type { JSX, ReactNode } from 'react';
@@ -10,7 +17,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useKenyaChart } from '../../components/kenya/chart/KenyaChartContext';
 import { usePatient } from '../../hooks/usePatient';
-import { canRead , latestVitals } from '../../utils/kenyaChart';
+import { canRead, childAgeMonths, latestVitals } from '../../utils/kenyaChart';
 import { getVisitStage } from '../../utils/visits';
 import { LatestVitalsGrid, usePatientVitals } from './KenyaVitalsPage';
 import { formatPatientPageTabUrl, getKenyaChartTabs } from './PatientPage.utils';
@@ -42,7 +49,11 @@ function SummaryContent({ patient }: { readonly patient: Patient }): JSX.Element
     version
   );
   const visits = useList<Encounter>('Encounter', { subject: ref, _count: '5', _sort: '-date' }, version);
-  const results = useList<DiagnosticReport>('DiagnosticReport', { subject: ref, _count: '5', _sort: '-issued' }, version);
+  const results = useList<DiagnosticReport>(
+    'DiagnosticReport',
+    { subject: ref, _count: '5', _sort: '-issued' },
+    version
+  );
 
   const problems = conditions?.filter((c) => {
     const status = c.clinicalStatus?.coding?.[0]?.code;
@@ -56,7 +67,7 @@ function SummaryContent({ patient }: { readonly patient: Patient }): JSX.Element
         {canRead(policy, 'Observation') && (
           <SummaryCard title="Latest vitals" tab="vitals" patient={patient} loading={!latest}>
             {latest && Object.keys(latest).length > 0 ? (
-              <LatestVitalsGrid latest={latest} />
+              <LatestVitalsGrid latest={latest} ageMonths={childAgeMonths(patient.birthDate)} />
             ) : (
               <Text c="dimmed">No vitals recorded yet.</Text>
             )}
@@ -69,7 +80,7 @@ function SummaryContent({ patient }: { readonly patient: Patient }): JSX.Element
               items={(problems ?? []).map((c) => ({
                 key: c.id as string,
                 text: c.code?.text ?? c.code?.coding?.[0]?.display ?? 'Unnamed condition',
-                note: c.recordedDate ?? c.onsetDateTime ? formatDate(c.recordedDate ?? c.onsetDateTime) : undefined,
+                note: (c.recordedDate ?? c.onsetDateTime) ? formatDate(c.recordedDate ?? c.onsetDateTime) : undefined,
               }))}
             />
           </SummaryCard>
@@ -123,7 +134,11 @@ function SummaryContent({ patient }: { readonly patient: Patient }): JSX.Element
   );
 }
 
-function useList<T>(resourceType: ResourceType, query: Record<string, string>, version: number | undefined): T[] | undefined {
+function useList<T>(
+  resourceType: ResourceType,
+  query: Record<string, string>,
+  version: number | undefined
+): T[] | undefined {
   const medplum = useMedplum();
   const policy = medplum.getAccessPolicy();
   const [list, setList] = useState<T[]>();

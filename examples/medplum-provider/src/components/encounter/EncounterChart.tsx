@@ -26,6 +26,7 @@ import { SAVE_TIMEOUT_MS } from '../../config/constants';
 import { useDebouncedUpdateResource } from '../../hooks/useDebouncedUpdateResource';
 import { useEncounterChart } from '../../hooks/useEncounterChart';
 import { ChartNoteStatus } from '../../types/encounter';
+import { canSearch } from '../../utils/clinicalAccess';
 import { updateEncounterStatus } from '../../utils/encounter';
 import { showErrorNotification } from '../../utils/notifications';
 import { TaskPanel } from '../tasks/encounter/TaskPanel';
@@ -96,7 +97,9 @@ export const EncounterChart = (props: EncounterChartProps): JSX.Element => {
       }
     };
 
-    fetchProvenance().catch((err) => showErrorNotification(err));
+    if (canSearch(medplum, 'Provenance')) {
+      fetchProvenance().catch((err) => showErrorNotification(err));
+    }
   }, [clinicalImpression, encounter, medplum]);
 
   const updateTaskList = useCallback(
@@ -241,6 +244,7 @@ export const EncounterChart = (props: EncounterChartProps): JSX.Element => {
           practitioner={practitioner}
           onStatusChange={handleEncounterStatusChange}
           onTabChange={handleTabChange}
+          hideDetails={isKenya && !(canSearch(medplum, 'ChargeItem') && canSearch(medplum, 'Coverage'))}
           extraTabs={
             isKenya
               ? [

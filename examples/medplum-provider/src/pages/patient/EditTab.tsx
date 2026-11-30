@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { Anchor } from '@mantine/core';
 import { showNotification } from '@mantine/notifications';
-import { deepClone, normalizeErrorString, normalizeOperationOutcome } from '@medplum/core';
+import { deepClone, getProjectSettingString, normalizeErrorString, normalizeOperationOutcome } from '@medplum/core';
 import type { OperationOutcome, Resource } from '@medplum/fhirtypes';
 import { Document, useMedplum } from '@medplum/react';
 import type { JSX } from 'react';
@@ -26,6 +26,9 @@ export function EditTab(): JSX.Element | null {
   const [value, setValue] = useState<Resource | undefined>();
   const navigate = useNavigate();
   const [outcome, setOutcome] = useState<OperationOutcome | undefined>();
+  // Kenya patients follow DHA's Kenya Core, not US Core: edit them as plain FHIR Patients
+  const isKenya = getProjectSettingString(medplum.getProject(), 'countryPack') === 'kenya';
+  const profileUrl = isKenya ? undefined : RESOURCE_PROFILE_URLS.Patient;
 
   useEffect(() => {
     medplum
@@ -61,11 +64,11 @@ export function EditTab(): JSX.Element | null {
   return (
     <Document>
       <ResourceFormWithRequiredProfile
-        missingProfileMessage={missingProfileMessage}
+        missingProfileMessage={profileUrl ? missingProfileMessage : undefined}
         defaultValue={value}
         onSubmit={handleSubmit}
         outcome={outcome}
-        profileUrl={RESOURCE_PROFILE_URLS.Patient}
+        profileUrl={profileUrl}
       />
     </Document>
   );

@@ -33,6 +33,7 @@ import {
   InboxPath,
   LabPath,
   NurseTasksPath,
+  PatientListPath,
   TrackingBoardPath,
   VisitBoardPath,
 } from './components/kenya/kenyaRoleMenu';
@@ -47,6 +48,7 @@ const NetworkTenantId = 'afiax-prescription-network';
 const SETUP_DISMISSED_KEY = 'medplum-provider-setup-completed';
 
 import { BedReferralAlerts } from './components/kenya/BedReferralAlerts';
+import { EmergencyAlerts } from './components/kenya/EmergencyAlerts';
 import { KenyaBottomNav } from './components/kenya/KenyaBottomNav';
 import { PharmacyOrderAlerts } from './components/kenya/PharmacyOrderAlerts';
 import { EncounterChartPage } from './pages/encounter/EncounterChartPage';
@@ -67,6 +69,7 @@ import { MarketplaceFacilityPage } from './pages/kenya/MarketplaceFacilityPage';
 import { MarketplaceProfilePage } from './pages/kenya/MarketplaceProfilePage';
 import { NurseTasksPage } from './pages/kenya/NurseTasksPage';
 import { OfferRequestsPage } from './pages/kenya/OfferRequestsPage';
+import { PatientListPage } from './pages/kenya/PatientListPage';
 import { PharmacyPage } from './pages/kenya/PharmacyPage';
 import { TrackingBoardPage } from './pages/kenya/TrackingBoardPage';
 import { VideoVisitsPage } from './pages/kenya/VideoVisitsPage';
@@ -101,6 +104,7 @@ import { SearchPage } from './pages/SearchPage';
 import { SignInPage } from './pages/SignInPage';
 import { SpacesPage } from './pages/spaces/SpacesPage';
 import { TasksPage } from './pages/tasks/TasksPage';
+import { canReadClinicalRecord } from './utils/clinicalAccess';
 
 export function App(): JSX.Element | null {
   const medplum = useMedplum();
@@ -127,6 +131,10 @@ export function App(): JSX.Element | null {
   const hasDoseSpot = !isKenya && hasDoseSpotIdentifier(membership);
   // Pharmacy staff hear about new prescriptions on every page
   const isPharmacyStaff = isKenya && getKenyaStaffRole(medplum.getUserConfiguration()) === 'pharmacy';
+  const kenyaRole = getKenyaStaffRole(medplum.getUserConfiguration());
+  // Staff who act on an emergency: nurses, clinicians and facility admins (and project admins)
+  const seesEmergencies =
+    canReadClinicalRecord(medplum) && (!kenyaRole || ['nurse', 'clinician', 'facility-admin'].includes(kenyaRole));
   // Kenya staff with a role (front desk, nurse, clinician, ...) get that role's menu
   let kenyaRoleMenus = isKenya ? getKenyaRoleMenus(medplum.getUserConfiguration(), getConfig().adminAppUrl) : undefined;
   if (isNetworkChemist) {
@@ -255,6 +263,8 @@ export function App(): JSX.Element | null {
     >
       {/* Bed referral news on every page (ADR-018 §C): pop-up, sound, browser notification */}
       {isKenya && profile ? <BedReferralAlerts /> : null}
+      {/* Emergencies: loud alert and a red bar for clinical staff until a clinician sees them */}
+      {isKenya && profile && seesEmergencies ? <EmergencyAlerts /> : null}
       {isKenya && profile && (isPharmacyStaff || location.pathname.startsWith('/kenya/pharmacy')) ? (
         <PharmacyOrderAlerts />
       ) : null}
@@ -321,6 +331,7 @@ export function App(): JSX.Element | null {
               {isKenya && <Route path={`${CashierPath}/till`} element={<CashierPage />} />}
               {isKenya && <Route path={LabPath} element={<LabPage />} />}
               {isKenya && <Route path={NurseTasksPath} element={<NurseTasksPage />} />}
+              {isKenya && <Route path={PatientListPath} element={<PatientListPage />} />}
               {isKenya && <Route path={TrackingBoardPath} element={<TrackingBoardPage />} />}
               {isKenya && <Route path="/kenya/beds" element={<BedBoardPage />} />}
               {isKenya && <Route path="/kenya/bed-referrals" element={<BedReferralsPage />} />}

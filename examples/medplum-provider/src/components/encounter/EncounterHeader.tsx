@@ -18,6 +18,8 @@ interface EncounterHeaderProps {
   onTabChange?: (tab: string) => void;
   onSign?: (practitioner: Reference<Practitioner>, lock: boolean) => void;
   onSignLock?: (practitioner: Reference<Practitioner>) => void;
+  /** Leave out Details & Billing (roles without billing access). */
+  hideDetails?: boolean;
   /** Extra tabs after the standard ones (for example Kenya orders). */
   extraTabs?: { label: string; value: string }[];
 }
@@ -31,6 +33,7 @@ export const EncounterHeader = (props: EncounterHeaderProps): JSX.Element => {
     onTabChange,
     onSign,
     extraTabs = [],
+    hideDetails,
   } = props;
   const [status, setStatus] = useState<Encounter['status']>(encounter.status);
   const [activeTab, setActiveTab] = useState<string>('notes');
@@ -173,7 +176,7 @@ export const EncounterHeader = (props: EncounterHeaderProps): JSX.Element => {
             onChange={(value: string) => handleTabChange(value)}
             data={[
               { label: 'Note & Tasks', value: 'notes' },
-              { label: 'Details & Billing', value: 'details' },
+              ...(hideDetails ? [] : [{ label: 'Details & Billing', value: 'details' }]),
               ...extraTabs,
             ]}
             fullWidth

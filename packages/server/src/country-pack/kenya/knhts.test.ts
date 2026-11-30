@@ -1,7 +1,13 @@
 // SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
 // SPDX-License-Identifier: Apache-2.0
 import { loadTestConfig } from '../../config/loader';
-import { clearKnhtsCache, KnhtsSources, lookupKnhtsConcept, searchKnhtsConcepts } from './knhts';
+import {
+  clearKnhtsCache,
+  KnhtsSources,
+  lookupKnhtsConcept,
+  searchKnhtsConcepts,
+  searchKnhtsConceptsCached,
+} from './knhts';
 
 function jsonResponse(status: number, body?: unknown): Response {
   return new Response(body === undefined ? null : JSON.stringify(body), { status });
@@ -80,5 +86,33 @@ describe('searchKnhtsConcepts', () => {
     await expect(
       searchKnhtsConcepts(KnhtsSources.healthProducts, 'amox', { fetchFn: fetchFn as unknown as typeof fetch })
     ).rejects.toThrow('HTTP 502');
+  });
+});
+
+describe('KNHTS search during an outage', () => {
+  test('answers from concepts seen before when KNHTS does not answer, and fails only without any', async () => {
+    const source = { owner: 'MOH-PPB', source: 'HPT-outage-test' };
+    const ok = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => [
+        { id: 'GE10160', display_name: 'Amoxicillin 500 mg Oral Capsule' },
+        { id: 'GE10161', display_name: 'Amoxicillin 250 mg Oral Capsule' },
+      ],
+    });
+    const first = await searchKnhtsConceptsCached(source, 'amox', { fetchFn: ok as unknown as typeof fetch });
+    expect(first).toMatchObject({ offline: false, results: [{ code: 'GE10160' }, { code: 'GE10161' }] });
+
+    const down = jest.fn().mockRejectedValue(new Error('The operation was aborted due to timeout'));
+    const offline = await searchKnhtsConceptsCached(source, 'amoxicillin 500', {
+      fetchFn: down as unknown as typeof fetch,
+    });
+    expect(offline).toEqual({
+      offline: true,
+      results: [{ code: 'GE10160', display: 'Amoxicillin 500 mg Oral Capsule', extras: undefined }],
+    });
+
+    await expect(
+      searchKnhtsConceptsCached(source, 'ceftriaxone', { fetchFn: down as unknown as typeof fetch })
+    ).rejects.toThrow('timeout');
   });
 });

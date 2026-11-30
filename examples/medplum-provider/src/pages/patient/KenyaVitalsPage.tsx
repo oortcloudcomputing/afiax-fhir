@@ -9,7 +9,16 @@ import type { JSX } from 'react';
 import { useEffect, useState } from 'react';
 import { useKenyaChart } from '../../components/kenya/chart/KenyaChartContext';
 import { usePatient } from '../../hooks/usePatient';
-import { canCreate, groupVitals, latestVitals, VitalColumns, VitalSearchCodes } from '../../utils/kenyaChart';
+import {
+  canCreate,
+  childAgeMonths,
+  flagVitalText,
+  groupVitals,
+  latestVitals,
+  VitalColumns,
+  VitalLevelColors,
+  VitalSearchCodes,
+} from '../../utils/kenyaChart';
 
 /**
  * Hook: the patient's vital-sign Observations, newest first (reloads when the chart changes).
@@ -47,6 +56,7 @@ export function KenyaVitalsPage(): JSX.Element {
   const chart = useKenyaChart();
   const vitals = usePatientVitals(patient?.id);
   const canRecord = canCreate(medplum.getAccessPolicy(), 'Observation');
+  const ageMonths = childAgeMonths(patient?.birthDate);
 
   if (!vitals) {
     return <Loader m="md" />;
@@ -69,7 +79,7 @@ export function KenyaVitalsPage(): JSX.Element {
         <Text c="dimmed">No vitals recorded yet.</Text>
       ) : (
         <>
-          <LatestVitalsGrid latest={latest} />
+          <LatestVitalsGrid latest={latest} ageMonths={ageMonths} />
           <ScrollArea>
             <Table striped verticalSpacing="sm" miw={600}>
               <Table.Thead>
@@ -77,7 +87,10 @@ export function KenyaVitalsPage(): JSX.Element {
                   <Table.Th>Taken</Table.Th>
                   {columns.map((c) => (
                     <Table.Th key={c.key}>
-                      {c.label} <Text span size="xs" c="dimmed">({c.unit})</Text>
+                      {c.label}{' '}
+                      <Text span size="xs" c="dimmed">
+                        ({c.unit})
+                      </Text>
                     </Table.Th>
                   ))}
                 </Table.Tr>
@@ -87,7 +100,7 @@ export function KenyaVitalsPage(): JSX.Element {
                   <Table.Tr key={r.time}>
                     <Table.Td>{formatDateTime(r.time)}</Table.Td>
                     {columns.map((c) => (
-                      <Table.Td key={c.key}>{r.values[c.key] ?? ''}</Table.Td>
+                      <VitalCell key={c.key} vitalKey={c.key} value={r.values[c.key]} ageMonths={ageMonths} />
                     ))}
                   </Table.Tr>
                 ))}
@@ -104,27 +117,68 @@ export function KenyaVitalsPage(): JSX.Element {
  * The latest value of each vital sign as tiles.
  * @param props - The component props.
  * @param props.latest - The latest value per vital sign key.
+ * @param props.ageMonths - A child's age in months (child limits); undefined for an adult.
  * @returns The tiles.
  */
-export function LatestVitalsGrid({ latest }: { readonly latest: Record<string, { value: string; time: string }> }): JSX.Element {
+export function LatestVitalsGrid({
+  latest,
+  ageMonths,
+}: {
+  readonly latest: Record<string, { value: string; time: string }>;
+  /** A child's age in months (child limits); undefined for an adult. */
+  readonly ageMonths?: number;
+}): JSX.Element {
   return (
     <SimpleGrid cols={{ base: 2, xs: 3, md: 4 }} spacing="sm">
-      {VitalColumns.filter((c) => latest[c.key]).map((c) => (
-        <Card key={c.key} withBorder padding="sm" radius="md">
-          <Text size="xs" c="dimmed">
-            {c.label}
-          </Text>
-          <Text fw={600} fz="lg">
-            {latest[c.key].value}{' '}
-            <Text span size="xs" c="dimmed">
-              {c.unit}
+      {VitalColumns.filter((c) => latest[c.key]).map((c) => {
+        const flag = flagVitalText(c.key, latest[c.key].value, ageMonths);
+        const color = flag ? VitalLevelColors[flag.level] : undefined;
+        return (
+          <Card
+            key={c.key}
+            withBorder
+            padding="sm"
+            radius="md"
+            data-vital-level={flag?.level}
+            bg={color ? `${color}.0` : undefined}
+            style={color ? { borderColor: `var(--mantine-color-${color}-6)` } : undefined}
+          >
+            <Text size="xs" c="dimmed">
+              {c.label}
             </Text>
-          </Text>
-          <Text size="xs" c="dimmed">
-            {formatDateTime(latest[c.key].time)}
-          </Text>
-        </Card>
-      ))}
+            <Text fw={600} fz="lg" c={color ? `${color}.8` : undefined}>
+              {latest[c.key].value}{' '}
+              <Text span size="xs" c="dimmed">
+                {c.unit}
+              </Text>
+            </Text>
+            {flag?.label && flag.level !== 'normal' && (
+              <Text size="xs" fw={600} c={`${color}.8`}>
+                {flag.label}
+              </Text>
+            )}
+            <Text size="xs" c="dimmed">
+              {formatDateTime(latest[c.key].time)}
+            </Text>
+          </Card>
+        );
+      })}
     </SimpleGrid>
+  );
+}
+
+function VitalCell(props: {
+  readonly vitalKey: string;
+  readonly value: string | undefined;
+  readonly ageMonths?: number;
+}): JSX.Element {
+  const flag = flagVitalText(props.vitalKey, props.value, props.ageMonths);
+  const color = flag ? VitalLevelColors[flag.level] : undefined;
+  return (
+    <Table.Td bg={color ? `${color}.0` : undefined} title={flag?.label}>
+      <Text span size="sm" fw={color ? 700 : undefined} c={color ? `${color}.8` : undefined}>
+        {props.value ?? ''}
+      </Text>
+    </Table.Td>
   );
 }

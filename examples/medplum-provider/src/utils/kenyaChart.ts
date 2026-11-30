@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // Data helpers for the Kenya patient chart (UX phase 2: KenyaEMR 3 layout, Material 3 rules).
+import type { KenyaVitalSign } from '@medplum/core';
 import {
   AccessPolicyInteraction,
   accessPolicySupportsInteraction,
@@ -11,6 +12,8 @@ import {
   KenyaVitalSigns,
 } from '@medplum/core';
 import type { AccessPolicy, AllergyIntolerance, Observation, Patient, ResourceType } from '@medplum/fhirtypes';
+import type { KenyaVitalFlag } from '@medplum/kenya-react';
+import { getKenyaVitalFlag, worseKenyaVitalFlag } from '@medplum/kenya-react';
 
 const LOINC = 'http://loinc.org';
 
@@ -117,7 +120,6 @@ export const VitalColumns: { key: string; label: string; loinc: string; unit: st
   })),
 ];
 
-
 /** LOINC codes to search for every vital sign the chart shows (BP is a panel with two components). */
 export const VitalSearchCodes = VitalColumns.map((c) => `${LOINC}|${c.loinc}`).join(',');
 
@@ -185,3 +187,40 @@ export function latestVitals(observations: Observation[]): Record<string, { valu
   }
   return latest;
 }
+
+/**
+ * Flags a displayed vital-sign value: "37.2" for one reading, "150/95" for blood pressure.
+ * @param key - The vital column key ('bp' for blood pressure).
+ * @param text - The value as shown.
+ * @param ageMonths - The patient's age in months when a child; undefined for an adult.
+ * @returns The flag, or undefined when the reading is not judged.
+ */
+export function flagVitalText(key: string, text: string | undefined, ageMonths?: number): KenyaVitalFlag | undefined {
+  if (!text) {
+    return undefined;
+  }
+  if (key === 'bp') {
+    const [sys, dia] = text.split('/').map(Number);
+    return worseKenyaVitalFlag(
+      getKenyaVitalFlag('systolic', sys, ageMonths),
+      getKenyaVitalFlag('diastolic', dia, ageMonths)
+    );
+  }
+  return getKenyaVitalFlag(key as KenyaVitalSign['key'], Number(text), ageMonths);
+}
+
+/**
+ * A child's age in months for vital-sign limits (undefined for adults and unknown ages).
+ * @param birthDate - The birth date.
+ * @returns Months under 12 years, else undefined.
+ */
+export function childAgeMonths(birthDate: string | undefined): number | undefined {
+  if (!birthDate) {
+    return undefined;
+  }
+  const { months } = calculateAge(birthDate);
+  return months < 144 ? months : undefined;
+}
+
+/** Mantine colours for each vital level. */
+export const VitalLevelColors = { normal: undefined, abnormal: 'orange', critical: 'red' } as const;

@@ -17,3 +17,14 @@ export function canReadClinicalRecord(medplum: MedplumClient): boolean {
   const policy = medplum.getAccessPolicy();
   return !policy || accessPolicySupportsInteraction(policy, AccessPolicyInteraction.SEARCH, 'Condition');
 }
+
+/**
+ * Whether the signed-in user may search a resource type (so screens skip what the role cannot read).
+ * @param medplum - The client.
+ * @param resourceType - The resource type.
+ * @returns True when allowed, or for users without an AccessPolicy.
+ */
+export function canSearch(medplum: MedplumClient, resourceType: string): boolean {
+  const policy = medplum.getAccessPolicy();
+  return !policy || accessPolicySupportsInteraction(policy, AccessPolicyInteraction.SEARCH, resourceType as never);
+}

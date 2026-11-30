@@ -7,7 +7,7 @@
 //   → in-progress (with clinician) → finished.
 import type { MedplumClient, WithId } from '@medplum/core';
 import { createReference, formatHumanName } from '@medplum/core';
-import type { Bundle, ClinicalImpression, Encounter, Patient } from '@medplum/fhirtypes';
+import type { Bundle, ClinicalImpression, Encounter, Organization, Patient, Reference } from '@medplum/fhirtypes';
 import { getKenyaVisitType } from '@medplum/kenya-react';
 
 export type VisitStatus = 'planned' | 'arrived' | 'triaged' | 'in-progress';
@@ -89,6 +89,7 @@ export async function checkInPatient(
 ): Promise<WithId<Encounter>> {
   const start = now.toISOString();
   const type = getKenyaVisitType('OPD-VISIT');
+  const facility = await findVisitFacility(medplum);
   return medplum.createResource<Encounter>({
     resourceType: 'Encounter',
     status: 'arrived',
@@ -96,8 +97,40 @@ export async function checkInPatient(
     class: AmbulatoryClass,
     ...(type ? { type: [type] } : {}),
     subject: createReference(patient),
+    // The facility (Encounter.serviceProvider) issues the bill and makes the SHA claim
+    ...(facility ? { serviceProvider: facility } : {}),
     period: { start },
   });
+}
+
+/** Facility Organizations carry their Kenya Master Facility List (MFL) code. */
+const MflCodeSystem = 'https://afiax.africa/kenya/identifier/mfl-code';
+
+/**
+ * The facility a new visit belongs to: the signed-in practitioner's facility (PractitionerRole),
+ * else the project's only facility. Undefined when that cannot be decided.
+ * @param medplum - The Medplum client.
+ * @returns A reference to the facility Organization.
+ */
+export async function findVisitFacility(medplum: MedplumClient): Promise<Reference<Organization> | undefined> {
+  const facilities = await medplum
+    .searchResources('Organization', { identifier: `${MflCodeSystem}|`, _count: '20' })
+    .catch(() => []);
+  if (facilities.length === 0) {
+    return undefined;
+  }
+  const profile = medplum.getProfile();
+  if (facilities.length > 1 && profile?.resourceType === 'Practitioner') {
+    const roles = await medplum
+      .searchResources('PractitionerRole', { practitioner: `Practitioner/${profile.id}`, _count: '20' })
+      .catch(() => []);
+    const mine = facilities.find((f) => roles.some((r) => r.organization?.reference === `Organization/${f.id}`));
+    if (mine) {
+      return { reference: `Organization/${mine.id}`, display: mine.name };
+    }
+    return undefined;
+  }
+  return { reference: `Organization/${facilities[0].id}`, display: facilities[0].name };
 }
 
 /**

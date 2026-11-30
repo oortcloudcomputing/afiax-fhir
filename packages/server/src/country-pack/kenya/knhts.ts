@@ -49,6 +49,7 @@ export type KnhtsLookupResult =
 const FOUND_TTL_MS = 24 * 60 * 60 * 1000;
 const NOT_FOUND_TTL_MS = 60 * 60 * 1000;
 const TIMEOUT_MS = 3000;
+const SEARCH_TIMEOUT_MS = 15_000;
 const MAX_CACHE_ENTRIES = 20_000;
 
 const cache = new Map<string, { result: KnhtsLookupResult; expires: number }>();
@@ -118,7 +119,12 @@ export async function lookupKnhtsConcept(
       };
       result =
         body.id === code
-          ? { status: 'found', display: body.display_name, retired: body.retired === true, extras: body.extras ?? undefined }
+          ? {
+              status: 'found',
+              display: body.display_name,
+              retired: body.retired === true,
+              extras: body.extras ?? undefined,
+            }
           : { status: 'not-found' };
     }
   } catch (err) {
@@ -173,7 +179,8 @@ export async function searchKnhtsConcepts(
   )}/concepts/?${params}`;
   const response = await (options.fetchFn ?? fetch)(url, {
     headers: { Accept: 'application/json' },
-    signal: AbortSignal.timeout(TIMEOUT_MS * 2),
+    // KNHTS search is slow at busy times; the pickers wait up to 15 seconds
+    signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS),
   });
   if (!response.ok) {
     throw new Error(`KNHTS search failed: HTTP ${response.status}`);
@@ -191,4 +198,54 @@ export async function searchKnhtsConcepts(
     .filter((c) => c.extras?.status !== 'RETIRED')
     .slice(0, count)
     .map((c) => ({ code: c.id, display: c.display_name ?? c.id, extras: c.extras }));
+}
+
+/** How long a KNHTS search answer is reused. */
+const SEARCH_CACHE_MS = 24 * 60 * 60 * 1000;
+const searchCache = new Map<string, { at: number; results: KnhtsSearchResult[] }>();
+/** Every concept KNHTS has returned, per source, for searching while KNHTS is down. */
+const seenConcepts = new Map<string, Map<string, KnhtsSearchResult>>();
+
+export interface KnhtsCachedSearch {
+  readonly results: KnhtsSearchResult[];
+  /** True when KNHTS did not answer and the results come from concepts seen before. */
+  readonly offline: boolean;
+}
+
+/**
+ * Searches KNHTS, reusing answers for a day. When KNHTS does not answer, searches the concepts it
+ * returned before (so a national outage does not stop prescribing); throws only when there are none.
+ * @param source - The KNHTS source.
+ * @param query - The search text.
+ * @param options - Filters and result count.
+ * @returns The results, and whether they came from the offline copy.
+ */
+export async function searchKnhtsConceptsCached(
+  source: KnhtsSource,
+  query: string,
+  options: KnhtsSearchOptions = {}
+): Promise<KnhtsCachedSearch> {
+  const sourceKey = `${source.owner}/${source.source}|${JSON.stringify(options.extras ?? {})}|${(options.codePrefixes ?? []).join(',')}`;
+  const key = `${sourceKey}|${query.toLowerCase()}|${options.count ?? 20}`;
+  const hit = searchCache.get(key);
+  if (hit && Date.now() - hit.at < SEARCH_CACHE_MS && !options.fetchFn) {
+    return { results: hit.results, offline: false };
+  }
+  try {
+    const results = await searchKnhtsConcepts(source, query, options);
+    searchCache.set(key, { at: Date.now(), results });
+    const seen = seenConcepts.get(sourceKey) ?? new Map<string, KnhtsSearchResult>();
+    results.forEach((r) => seen.set(r.code, r));
+    seenConcepts.set(sourceKey, seen);
+    return { results, offline: false };
+  } catch (err) {
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    const offline = [...(seenConcepts.get(sourceKey)?.values() ?? [])]
+      .filter((c) => words.every((w) => c.display.toLowerCase().includes(w) || c.code.toLowerCase().includes(w)))
+      .slice(0, options.count ?? 20);
+    if (offline.length > 0) {
+      return { results: offline, offline: true };
+    }
+    throw err;
+  }
 }

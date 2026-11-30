@@ -21,6 +21,7 @@ import { KenyaPatientCover, KenyaVisitBilling, KenyaVisitClaim } from '@medplum/
 import { useMedplum } from '@medplum/react';
 import type { JSX } from 'react';
 import { useCallback, useState } from 'react';
+import { canSearch } from '../../utils/clinicalAccess';
 import { showErrorNotification } from '../../utils/notifications';
 import { ConditionList } from '../Conditions/ConditionList';
 import { VisitDetailsPanel } from './VisitDetailsPanel';
@@ -95,18 +96,23 @@ export function KenyaBillingTab(props: KenyaBillingTabProps): JSX.Element {
         </Title>
         <KenyaPatientCover patient={patient} onChange={handleCoverChange} />
       </Card>
-      <Card withBorder shadow="sm">
-        <Title order={4} mb="sm">
-          Bill and payments
-        </Title>
-        <KenyaVisitBilling encounter={encounter} onChange={() => setVersion((v) => v + 1)} />
-      </Card>
-      <Card withBorder shadow="sm">
-        <Title order={4} mb="sm">
-          SHA claim
-        </Title>
-        <KenyaVisitClaim key={version} patient={patient} encounter={encounter} shaCoverage={shaCoverage} />
-      </Card>
+      {/* The bill and the SHA claim are the cashier's: clinicians without bill access see cover only */}
+      {canSearch(medplum, 'Invoice') && (
+        <>
+          <Card withBorder shadow="sm">
+            <Title order={4} mb="sm">
+              Bill and payments
+            </Title>
+            <KenyaVisitBilling encounter={encounter} onChange={() => setVersion((v) => v + 1)} />
+          </Card>
+          <Card withBorder shadow="sm">
+            <Title order={4} mb="sm">
+              SHA claim
+            </Title>
+            <KenyaVisitClaim key={version} patient={patient} encounter={encounter} shaCoverage={shaCoverage} />
+          </Card>
+        </>
+      )}
     </Stack>
   );
 }

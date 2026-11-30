@@ -39,7 +39,7 @@ describe('Kenya role menus', () => {
     const menus = getKenyaRoleMenus(frontDesk);
     expect(menus?.[0].title).toBe('Front desk');
     expect(menus?.[0].links?.map((l) => [l.label, l.href])).toEqual([
-      ['Patients', '/Patient?_count=20&_fields=name,birthDate,gender,identifier,telecom'],
+      ['Patients', '/kenya/patients'],
       ['New patient', '/onboarding'],
       ['Insurance cover', '/Coverage'],
     ]);
@@ -48,7 +48,7 @@ describe('Kenya role menus', () => {
   test('older configurations get the visit board and list columns', () => {
     expect(upgradeTarget('/Encounter?_sort=-date&status=arrived,triaged,in-progress')).toBe('/kenya/visits');
     expect(upgradeTarget('/Invoice?_sort=-date')).toBe('/Invoice?_sort=-date&_fields=subject,status,date,totalGross');
-    expect(upgradeTarget('/Patient?_fields=name')).toBe('/Patient?_fields=name');
+    expect(upgradeTarget('/Patient?_fields=name')).toBe('/kenya/patients');
     expect(upgradeTarget('/kenya/pharmacy')).toBe('/kenya/pharmacy');
   });
 

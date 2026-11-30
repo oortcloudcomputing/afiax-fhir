@@ -18,6 +18,7 @@ import type { Dispatch, SetStateAction } from 'react';
 import { useCallback, useEffect, useState } from 'react';
 import { getChargeItemsForEncounter } from '../utils/chargeitems';
 import { createClaimFromEncounter } from '../utils/claims';
+import { canSearch } from '../utils/clinicalAccess';
 import { showErrorNotification } from '../utils/notifications';
 
 export interface EncounterChartHook {
@@ -74,8 +75,13 @@ export function useEncounterChart(
       }
     }
 
-    loadChargeItems().catch(showErrorNotification);
-    fetchClaim().catch(showErrorNotification);
+    // Nurses and other clinical roles without billing access do not load the bill
+    if (canSearch(medplum, 'ChargeItem')) {
+      loadChargeItems().catch(showErrorNotification);
+    }
+    if (canSearch(medplum, 'Claim')) {
+      fetchClaim().catch(showErrorNotification);
+    }
   }, [encounterResource, medplum]);
 
   // Fetch tasks related to the encounter

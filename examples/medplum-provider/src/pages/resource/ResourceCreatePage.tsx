@@ -2,7 +2,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import { Stack, Text } from '@mantine/core';
 import { showNotification } from '@mantine/notifications';
-import { createReference, normalizeErrorString, normalizeOperationOutcome } from '@medplum/core';
+import {
+  createReference,
+  getProjectSettingString,
+  normalizeErrorString,
+  normalizeOperationOutcome,
+} from '@medplum/core';
 import type { OperationOutcome, Patient, Resource, ResourceType } from '@medplum/fhirtypes';
 import { Document, Loading, useMedplum } from '@medplum/react';
 import type { JSX } from 'react';
@@ -11,7 +16,7 @@ import { useNavigate, useParams } from 'react-router';
 import { ResourceFormWithRequiredProfile } from '../../components/ResourceFormWithRequiredProfile';
 import { usePatient } from '../../hooks/usePatient';
 import { prependPatientPath } from '../patient/PatientPage.utils';
-import { RESOURCE_PROFILE_URLS } from './utils';
+import { getResourceProfileUrl } from './utils';
 
 const PatientReferencesElements: Partial<Record<ResourceType, string[]>> = {
   Task: ['for'],
@@ -68,7 +73,10 @@ export function ResourceCreatePage(): JSX.Element {
     }
     return getDefaultValue(resourceType, patient);
   });
-  const profileUrl = resourceType && RESOURCE_PROFILE_URLS[resourceType];
+  const profileUrl = getResourceProfileUrl(
+    resourceType,
+    getProjectSettingString(medplum.getProject(), 'countryPack') === 'kenya'
+  );
 
   useEffect(() => {
     if (patient && resourceType) {

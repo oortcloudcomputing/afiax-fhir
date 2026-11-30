@@ -18,7 +18,7 @@ import type { JSX } from 'react';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { EmergencyIntakeModal } from '../../components/kenya/EmergencyIntakeModal';
-import { getKenyaStaffRole, KenyaListFields } from '../../components/kenya/kenyaRoleMenu';
+import { getKenyaStaffRole } from '../../components/kenya/kenyaRoleMenu';
 import type { VisitStage } from '../../utils/visits';
 import {
   canTakeNextStep,
@@ -36,7 +36,7 @@ import {
 /** Roles that read the clinical record, so a row opens the visit chart (others open the patient). */
 const ClinicalRoles = ['nurse', 'clinician', 'laboratory', 'department', 'pharmacy'];
 const RefreshMs = 30_000;
-const PatientListPath = `/Patient?_count=20&_sort=-_lastUpdated&_fields=${KenyaListFields.Patient}`;
+const PatientListPath = '/kenya/patients';
 
 interface VisitRow {
   readonly encounter: WithId<Encounter>;

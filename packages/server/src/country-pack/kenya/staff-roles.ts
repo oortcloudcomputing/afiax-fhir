@@ -116,7 +116,8 @@ function clinical(...writable: string[]): AccessPolicyResource[] {
 
 const patients = {
   name: 'Patients',
-  target: '/Patient?_count=20&_sort=-_lastUpdated&_fields=name,birthDate,gender,identifier,telecom',
+  // The patient list in the provider app (photo, IDs, today's visit, alerts)
+  target: '/kenya/patients',
 };
 const newPatient = { name: 'New patient', target: '/onboarding' };
 const schedule = { name: 'Schedule', target: '/schedule' };

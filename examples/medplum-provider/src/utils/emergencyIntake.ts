@@ -8,11 +8,12 @@
 
 import type { MedplumClient, WithId } from '@medplum/core';
 import type { Encounter, Patient } from '@medplum/fhirtypes';
+import { KenyaRegistrationStatusSystem, KenyaUnverifiedEmergencyCode } from '@medplum/kenya-react';
 import { ActPrioritySystem, checkInPatient, moveVisit } from './visits';
 
-/** Tag on a patient registered without the DHA Client Registry lookup. */
-export const RegistrationStatusSystem = 'https://afiax.africa/kenya/registration-status';
-export const UnverifiedCode = 'unverified-emergency';
+/** Tag on a patient registered without the DHA Client Registry lookup (cleared by Verify in DHA). */
+export const RegistrationStatusSystem = KenyaRegistrationStatusSystem;
+export const UnverifiedCode = KenyaUnverifiedEmergencyCode;
 /** Temporary number given at an emergency arrival. */
 export const EmergencyNumberSystem = 'https://afiax.africa/kenya/emergency-number';
 

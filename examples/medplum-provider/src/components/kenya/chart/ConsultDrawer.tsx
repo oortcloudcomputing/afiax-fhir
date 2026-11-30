@@ -55,6 +55,13 @@ import {
   parseConsultNote,
   saveConsultNote,
 } from '../../../utils/consult';
+import {
+  childAgeMonths,
+  flagVitalText,
+  latestVitals as latestChartVitals,
+  VitalColumns,
+  VitalLevelColors,
+} from '../../../utils/kenyaChart';
 import { sendNurseRequest } from '../../../utils/nurseTasks';
 import { canTakeNextStep, getTriagePriority, getVisitStage, moveVisit } from '../../../utils/visits';
 import { getKenyaStaffRole } from '../kenyaRoleMenu';
@@ -241,9 +248,13 @@ export function ConsultDrawer({ opened, onClose, patient, openVisit, onChanged }
               )}
             </Group>
             <Text size="sm">{visit.reasonCode?.[0]?.text ?? 'No reason for visit recorded.'}</Text>
-            <Text size="sm" c="dimmed">
-              {vitals.length > 0 ? latestVitals(vitals) : 'No vitals recorded in this visit.'}
-            </Text>
+            {vitals.length > 0 ? (
+              <TriageVitals vitals={vitals} ageMonths={childAgeMonths(patient.birthDate)} />
+            ) : (
+              <Text size="sm" c="dimmed">
+                No vitals recorded in this visit.
+              </Text>
+            )}
           </Paper>
 
           {waiting && (
@@ -478,24 +489,34 @@ function certaintyLabel(condition: Condition): string {
  * @param vitals - The visit's vital-sign Observations, newest first.
  * @returns One line.
  */
-function latestVitals(vitals: Observation[]): string {
-  const seen = new Set<string>();
-  const parts: string[] = [];
-  for (const o of vitals) {
-    const name = o.code.text ?? o.code.coding?.[0]?.display;
-    if (!name || seen.has(name)) {
-      continue;
-    }
-    seen.add(name);
-    const value = o.valueQuantity
-      ? `${o.valueQuantity.value} ${o.valueQuantity.unit ?? ''}`.trim()
-      : o.component
-          ?.map((c) => c.valueQuantity?.value)
-          .filter((v) => v !== undefined)
-          .join('/');
-    if (value) {
-      parts.push(`${name} ${value}`);
-    }
-  }
-  return parts.join(' · ');
+/**
+ * The visit's latest vitals as chips, abnormal ones amber and critical ones red.
+ * @param props - The component props.
+ * @param props.vitals - The visit's vital-sign Observations.
+ * @param props.ageMonths - A child's age in months; undefined for an adult.
+ * @returns The chips.
+ */
+function TriageVitals(props: { readonly vitals: Observation[]; readonly ageMonths?: number }): JSX.Element {
+  const latest = latestChartVitals(props.vitals);
+  return (
+    <Group gap={6}>
+      {VitalColumns.filter((c) => latest[c.key]).map((c) => {
+        const flag = flagVitalText(c.key, latest[c.key].value, props.ageMonths);
+        const color = flag ? VitalLevelColors[flag.level] : undefined;
+        return (
+          <Badge
+            key={c.key}
+            tt="none"
+            variant={color ? 'filled' : 'light'}
+            color={color ?? 'gray'}
+            title={flag?.label}
+            data-vital-level={flag?.level}
+          >
+            {c.label} {latest[c.key].value} {c.unit}
+            {color && flag?.label ? ` · ${flag.label}` : ''}
+          </Badge>
+        );
+      })}
+    </Group>
+  );
 }

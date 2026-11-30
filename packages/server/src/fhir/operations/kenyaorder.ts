@@ -12,13 +12,12 @@ import {
   KenyaShaInterventionSystem,
   normalizeErrorString,
   OperationOutcomeError,
-  serverError,
 } from '@medplum/core';
 import type { FhirRequest, FhirResponse } from '@medplum/fhir-router';
 import type { Coding, Encounter, OperationDefinition, ValueSet } from '@medplum/fhirtypes';
 import { getAuthenticatedContext } from '../../context';
 import type { KnhtsSearchOptions, KnhtsSource } from '../../country-pack/kenya/knhts';
-import { KnhtsSources, searchKnhtsConcepts } from '../../country-pack/kenya/knhts';
+import { KnhtsSources, searchKnhtsConceptsCached } from '../../country-pack/kenya/knhts';
 import type { KenyaOrderInput } from '../../country-pack/kenya/orders';
 import { placeKenyaOrder } from '../../country-pack/kenya/orders';
 import { getProjectCountryPack } from '../../country-pack/registry';
@@ -132,17 +131,33 @@ export async function knhtsSearchHandler(req: FhirRequest): Promise<FhirResponse
     throw new OperationOutcomeError(badRequest('Parameter "filter" needs at least 2 characters'));
   }
   const count = Number(req.query.count ?? 20) || 20;
-  let results;
+  let search;
   try {
-    results = await searchKnhtsConcepts(kind.source, filter, { ...kind.options, count });
+    search = await searchKnhtsConceptsCached(kind.source, filter, { ...kind.options, count });
   } catch (err) {
-    throw new OperationOutcomeError(serverError(new Error(`KNHTS is unavailable: ${normalizeErrorString(err)}`)));
+    // A national outage is not a server fault: say what to do instead
+    throw new OperationOutcomeError({
+      resourceType: 'OperationOutcome',
+      id: 'server-timeout',
+      issue: [
+        {
+          severity: 'error',
+          code: 'transient',
+          details: {
+            text: 'The national terminology service (KNHTS) is not answering. Try again in a moment, or use an order favourite.',
+          },
+          diagnostics: normalizeErrorString(err),
+        },
+      ],
+    });
   }
+  const results = search.results;
   const valueSet: ValueSet = {
     resourceType: 'ValueSet',
     status: 'active',
     expansion: {
       timestamp: new Date().toISOString(),
+      ...(search.offline ? { parameter: [{ name: 'offline', valueBoolean: true }] } : {}),
       contains: results.map((r) => ({ system: kind.system, code: r.code, display: r.display })),
     },
   };

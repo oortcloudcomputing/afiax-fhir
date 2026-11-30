@@ -1,9 +1,7 @@
 // SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
 // SPDX-License-Identifier: Apache-2.0
-import { badRequest } from '@medplum/core';
 import type { Request, Response } from 'express';
 import { getConfig } from '../config/loader';
-import { sendOutcome } from '../fhir/outcomes';
 import { globalLogger } from '../logger';
 import { getDomainConfiguration } from './method';
 
@@ -57,18 +55,16 @@ export async function getAfiaxIamMethod(email?: string): Promise<AfiaxIamMethod 
 }
 
 /**
- * GET /auth/iam?email=...: the Afiax IAM sign-in for the sign-in page's button.
+ * GET /auth/iam?email=...: the Afiax IAM sign-in for the sign-in page's button ({} when not set up).
  * @param req - The HTTP request.
  * @param res - The HTTP response.
  */
 export async function afiaxIamHandler(req: Request, res: Response): Promise<void> {
   const email = typeof req.query.email === 'string' && req.query.email.includes('@') ? req.query.email : undefined;
   const method = await getAfiaxIamMethod(email);
-  if (!method) {
-    sendOutcome(res, badRequest('Afiax IAM is not set up on this server'));
-    return;
-  }
-  res.status(200).json(method);
+  // Not set up: an empty answer (no authorizeUrl), so the sign-in page simply has no IAM button
+  // instead of every page load logging a failed request
+  res.status(200).json(method ?? {});
 }
 
 /**

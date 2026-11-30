@@ -5,6 +5,7 @@ import { showNotification } from '@mantine/notifications';
 import type { KenyaVitalSign } from '@medplum/core';
 import {
   buildKenyaVitalSignObservations,
+  calculateAge,
   calculateKenyaBmi,
   getKenyaBmiCategory,
   KenyaVitalSigns,
@@ -14,6 +15,7 @@ import type { Encounter, Patient, Reference } from '@medplum/fhirtypes';
 import { useMedplum, useResource } from '@medplum/react';
 import type { JSX } from 'react';
 import { useState } from 'react';
+import { getKenyaVitalFlag } from './vital-flags';
 
 export interface KenyaVitalSignsFormProps {
   /** The (active) encounter the readings belong to. */
@@ -36,6 +38,7 @@ export function KenyaVitalSignsForm(props: KenyaVitalSignsFormProps): JSX.Elemen
   const [saving, setSaving] = useState(false);
   const bmi = calculateKenyaBmi(readings.weight, readings.height);
   const isAdult = isAdultPatient(patient);
+  const ageMonths = !isAdult && patient?.birthDate ? calculateAge(patient.birthDate).months : undefined;
 
   function set(key: KenyaVitalSign['key'], value: number | string): void {
     setReadings((r) => ({ ...r, [key]: typeof value === 'number' ? value : undefined }));
@@ -72,15 +75,31 @@ export function KenyaVitalSignsForm(props: KenyaVitalSignsFormProps): JSX.Elemen
   return (
     <Stack gap="sm">
       <SimpleGrid cols={{ base: 2, sm: 3 }}>
-        {KenyaVitalSigns.map((v) => (
-          <NumberInput
-            key={v.key}
-            label={`${v.display} (${v.unit})`}
-            decimalScale={1}
-            value={readings[v.key] ?? ''}
-            onChange={(value) => set(v.key, value)}
-          />
-        ))}
+        {KenyaVitalSigns.map((v) => {
+          // Abnormal readings show in amber, critical ones in red, as they are typed
+          const flag = getKenyaVitalFlag(v.key, readings[v.key], ageMonths);
+          return (
+            <NumberInput
+              key={v.key}
+              label={`${v.display} (${v.unit})`}
+              decimalScale={1}
+              value={readings[v.key] ?? ''}
+              onChange={(value) => set(v.key, value)}
+              error={flag?.level === 'critical' ? `Critical: ${flag.label}` : undefined}
+              description={
+                flag?.level === 'abnormal' ? (
+                  <Text span size="xs" c="orange.8" fw={600}>
+                    {flag.label}
+                  </Text>
+                ) : undefined
+              }
+              styles={
+                flag?.level === 'abnormal' ? { input: { borderColor: 'var(--mantine-color-orange-6)' } } : undefined
+              }
+              data-vital-level={flag?.level}
+            />
+          );
+        })}
       </SimpleGrid>
       {bmi !== undefined && (
         <Text data-testid="bmi">

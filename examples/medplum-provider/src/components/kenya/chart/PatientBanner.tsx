@@ -9,6 +9,7 @@ import {
   normalizeErrorString,
 } from '@medplum/core';
 import type { AllergyIntolerance, DetectedIssue, Patient } from '@medplum/fhirtypes';
+import { KenyaVerifyPatientModal } from '@medplum/kenya-react';
 import { useMedplum } from '@medplum/react';
 import {
   IconActivityHeartbeat,
@@ -49,6 +50,8 @@ export function PatientBanner({ patient }: { readonly patient: Patient }): JSX.E
   const chart = useKenyaChart();
   const policy = medplum.getAccessPolicy();
   const showClinical = canRead(policy, 'AllergyIntolerance');
+  const canVerify = !policy || accessPolicySupportsInteraction(policy, AccessPolicyInteraction.UPDATE, 'Patient');
+  const [verifying, setVerifying] = useState(false);
   // The reason for the visit is the patient's complaint: clinical staff and front desk (who record it) see it, cashiers do not
   const showReason =
     showClinical || !policy || accessPolicySupportsInteraction(policy, AccessPolicyInteraction.UPDATE, 'Encounter');
@@ -130,11 +133,16 @@ export function PatientBanner({ patient }: { readonly patient: Patient }): JSX.E
             )}
             <Group gap={6} mt={4}>
               {isUnverifiedEmergency(patient) && (
-                <Tooltip label="Registered at an emergency arrival without ID. Verify in the DHA Client Registry once the patient is stable, then update their details.">
+                <Tooltip label="Registered at an emergency arrival without ID. Verify in the DHA Client Registry once the patient is stable.">
                   <Badge color="red" variant="outline" size="lg">
                     Not DHA verified
                   </Badge>
                 </Tooltip>
+              )}
+              {isUnverifiedEmergency(patient) && canVerify && (
+                <Button size="compact-sm" variant="light" color="red" onClick={() => setVerifying(true)}>
+                  Verify in DHA
+                </Button>
               )}
               {showClinical && allergies && allergies.length > 0 && (
                 <Badge color="red" variant="filled" size="lg" leftSection={<IconAlertTriangle size={14} />}>
@@ -212,6 +220,15 @@ export function PatientBanner({ patient }: { readonly patient: Patient }): JSX.E
           )}
         </Group>
       </Group>
+      {isUnverifiedEmergency(patient) && (
+        <KenyaVerifyPatientModal
+          patient={patient}
+          opened={verifying}
+          onClose={() => setVerifying(false)}
+          // The whole chart shows the new name and IDs
+          onVerified={() => window.location.reload()}
+        />
+      )}
     </Paper>
   );
 }

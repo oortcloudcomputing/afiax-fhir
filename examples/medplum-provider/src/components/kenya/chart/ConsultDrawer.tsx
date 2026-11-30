@@ -13,6 +13,7 @@ import {
   Stack,
   Text,
   Textarea,
+  TextInput,
 } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { showNotification } from '@mantine/notifications';
@@ -48,6 +49,7 @@ import {
   parseConsultNote,
   saveConsultNote,
 } from '../../../utils/consult';
+import { sendNurseRequest } from '../../../utils/nurseTasks';
 import { canTakeNextStep, getTriagePriority, getVisitStage, moveVisit } from '../../../utils/visits';
 import { getKenyaStaffRole } from '../kenyaRoleMenu';
 
@@ -271,6 +273,7 @@ export function ConsultDrawer({ opened, onClose, patient, openVisit, onChanged }
             <Text fw={600}>Orders</Text>
             <KenyaEncounterOrders encounter={visit} />
           </Stack>
+          <AskNurse visit={visit} />
 
           <Divider />
           <NoteSection sectionKey="plan" note={note} setNote={setNote} />
@@ -290,6 +293,43 @@ export function ConsultDrawer({ opened, onClose, patient, openVisit, onChanged }
         </Stack>
       )}
     </Drawer>
+  );
+}
+
+/**
+ * A request to nursing in this visit (dressing, nebulise, injection, observe): it lands on the nurse task list.
+ * @param props - The component props.
+ * @param props.visit - The open visit.
+ * @returns The request box.
+ */
+function AskNurse(props: { readonly visit: WithId<Encounter> }): JSX.Element {
+  const { visit } = props;
+  const medplum = useMedplum();
+  const [text, setText] = useState('');
+  const [sending, setSending] = useState(false);
+  const send = (): void => {
+    setSending(true);
+    sendNurseRequest(medplum, visit, text)
+      .then(() => {
+        setText('');
+        showNotification({ color: 'green', message: 'Sent to the nurse task list' });
+      })
+      .catch((err) => showNotification({ color: 'red', message: normalizeErrorString(err) }))
+      .finally(() => setSending(false));
+  };
+  return (
+    <Group align="flex-end" gap="xs" wrap="nowrap">
+      <TextInput
+        style={{ flex: 1 }}
+        label="Ask the nurse"
+        placeholder="e.g. Dress the wound, nebulise, observe for 1 hour"
+        value={text}
+        onChange={(e) => setText(e.currentTarget.value)}
+      />
+      <Button variant="light" disabled={!text.trim()} loading={sending} onClick={send}>
+        Send
+      </Button>
+    </Group>
   );
 }
 

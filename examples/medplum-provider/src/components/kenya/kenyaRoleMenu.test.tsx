@@ -74,7 +74,7 @@ describe('Kenya role menus', () => {
       getKenyaRoleHome({ resourceType: 'UserConfiguration', option: [{ id: 'kenyaStaffRole', valueString: role }] });
     expect(home('nurse')).toBe('/kenya/visits');
     expect(home('pharmacy')).toBe('/kenya/pharmacy');
-    expect(home('laboratory')).toBe('/kenya/queue/laboratory');
+    expect(home('laboratory')).toBe('/kenya/lab');
     expect(home('cashier')).toBe('/kenya/cashier');
     expect(getKenyaRoleHome(undefined)).toBeUndefined();
   });
@@ -87,6 +87,29 @@ describe('Kenya role menus', () => {
     });
     expect(menus?.[0].links?.map((l) => l.label)).toEqual(['Cashier', 'Bills']);
     expect(menus?.[0].links?.[0].href).toBe('/kenya/cashier');
+  });
+
+  test('older nurse and lab configurations get their workspaces', () => {
+    const nurse = getKenyaRoleMenus({
+      resourceType: 'UserConfiguration',
+      option: [{ id: 'kenyaStaffRole', valueString: 'nurse' }],
+      menu: [
+        {
+          title: 'Nursing',
+          link: [
+            { name: 'Visits', target: '/kenya/visits' },
+            { name: 'Patients', target: '/Patient' },
+          ],
+        },
+      ],
+    });
+    expect(nurse?.[0].links?.map((l) => l.label)).toEqual(["Today's visits", 'Nurse tasks', 'Patients']);
+    const lab = getKenyaRoleMenus({
+      resourceType: 'UserConfiguration',
+      option: [{ id: 'kenyaStaffRole', valueString: 'laboratory' }],
+      menu: [{ title: 'Laboratory', link: [{ name: 'Laboratory queue', target: '/kenya/queue/laboratory' }] }],
+    });
+    expect(lab?.[0].links?.map((l) => [l.label, l.href])).toEqual([['Laboratory', '/kenya/lab']]);
   });
 
   test('admin screens link to the admin app, or are left out without its address', () => {

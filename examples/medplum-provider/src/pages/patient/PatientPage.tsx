@@ -1,24 +1,24 @@
 // SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
 // SPDX-License-Identifier: Apache-2.0
 import { Loader, Modal, ScrollArea } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
 import { getProjectSettingString, getReferenceString, isOk } from '@medplum/core';
 import type { OperationOutcome } from '@medplum/fhirtypes';
 import { Document, OperationOutcomeAlert, PatientSummary, useMedplum } from '@medplum/react';
 import type { JSX } from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useMediaQuery } from '@mantine/hooks';
 import type { Location } from 'react-router';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 import { ChartMenu } from '../../components/kenya/chart/ChartMenu';
+import { ConsultDrawer } from '../../components/kenya/chart/ConsultDrawer';
 import { KenyaChartContext } from '../../components/kenya/chart/KenyaChartContext';
 import { PatientBanner } from '../../components/kenya/chart/PatientBanner';
 import { RecordVitalsDrawer } from '../../components/kenya/chart/RecordVitalsDrawer';
-import { ConsultDrawer } from '../../components/kenya/chart/ConsultDrawer';
 import { TriageDrawer } from '../../components/kenya/chart/TriageDrawer';
-import { useOpenVisit } from '../../hooks/useOpenVisit';
-import { canCreate } from '../../utils/kenyaChart';
 import { DoseSpotPharmacyDialog } from '../../components/pharmacy/DoseSpotPharmacyDialog';
+import { useOpenVisit } from '../../hooks/useOpenVisit';
 import { usePatient } from '../../hooks/usePatient';
+import { canCreate } from '../../utils/kenyaChart';
 import { OrderLabsPage } from '../labs/OrderLabsPage';
 import classes from './PatientPage.module.css';
 import type { PatientPageTabInfo } from './PatientPage.utils';
@@ -43,7 +43,8 @@ export function PatientPage(): JSX.Element {
   const [isLabsModalOpen, setIsLabsModalOpen] = useState(false);
   // Kenya chart (UX phase 2): banner, left menu, Record vitals panel
   const openVisit = useOpenVisit(patient);
-  const [vitalsOpen, setVitalsOpen] = useState(false);
+  // The nurse task list's Repeat vitals opens the chart with ?vitals=1
+  const [vitalsOpen, setVitalsOpen] = useState(() => new URLSearchParams(location.search).get('vitals') === '1');
   // The visit board's Triage button opens the chart with ?triage=1
   const [triageOpen, setTriageOpen] = useState(() => new URLSearchParams(location.search).get('triage') === '1');
   // and its Start consultation button with ?consult=1
@@ -172,11 +173,7 @@ export function PatientPage(): JSX.Element {
               onRequestLabs={() => {
                 setIsLabsModalOpen(true);
               }}
-              pharmacyDialogComponent={
-                isKenya
-                  ? undefined
-                  : DoseSpotPharmacyDialog
-              }
+              pharmacyDialogComponent={isKenya ? undefined : DoseSpotPharmacyDialog}
             />
           </ScrollArea>
         </div>

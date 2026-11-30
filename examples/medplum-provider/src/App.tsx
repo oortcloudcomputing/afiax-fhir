@@ -31,6 +31,8 @@ import {
   getKenyaRoleMenus,
   getKenyaStaffRole,
   InboxPath,
+  LabPath,
+  NurseTasksPath,
   VisitBoardPath,
 } from './components/kenya/kenyaRoleMenu';
 import { TaskDetailsModal } from './components/tasks/TaskDetailsModal';
@@ -59,8 +61,10 @@ import { ClinicHoursPage } from './pages/kenya/ClinicHoursPage';
 import { DepartmentQueuePage } from './pages/kenya/DepartmentQueuePage';
 import { HomeReadingsPage } from './pages/kenya/HomeReadingsPage';
 import { InboxPage } from './pages/kenya/InboxPage';
+import { LabPage } from './pages/kenya/LabPage';
 import { MarketplaceFacilityPage } from './pages/kenya/MarketplaceFacilityPage';
 import { MarketplaceProfilePage } from './pages/kenya/MarketplaceProfilePage';
+import { NurseTasksPage } from './pages/kenya/NurseTasksPage';
 import { OfferRequestsPage } from './pages/kenya/OfferRequestsPage';
 import { PharmacyPage } from './pages/kenya/PharmacyPage';
 import { VideoVisitsPage } from './pages/kenya/VideoVisitsPage';
@@ -313,6 +317,8 @@ export function App(): JSX.Element | null {
               {isKenya && <Route path={InboxPath} element={<InboxPage />} />}
               {isKenya && <Route path={CashierPath} element={<CashierPage />} />}
               {isKenya && <Route path={`${CashierPath}/till`} element={<CashierPage />} />}
+              {isKenya && <Route path={LabPath} element={<LabPage />} />}
+              {isKenya && <Route path={NurseTasksPath} element={<NurseTasksPage />} />}
               {isKenya && <Route path="/kenya/beds" element={<BedBoardPage />} />}
               {isKenya && <Route path="/kenya/bed-referrals" element={<BedReferralsPage />} />}
               {isKenya && <Route path="/kenya/clinic-hours" element={<ClinicHoursPage />} />}

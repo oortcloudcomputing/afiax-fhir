@@ -153,7 +153,7 @@ export const KenyaStaffRoles: readonly KenyaStaffRole[] = [
     code: 'nurse',
     display: 'Nurse',
     description: 'Triage, vital signs, nursing notes and medicines given. Reads orders but does not prescribe.',
-    menu: [{ title: 'Nursing', link: [visits, patients, inbox] }],
+    menu: [{ title: 'Nursing', link: [visits, { name: 'Nurse tasks', target: '/kenya/nursing' }, patients, inbox] }],
     resources: [
       ...write('Patient', 'RelatedPerson', 'Encounter', 'Appointment', 'Task', 'Communication'),
       ...clinical(
@@ -202,7 +202,7 @@ export const KenyaStaffRoles: readonly KenyaStaffRole[] = [
     code: 'laboratory',
     display: 'Laboratory',
     description: 'Works the laboratory queue: specimens, results and reports.',
-    menu: [{ title: 'Laboratory', link: [queue('laboratory', 'Laboratory queue'), patients, inbox] }],
+    menu: [{ title: 'Laboratory', link: [{ name: 'Laboratory', target: '/kenya/lab' }, patients, inbox] }],
     resources: [
       ...read('Patient', 'Encounter'),
       ...write('Task', 'Communication'),

@@ -21,14 +21,22 @@ export const OpenQueueStatuses = 'requested,accepted,in-progress';
  * Loads a department's open queue Tasks, oldest first, with their order and patient.
  * @param medplum - The client.
  * @param department - The department.
+ * @param options - Other Task statuses (default: open ones), and only Tasks changed since a time.
+ * @param options.status - Comma-separated Task statuses.
+ * @param options.since - Only Tasks last updated at or after this ISO time.
  * @returns The queue items.
  */
-export async function loadQueueItems(medplum: MedplumClient, department: KenyaDepartmentCode): Promise<QueueItem[]> {
+export async function loadQueueItems(
+  medplum: MedplumClient,
+  department: KenyaDepartmentCode,
+  options: { status?: string; since?: string } = {}
+): Promise<QueueItem[]> {
   const bundle = await medplum.search(
     'Task',
     new URLSearchParams([
       ['performer', `${KenyaDepartmentSystem}|${department}`],
-      ['status', OpenQueueStatuses],
+      ['status', options.status ?? OpenQueueStatuses],
+      ...(options.since ? [['_lastUpdated', `ge${options.since}`]] : []),
       ['_sort', 'authored-on'],
       ['_count', '100'],
       ['_include', 'Task:focus'],
@@ -50,9 +58,7 @@ export async function loadQueueItems(medplum: MedplumClient, department: KenyaDe
     if (!reference) {
       return undefined;
     }
-    return (
-      (included.get(reference) as T | undefined) ?? medplum.readReference<T>({ reference }).catch(() => undefined)
-    );
+    return (included.get(reference) as T | undefined) ?? medplum.readReference<T>({ reference }).catch(() => undefined);
   };
   return Promise.all(
     tasks.map(async (task) => ({

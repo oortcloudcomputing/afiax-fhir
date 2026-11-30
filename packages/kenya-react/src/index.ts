@@ -27,6 +27,8 @@ export * from './coding/KnhtsCodeInput';
 export * from './common/ConfirmButton';
 export * from './immunization/kenya-immunization';
 export * from './immunization/KenyaImmunizations';
+export * from './laboratory/kenya-lab';
+export * from './laboratory/KenyaLabWorkspace';
 export * from './nursing/kenya-nursing';
 export * from './nursing/KenyaMedicationAdministrationRecord';
 export * from './nursing/KenyaNursingNotes';

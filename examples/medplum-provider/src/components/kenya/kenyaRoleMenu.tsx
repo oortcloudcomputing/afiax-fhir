@@ -12,7 +12,9 @@ import {
   IconBuilding,
   IconCalendarEvent,
   IconClipboardCheck,
+  IconClipboardList,
   IconFileInvoice,
+  IconFlask,
   IconInbox,
   IconListCheck,
   IconMail,
@@ -52,12 +54,18 @@ export function getKenyaRoleMenus(
   if (!getKenyaStaffRole(config) || !config?.menu?.length) {
     return undefined;
   }
-  // Cashier configurations saved before the cashier workspace start from the bills list instead
+  // Configurations saved before a role's workspace existed get its link in their first menu
+  const workspace = RoleWorkspaceLinks[getKenyaStaffRole(config) ?? ''];
   const menus =
-    getKenyaStaffRole(config) === 'cashier' && !config.menu.some((m) => m.link?.some((l) => l.target === CashierPath))
-      ? config.menu.map((m, i) =>
-          i === 0 ? { ...m, link: [{ name: 'Cashier', target: CashierPath }, ...(m.link ?? [])] } : m
-        )
+    workspace && !config.menu.some((m) => m.link?.some((l) => upgradeTarget(l.target ?? '') === workspace.target))
+      ? config.menu.map((m, i) => {
+          if (i !== 0) {
+            return m;
+          }
+          const links = [...(m.link ?? [])];
+          links.splice(workspace.index, 0, { name: workspace.name, target: workspace.target });
+          return { ...m, link: links };
+        })
       : config.menu;
   return menus
     .map((menu) => ({
@@ -84,11 +92,26 @@ export const InboxPath = '/kenya/inbox';
 /** The cashier workspace: visits to bill, bills to take payment on, and the till. */
 export const CashierPath = '/kenya/cashier';
 
+/** The laboratory workspace: specimens to collect, results to enter, results released today. */
+export const LabPath = '/kenya/lab';
+
+/** The nurse task list: triage, repeat vitals, doses to give and clinician requests, overdue first. */
+export const NurseTasksPath = '/kenya/nursing';
+
+/** Each role's workspace link and where it sits in the first menu. */
+const RoleWorkspaceLinks: Record<string, { name: string; target: string; index: number }> = {
+  cashier: { name: 'Cashier', target: CashierPath, index: 0 },
+  laboratory: { name: 'Laboratory', target: LabPath, index: 0 },
+  nurse: { name: 'Nurse tasks', target: NurseTasksPath, index: 1 },
+};
+
 /** Labels that do not depend on how an older configuration named the link. */
 const FixedLabels: Record<string, string> = {
   [VisitBoardPath]: "Today's visits",
   [InboxPath]: 'Inbox',
   [CashierPath]: 'Cashier',
+  [LabPath]: 'Laboratory',
+  [NurseTasksPath]: 'Nurse tasks',
 };
 
 /** The columns a staff list shows when its menu link names none (otherwise only ID and Last updated show). */
@@ -106,7 +129,7 @@ const KenyaRoleHomes: Record<string, string> = {
   clinician: VisitBoardPath,
   'facility-admin': VisitBoardPath,
   pharmacy: '/kenya/pharmacy',
-  laboratory: '/kenya/queue/laboratory',
+  laboratory: LabPath,
   department: '/kenya/queue/radiology',
   cashier: CashierPath,
 };
@@ -128,6 +151,9 @@ export function getKenyaRoleHome(config: UserConfiguration | undefined): string 
  * @returns The target to link to.
  */
 export function upgradeTarget(target: string): string {
+  if (target === '/kenya/queue/laboratory') {
+    return LabPath;
+  }
   if (target.startsWith('/Encounter?') && target.includes('status=arrived')) {
     return VisitBoardPath;
   }
@@ -163,6 +189,12 @@ function getIcon(target: string): JSX.Element {
   }
   if (target === CashierPath) {
     return <IconReceipt />;
+  }
+  if (target === LabPath) {
+    return <IconFlask />;
+  }
+  if (target === NurseTasksPath) {
+    return <IconClipboardList />;
   }
   if (target.startsWith('/kenya/pharmacy')) {
     return <IconPill />;

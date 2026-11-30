@@ -52,6 +52,23 @@ describe('Kenya role menus', () => {
     expect(upgradeTarget('/kenya/pharmacy')).toBe('/kenya/pharmacy');
   });
 
+  test('older My tasks and Messages links become one Inbox link', () => {
+    const menus = getKenyaRoleMenus({
+      resourceType: 'UserConfiguration',
+      option: [{ id: 'kenyaStaffRole', valueString: 'clinician' }],
+      menu: [
+        {
+          title: 'Clinical',
+          link: [
+            { name: 'My tasks', target: '/Task?_sort=-_lastUpdated&status=requested,accepted,in-progress' },
+            { name: 'Messages', target: '/Communication?status=in-progress' },
+          ],
+        },
+      ],
+    });
+    expect(menus?.[0].links?.map((l) => [l.label, l.href])).toEqual([['Inbox', '/kenya/inbox']]);
+  });
+
   test('each role lands on its worklist', () => {
     const home = (role: string): string | undefined =>
       getKenyaRoleHome({ resourceType: 'UserConfiguration', option: [{ id: 'kenyaStaffRole', valueString: role }] });

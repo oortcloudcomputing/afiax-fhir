@@ -13,6 +13,7 @@ import {
   IconCalendarEvent,
   IconClipboardCheck,
   IconFileInvoice,
+  IconInbox,
   IconListCheck,
   IconMail,
   IconPill,
@@ -54,18 +55,27 @@ export function getKenyaRoleMenus(
   return config.menu
     .map((menu) => ({
       title: menu.title,
-      links: (menu.link ?? []).flatMap((link) => {
-        const target = upgradeTarget(link.target ?? '');
-        const href = resolveTarget(target, adminAppUrl);
-        const label = target === VisitBoardPath ? "Today's visits" : link.name;
-        return href ? [{ label, href, icon: getIcon(target) }] : [];
-      }),
+      links: (menu.link ?? [])
+        .flatMap((link) => {
+          const target = upgradeTarget(link.target ?? '');
+          const href = resolveTarget(target, adminAppUrl);
+          const label = FixedLabels[target] ?? link.name;
+          return href ? [{ label, href, icon: getIcon(target) }] : [];
+        })
+        // Older configurations had both My tasks and Messages, which both become the inbox
+        .filter((link, i, links) => links.findIndex((l) => l.href === link.href) === i),
     }))
     .filter((menu) => menu.links.length > 0);
 }
 
 /** Today's visit board (check-in → triage → clinician). */
 export const VisitBoardPath = '/kenya/visits';
+
+/** The staff inbox: results of my orders, messages to me and my tasks. */
+export const InboxPath = '/kenya/inbox';
+
+/** Labels that do not depend on how an older configuration named the link. */
+const FixedLabels: Record<string, string> = { [VisitBoardPath]: "Today's visits", [InboxPath]: 'Inbox' };
 
 /** The columns a staff list shows when its menu link names none (otherwise only ID and Last updated show). */
 export const KenyaListFields: Record<string, string> = {
@@ -107,6 +117,12 @@ export function upgradeTarget(target: string): string {
   if (target.startsWith('/Encounter?') && target.includes('status=arrived')) {
     return VisitBoardPath;
   }
+  if (
+    (target.startsWith('/Task?') && target.includes('status=requested')) ||
+    target === '/Communication?status=in-progress'
+  ) {
+    return InboxPath;
+  }
   const match = /^\/([A-Za-z]+)\?(.*)$/.exec(target);
   const fields = match ? KenyaListFields[match[1]] : undefined;
   if (!match || !fields || new URLSearchParams(match[2]).has('_fields')) {
@@ -127,6 +143,9 @@ function resolveTarget(target: string, adminAppUrl: string | undefined): string 
 function getIcon(target: string): JSX.Element {
   if (target === VisitBoardPath) {
     return <IconListCheck />;
+  }
+  if (target === InboxPath) {
+    return <IconInbox />;
   }
   if (target.startsWith('/kenya/pharmacy')) {
     return <IconPill />;

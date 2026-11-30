@@ -120,8 +120,8 @@ const patients = {
 };
 const newPatient = { name: 'New patient', target: '/onboarding' };
 const schedule = { name: 'Schedule', target: '/schedule' };
-const tasks = { name: 'My tasks', target: '/Task?_sort=-_lastUpdated&status=requested,accepted,in-progress' };
-const messages = { name: 'Messages', target: '/Communication?status=in-progress' };
+/** The provider app's inbox: results of my orders, messages to me and my tasks (after Epic's In Basket). */
+const inbox = { name: 'Inbox', target: '/kenya/inbox' };
 /** Today's visit board in the provider app: check-in → triage → clinician. */
 const visits = { name: "Today's visits", target: '/kenya/visits' };
 const cover = {
@@ -153,7 +153,7 @@ export const KenyaStaffRoles: readonly KenyaStaffRole[] = [
     code: 'nurse',
     display: 'Nurse',
     description: 'Triage, vital signs, nursing notes and medicines given. Reads orders but does not prescribe.',
-    menu: [{ title: 'Nursing', link: [visits, patients, tasks, messages] }],
+    menu: [{ title: 'Nursing', link: [visits, patients, inbox] }],
     resources: [
       ...write('Patient', 'RelatedPerson', 'Encounter', 'Appointment', 'Task', 'Communication'),
       ...clinical(
@@ -176,7 +176,7 @@ export const KenyaStaffRoles: readonly KenyaStaffRole[] = [
     code: 'clinician',
     display: 'Clinician',
     description: 'Diagnoses, orders and prescribes. Full clinical record.',
-    menu: [{ title: 'Clinical', link: [visits, patients, newPatient, schedule, tasks, messages] }],
+    menu: [{ title: 'Clinical', link: [visits, patients, inbox, newPatient, schedule] }],
     resources: [
       ...write('Patient', 'RelatedPerson', 'Encounter', 'Appointment', 'Task', 'Communication', 'ChargeItem'),
       ...clinical(...clinicalTypes),
@@ -189,7 +189,7 @@ export const KenyaStaffRoles: readonly KenyaStaffRole[] = [
     code: 'pharmacy',
     display: 'Pharmacy',
     description: 'Works the pharmacy queue and dispenses prescriptions.',
-    menu: [{ title: 'Pharmacy', link: [{ name: 'Pharmacy', target: '/kenya/pharmacy' }, patients, tasks] }],
+    menu: [{ title: 'Pharmacy', link: [{ name: 'Pharmacy', target: '/kenya/pharmacy' }, patients, inbox] }],
     resources: [
       ...read('Patient', 'Encounter'),
       ...write('Task', 'ChargeItem', 'Communication'),
@@ -202,7 +202,7 @@ export const KenyaStaffRoles: readonly KenyaStaffRole[] = [
     code: 'laboratory',
     display: 'Laboratory',
     description: 'Works the laboratory queue: specimens, results and reports.',
-    menu: [{ title: 'Laboratory', link: [queue('laboratory', 'Laboratory queue'), patients, tasks] }],
+    menu: [{ title: 'Laboratory', link: [queue('laboratory', 'Laboratory queue'), patients, inbox] }],
     resources: [
       ...read('Patient', 'Encounter'),
       ...write('Task', 'Communication'),
@@ -225,7 +225,7 @@ export const KenyaStaffRoles: readonly KenyaStaffRole[] = [
           queue('social-work', 'Social work queue'),
           queue('counselling', 'Counselling queue'),
           patients,
-          tasks,
+          inbox,
         ],
       },
     ],

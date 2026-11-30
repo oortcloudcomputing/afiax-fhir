@@ -5,22 +5,22 @@ import { useDoseSpotNotifications } from '@medplum/dosespot-react';
 import { AppShell, IdleSignOut, Loading, Logo, useMedplum, useMedplumProfile } from '@medplum/react';
 import {
   IconAmbulance,
-  IconBed,
   IconApps,
+  IconBed,
   IconBook2,
   IconBuildingStore,
-  IconUserCircle,
-  IconHeartbeat,
-  IconVideo,
-  IconClock,
   IconCalendarEvent,
   IconClipboardCheck,
+  IconClock,
+  IconHeartbeat,
   IconListCheck,
   IconMail,
   IconPill,
   IconSettingsAutomation,
+  IconUserCircle,
   IconUserPlus,
   IconUsers,
+  IconVideo,
 } from '@tabler/icons-react';
 import type { JSX } from 'react';
 import { Suspense, useState } from 'react';
@@ -29,6 +29,7 @@ import {
   getKenyaRoleHome,
   getKenyaRoleMenus,
   getKenyaStaffRole,
+  InboxPath,
   VisitBoardPath,
 } from './components/kenya/kenyaRoleMenu';
 import { TaskDetailsModal } from './components/tasks/TaskDetailsModal';
@@ -41,26 +42,27 @@ const NetworkTenantId = 'afiax-prescription-network';
 
 const SETUP_DISMISSED_KEY = 'medplum-provider-setup-completed';
 
+import { BedReferralAlerts } from './components/kenya/BedReferralAlerts';
+import { KenyaBottomNav } from './components/kenya/KenyaBottomNav';
+import { PharmacyOrderAlerts } from './components/kenya/PharmacyOrderAlerts';
 import { EncounterChartPage } from './pages/encounter/EncounterChartPage';
 import { EncounterModal } from './pages/encounter/EncounterModal';
 import { GetStartedPage } from './pages/getstarted/GetStartedPage';
 import { DoseSpotFavoritesPage } from './pages/integrations/DoseSpotFavoritesPage';
 import { DoseSpotNotificationsPage } from './pages/integrations/DoseSpotNotificationsPage';
 import { IntegrationsPage } from './pages/integrations/IntegrationsPage';
-import { BedReferralAlerts } from './components/kenya/BedReferralAlerts';
-import { KenyaBottomNav } from './components/kenya/KenyaBottomNav';
-import { PharmacyOrderAlerts } from './components/kenya/PharmacyOrderAlerts';
 import { BedBoardPage } from './pages/kenya/BedBoardPage';
 import { BedReferralsPage } from './pages/kenya/BedReferralsPage';
 import { ClinicHoursPage } from './pages/kenya/ClinicHoursPage';
+import { DepartmentQueuePage } from './pages/kenya/DepartmentQueuePage';
+import { HomeReadingsPage } from './pages/kenya/HomeReadingsPage';
+import { InboxPage } from './pages/kenya/InboxPage';
 import { MarketplaceFacilityPage } from './pages/kenya/MarketplaceFacilityPage';
 import { MarketplaceProfilePage } from './pages/kenya/MarketplaceProfilePage';
-import { HomeReadingsPage } from './pages/kenya/HomeReadingsPage';
-import { VideoVisitsPage } from './pages/kenya/VideoVisitsPage';
-import { VisitBoardPage } from './pages/kenya/VisitBoardPage';
-import { DepartmentQueuePage } from './pages/kenya/DepartmentQueuePage';
 import { OfferRequestsPage } from './pages/kenya/OfferRequestsPage';
 import { PharmacyPage } from './pages/kenya/PharmacyPage';
+import { VideoVisitsPage } from './pages/kenya/VideoVisitsPage';
+import { VisitBoardPage } from './pages/kenya/VisitBoardPage';
 import { MessagesPage } from './pages/messages/MessagesPage';
 import { CommunicationTab } from './pages/patient/CommunicationTab';
 import { DoseSpotTab } from './pages/patient/DoseSpotTab';
@@ -194,16 +196,34 @@ export function App(): JSX.Element | null {
                   // Kenya staff without a role still reach the department queues
                   ...(isKenya ? [{ icon: <IconListCheck />, label: 'Department queues', href: '/kenya/queue' }] : []),
                   ...(isKenya ? [{ icon: <IconBed />, label: 'Bed board', href: '/kenya/beds' }] : []),
-                  ...(isKenya ? [{ icon: <IconAmbulance />, label: 'Bed referrals', href: '/kenya/bed-referrals' }] : []),
+                  ...(isKenya
+                    ? [{ icon: <IconAmbulance />, label: 'Bed referrals', href: '/kenya/bed-referrals' }]
+                    : []),
                   ...(isKenya ? [{ icon: <IconClock />, label: 'Clinic hours', href: '/kenya/clinic-hours' }] : []),
                   // Marketplace (ADR-018 §B): every practitioner edits only their own profile; the facility
                   // admin manages the facility and checks registrations
-                  ...(isKenya ? [{ icon: <IconUserCircle />, label: 'My marketplace profile', href: '/kenya/marketplace/profile' }] : []),
+                  ...(isKenya
+                    ? [
+                        {
+                          icon: <IconUserCircle />,
+                          label: 'My marketplace profile',
+                          href: '/kenya/marketplace/profile',
+                        },
+                      ]
+                    : []),
                   ...(isKenya ? [{ icon: <IconVideo />, label: 'Video visits', href: '/kenya/video-visits' }] : []),
                   // Vital signs patients take at home in My Afiax, and their alerts (ADR-012 §4)
-                  ...(isKenya ? [{ icon: <IconHeartbeat />, label: 'Home readings', href: '/kenya/home-readings' }] : []),
+                  ...(isKenya
+                    ? [{ icon: <IconHeartbeat />, label: 'Home readings', href: '/kenya/home-readings' }]
+                    : []),
                   ...(isKenya && membership?.admin
-                    ? [{ icon: <IconBuildingStore />, label: 'Facility marketplace', href: '/kenya/marketplace/facility' }]
+                    ? [
+                        {
+                          icon: <IconBuildingStore />,
+                          label: 'Facility marketplace',
+                          href: '/kenya/marketplace/facility',
+                        },
+                      ]
                     : []),
                   { icon: <IconApps />, label: 'Enterprise apps', href: '/integrations' },
                   ...(hasDoseSpot
@@ -288,6 +308,7 @@ export function App(): JSX.Element | null {
               {isKenya && <Route path="/kenya/pharmacy/stock" element={<PharmacyPage />} />}
               {isKenya && <Route path="/kenya/pharmacy/counter" element={<PharmacyPage />} />}
               {isKenya && <Route path={VisitBoardPath} element={<VisitBoardPage />} />}
+              {isKenya && <Route path={InboxPath} element={<InboxPage />} />}
               {isKenya && <Route path="/kenya/beds" element={<BedBoardPage />} />}
               {isKenya && <Route path="/kenya/bed-referrals" element={<BedReferralsPage />} />}
               {isKenya && <Route path="/kenya/clinic-hours" element={<ClinicHoursPage />} />}

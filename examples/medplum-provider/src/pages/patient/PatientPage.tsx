@@ -13,6 +13,7 @@ import { ChartMenu } from '../../components/kenya/chart/ChartMenu';
 import { KenyaChartContext } from '../../components/kenya/chart/KenyaChartContext';
 import { PatientBanner } from '../../components/kenya/chart/PatientBanner';
 import { RecordVitalsDrawer } from '../../components/kenya/chart/RecordVitalsDrawer';
+import { ConsultDrawer } from '../../components/kenya/chart/ConsultDrawer';
 import { TriageDrawer } from '../../components/kenya/chart/TriageDrawer';
 import { useOpenVisit } from '../../hooks/useOpenVisit';
 import { canCreate } from '../../utils/kenyaChart';
@@ -45,6 +46,8 @@ export function PatientPage(): JSX.Element {
   const [vitalsOpen, setVitalsOpen] = useState(false);
   // The visit board's Triage button opens the chart with ?triage=1
   const [triageOpen, setTriageOpen] = useState(() => new URLSearchParams(location.search).get('triage') === '1');
+  // and its Start consultation button with ?consult=1
+  const [consultOpen, setConsultOpen] = useState(() => new URLSearchParams(location.search).get('consult') === '1');
   const [chartVersion, setChartVersion] = useState(0);
   const isPhone = useMediaQuery('(max-width: 37.5em)');
   const kenyaChart = useMemo(
@@ -52,6 +55,7 @@ export function PatientPage(): JSX.Element {
       openVisit,
       recordVitals: () => setVitalsOpen(true),
       triage: () => setTriageOpen(true),
+      consult: () => setConsultOpen(true),
       version: chartVersion,
     }),
     [openVisit, chartVersion]
@@ -138,6 +142,13 @@ export function PatientPage(): JSX.Element {
         <TriageDrawer
           opened={triageOpen}
           onClose={() => setTriageOpen(false)}
+          openVisit={openVisit}
+          onChanged={() => setChartVersion((v) => v + 1)}
+        />
+        <ConsultDrawer
+          opened={consultOpen}
+          onClose={() => setConsultOpen(false)}
+          patient={patient}
           openVisit={openVisit}
           onChanged={() => setChartVersion((v) => v + 1)}
         />

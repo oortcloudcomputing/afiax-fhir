@@ -5,7 +5,7 @@ import { showNotification } from '@mantine/notifications';
 import { formatDate, normalizeErrorString } from '@medplum/core';
 import type { AllergyIntolerance, DetectedIssue, Patient } from '@medplum/fhirtypes';
 import { useMedplum } from '@medplum/react';
-import { IconActivityHeartbeat, IconAlertTriangle, IconDoorEnter, IconStethoscope } from '@tabler/icons-react';
+import { IconActivityHeartbeat, IconAlertTriangle, IconDoorEnter, IconNotes, IconStethoscope } from '@tabler/icons-react';
 import type { JSX } from 'react';
 import { useEffect, useState } from 'react';
 import {
@@ -66,6 +66,9 @@ export function PatientBanner({ patient }: { readonly patient: Patient }): JSX.E
   const role = getKenyaStaffRole(medplum.getUserConfiguration());
   // The nurse's main action while the patient waits for triage
   const canTriage = !!chart && visit?.status === 'arrived' && !!stage && canTakeNextStep(stage, role);
+  // The clinician's main action once triage is done
+  const canConsult =
+    !!chart && (visit?.status === 'triaged' || visit?.status === 'in-progress') && !!stage && canTakeNextStep(stage, role);
   const age = formatAge(patient.birthDate);
   const facts = [
     patient.gender ? GenderLabels[patient.gender] : undefined,
@@ -155,10 +158,15 @@ export function PatientBanner({ patient }: { readonly patient: Patient }): JSX.E
               Triage
             </Button>
           )}
+          {canConsult && (
+            <Button size="md" leftSection={<IconNotes size={18} />} onClick={chart.consult}>
+              {visit?.status === 'in-progress' ? 'Consultation' : 'Start consultation'}
+            </Button>
+          )}
           {chart && canCreate(policy, 'Observation') && (
             <Button
               size="md"
-              variant={visit && !canTriage ? 'filled' : 'light'}
+              variant={visit && !canTriage && !canConsult ? 'filled' : 'light'}
               leftSection={<IconActivityHeartbeat size={18} />}
               onClick={chart.recordVitals}
             >

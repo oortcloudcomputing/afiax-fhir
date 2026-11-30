@@ -84,6 +84,13 @@ export function VisitBoardPage(): JSX.Element {
     }
   };
 
+  // The consultation (note, diagnosis, orders, finish) opens beside the patient's chart
+  const openConsult = (row: VisitRow): void => {
+    if (row.patient?.id) {
+      navigate(`/Patient/${row.patient.id}?consult=1`)?.catch(console.error);
+    }
+  };
+
   const takeNextStep = async (row: VisitRow): Promise<void> => {
     const next = row.stage.next;
     if (!next) {
@@ -93,13 +100,18 @@ export function VisitBoardPage(): JSX.Element {
       openTriage(row);
       return;
     }
+    // Finishing happens in the consultation panel, which checks for a diagnosis first
+    if (row.stage.status === 'in-progress') {
+      openConsult(row);
+      return;
+    }
     setBusy(row.encounter.id);
     try {
       await moveVisit(medplum, row.encounter, next.status);
       showNotification({ color: 'green', message: `${patientName(row)}: ${next.label.toLowerCase()} done` });
       await load();
       if (next.status === 'in-progress') {
-        open(row);
+        openConsult(row);
       }
     } catch (err) {
       showNotification({ color: 'red', message: normalizeErrorString(err) });

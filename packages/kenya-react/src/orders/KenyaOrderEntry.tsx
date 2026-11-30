@@ -1,6 +1,17 @@
 // SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
 // SPDX-License-Identifier: Apache-2.0
-import { Button, Group, NativeSelect, NumberInput, Select, SimpleGrid, Stack, Text, Textarea, TextInput } from '@mantine/core';
+import {
+  Button,
+  Group,
+  NativeSelect,
+  NumberInput,
+  Select,
+  SimpleGrid,
+  Stack,
+  Text,
+  Textarea,
+  TextInput,
+} from '@mantine/core';
 import { showNotification } from '@mantine/notifications';
 import type { KenyaCdsAlert, KenyaOrderCategoryCode } from '@medplum/core';
 import {
@@ -14,14 +25,25 @@ import {
   KenyaRoutes,
   normalizeErrorString,
 } from '@medplum/core';
-import type { Coding, Encounter, MedicationRequest, Parameters, Reference } from '@medplum/fhirtypes';
+import type { Basic, Coding, Encounter, MedicationRequest, Parameters, Reference } from '@medplum/fhirtypes';
 import { useMedplum } from '@medplum/react';
+import { IconStar, IconStarFilled, IconX } from '@tabler/icons-react';
 import type { JSX } from 'react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { CdsAlertList } from '../clinical/CdsAlertList';
 import { parseCdsAlerts } from '../clinical/clinical-utils';
 import type { KnhtsSearchKind } from '../coding/KnhtsCodeInput';
 import { KnhtsCodeInput } from '../coding/KnhtsCodeInput';
+import type { KenyaOrderFavourite } from './kenya-order-favourites';
+import {
+  addKenyaOrderFavourite,
+  formatKenyaOrderFavourite,
+  getKenyaOrderFavouriteKey,
+  parseKenyaOrderFavourites,
+  readKenyaOrderFavourites,
+  removeKenyaOrderFavourite,
+  saveKenyaOrderFavourites,
+} from './kenya-order-favourites';
 import { suggestKenyaDispenseQuantity, suggestKenyaDoseDefaults } from './kenya-prescribing';
 
 const searchKindByCategory: Record<KenyaOrderCategoryCode, KnhtsSearchKind> = {
@@ -68,6 +90,8 @@ export function KenyaOrderEntry(props: KenyaOrderEntryProps): JSX.Element {
   const [checked, setChecked] = useState<{ code: string; alerts: KenyaCdsAlert[] }>();
   const [override, setOverride] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const favourites = useKenyaOrderFavourites();
+  const [managing, setManaging] = useState(false);
   const category = getKenyaOrderCategory(categoryCode);
   const isMedication = categoryCode === 'medication';
 
@@ -98,9 +122,55 @@ export function KenyaOrderEntry(props: KenyaOrderEntryProps): JSX.Element {
   // A complete structured dose makes the prescription conform to the DHA eRx profile (ADR-016)
   const doseIncomplete =
     isMedication &&
-    (!dose || !doseUnit || !frequency || !route || !(typeof quantity === 'number' && quantity > 0) || (!isStat && !days));
+    (!dose ||
+      !doseUnit ||
+      !frequency ||
+      !route ||
+      !(typeof quantity === 'number' && quantity > 0) ||
+      (!isStat && !days));
   const missing = !code || doseIncomplete || (needsOverride && override.trim().length < 10) || submitting;
+  const current: KenyaOrderFavourite | undefined = code
+    ? {
+        category: categoryCode,
+        code,
+        priority,
+        ...(isMedication
+          ? {
+              doseValue: dose,
+              doseUnit: doseUnit || undefined,
+              frequency: frequency || undefined,
+              route: route || undefined,
+              durationDays: isStat ? undefined : days,
+              quantity: typeof typedQuantity === 'number' && typedQuantity > 0 ? typedQuantity : undefined,
+              dosageText: dosage.trim() || undefined,
+            }
+          : {}),
+        note: note.trim() || undefined,
+      }
+    : undefined;
+  const isFavourite =
+    !!current && favourites.list.some((f) => getKenyaOrderFavouriteKey(f) === getKenyaOrderFavouriteKey(current));
 
+  /**
+   * Fills the form from a favourite. Nothing is placed: the clinician checks it and presses Place order.
+   * @param favourite - The favourite to use.
+   */
+  function applyFavourite(favourite: KenyaOrderFavourite): void {
+    reset();
+    setCategoryCode(favourite.category);
+    setCode(favourite.code);
+    setPriority(favourite.priority ?? 'routine');
+    setNote(favourite.note ?? '');
+    if (favourite.category === 'medication') {
+      setDoseValue(favourite.doseValue ?? '');
+      setDoseUnit(favourite.doseUnit ?? '');
+      setFrequency(favourite.frequency ?? '');
+      setRoute(favourite.route ?? '');
+      setDuration(favourite.durationDays ?? '');
+      setTypedQuantity(favourite.quantity);
+      setDosage(favourite.dosageText ?? '');
+    }
+  }
 
   function reset(): void {
     setCode(undefined);
@@ -178,6 +248,35 @@ export function KenyaOrderEntry(props: KenyaOrderEntryProps): JSX.Element {
 
   return (
     <Stack gap="sm">
+      {favourites.list.length > 0 && (
+        <Stack gap={4} data-testid="kenya-order-favourites">
+          <Group justify="space-between" gap="xs">
+            <Text size="sm" fw={500}>
+              My favourites
+            </Text>
+            <Button variant="subtle" size="compact-sm" onClick={() => setManaging((m) => !m)}>
+              {managing ? 'Done' : 'Edit'}
+            </Button>
+          </Group>
+          <Group gap="xs">
+            {favourites.list.map((f) => (
+              <Button
+                key={getKenyaOrderFavouriteKey(f)}
+                variant={managing ? 'outline' : 'light'}
+                color={managing ? 'red' : undefined}
+                radius="xl"
+                size="sm"
+                h={40}
+                rightSection={managing ? <IconX size={14} /> : undefined}
+                aria-label={managing ? `Remove ${formatKenyaOrderFavourite(f)}` : formatKenyaOrderFavourite(f)}
+                onClick={() => (managing ? favourites.remove(f) : applyFavourite(f))}
+              >
+                {formatKenyaOrderFavourite(f)}
+              </Button>
+            ))}
+          </Group>
+        </Stack>
+      )}
       <SimpleGrid cols={{ base: 1, sm: 2 }}>
         <Select
           label="Order type"
@@ -225,14 +324,20 @@ export function KenyaOrderEntry(props: KenyaOrderEntryProps): JSX.Element {
             <NativeSelect
               label="Unit"
               required
-              data={[{ value: '', label: 'Choose…' }, ...KenyaDoseUnits.map((u) => ({ value: u.code, label: u.display }))]}
+              data={[
+                { value: '', label: 'Choose…' },
+                ...KenyaDoseUnits.map((u) => ({ value: u.code, label: u.display })),
+              ]}
               value={doseUnit}
               onChange={(e) => setDoseUnit(e.currentTarget.value)}
             />
             <NativeSelect
               label="Frequency"
               required
-              data={[{ value: '', label: 'Choose…' }, ...KenyaFrequencies.map((f) => ({ value: f.code, label: f.display }))]}
+              data={[
+                { value: '', label: 'Choose…' },
+                ...KenyaFrequencies.map((f) => ({ value: f.code, label: f.display })),
+              ]}
               value={frequency}
               onChange={(e) => setFrequency(e.currentTarget.value)}
             />
@@ -254,13 +359,7 @@ export function KenyaOrderEntry(props: KenyaOrderEntryProps): JSX.Element {
               value={isStat ? '' : duration}
               onChange={setDuration}
             />
-            <NumberInput
-              label="Quantity to dispense"
-              required
-              min={1}
-              value={quantity}
-              onChange={setTypedQuantity}
-            />
+            <NumberInput label="Quantity to dispense" required min={1} value={quantity} onChange={setTypedQuantity} />
           </SimpleGrid>
           <TextInput
             label="Instructions for the patient"
@@ -296,10 +395,73 @@ export function KenyaOrderEntry(props: KenyaOrderEntryProps): JSX.Element {
         />
       )}
       <Group justify="flex-end">
+        <Button
+          variant="subtle"
+          leftSection={isFavourite ? <IconStarFilled size={16} /> : <IconStar size={16} />}
+          disabled={!current || isFavourite || favourites.saving}
+          onClick={() => current && favourites.add(current)}
+        >
+          {isFavourite ? 'In favourites' : 'Save as favourite'}
+        </Button>
         <Button onClick={submit} disabled={missing} loading={submitting}>
           {needsOverride ? 'Override and place order' : 'Place order'}
         </Button>
       </Group>
     </Stack>
   );
+}
+
+interface KenyaOrderFavouritesState {
+  readonly list: KenyaOrderFavourite[];
+  readonly saving: boolean;
+  readonly add: (favourite: KenyaOrderFavourite) => void;
+  readonly remove: (favourite: KenyaOrderFavourite) => void;
+}
+
+/**
+ * The signed-in user's order favourites, kept on the server so they follow the user between the
+ * phone and the desk.
+ * @returns The favourites and functions to change them.
+ */
+function useKenyaOrderFavourites(): KenyaOrderFavouritesState {
+  const medplum = useMedplum();
+  const [resource, setResource] = useState<Basic>();
+  const [list, setList] = useState<KenyaOrderFavourite[]>([]);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    readKenyaOrderFavourites(medplum)
+      .then((basic) => {
+        setResource(basic);
+        setList(parseKenyaOrderFavourites(basic));
+      })
+      // Favourites are a convenience: without them the order form still works
+      .catch(() => setList([]));
+  }, [medplum]);
+
+  const save = useCallback(
+    (next: KenyaOrderFavourite[], message: string) => {
+      const previous = list;
+      setList(next);
+      setSaving(true);
+      saveKenyaOrderFavourites(medplum, resource, next)
+        .then((saved) => {
+          setResource(saved);
+          showNotification({ message });
+        })
+        .catch((err) => {
+          setList(previous);
+          showNotification({ color: 'red', message: normalizeErrorString(err), autoClose: false });
+        })
+        .finally(() => setSaving(false));
+    },
+    [medplum, resource, list]
+  );
+
+  return {
+    list,
+    saving,
+    add: (favourite) => save(addKenyaOrderFavourite(list, favourite), 'Saved to your favourites'),
+    remove: (favourite) => save(removeKenyaOrderFavourite(list, favourite), 'Removed from your favourites'),
+  };
 }

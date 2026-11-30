@@ -156,5 +156,18 @@ describe('Kenya staff roles', () => {
       .get('/fhir/R4/Observation')
       .set('Authorization', 'Bearer ' + memberToken);
     expect(search.status).toBe(403);
+
+    // Personal preferences: their own Basic resources only
+    const prefCode = { coding: [{ system: 'https://afiax.africa/kenya/user-preference', code: 'order-favourites' }] };
+    const own = await request(app)
+      .post('/fhir/R4/Basic')
+      .set('Authorization', 'Bearer ' + memberToken)
+      .send({ resourceType: 'Basic', code: prefCode, author: membership.profile });
+    expect(own.status).toBe(201);
+    const someoneElse = await request(app)
+      .post('/fhir/R4/Basic')
+      .set('Authorization', 'Bearer ' + memberToken)
+      .send({ resourceType: 'Basic', code: prefCode, author: { reference: 'Practitioner/' + randomUUID() } });
+    expect(someoneElse.status).toBe(403);
   });
 });

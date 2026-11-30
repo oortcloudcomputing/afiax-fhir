@@ -68,6 +68,12 @@ const reference = read(
   'Slot'
 );
 
+/**
+ * Each staff member's own preferences (order favourites and the like): Basic resources they author,
+ * which nobody else in the role can read or change.
+ */
+const personal: AccessPolicyResource[] = [{ resourceType: 'Basic', criteria: 'Basic?author=%profile' }];
+
 /** Clinical record types: read by clinical roles, never by front desk or cashier. */
 const clinicalTypes = [
   'Condition',
@@ -118,7 +124,10 @@ const tasks = { name: 'My tasks', target: '/Task?_sort=-_lastUpdated&status=requ
 const messages = { name: 'Messages', target: '/Communication?status=in-progress' };
 /** Today's visit board in the provider app: check-in → triage → clinician. */
 const visits = { name: "Today's visits", target: '/kenya/visits' };
-const cover = { name: 'Insurance cover', target: '/Coverage?_sort=-_lastUpdated&_fields=beneficiary,status,payor,period' };
+const cover = {
+  name: 'Insurance cover',
+  target: '/Coverage?_sort=-_lastUpdated&_fields=beneficiary,status,payor,period',
+};
 const bills = { name: 'Bills', target: '/Invoice?_sort=-date&_fields=subject,status,date,totalGross' };
 const claims = { name: 'Claims', target: '/Claim?_sort=-created&_fields=patient,status,created,insurer,total' };
 const queue = (department: string, name: string): { name: string; target: string } => ({
@@ -137,6 +146,7 @@ export const KenyaStaffRoles: readonly KenyaStaffRole[] = [
       ...write('CoverageEligibilityRequest', 'CoverageEligibilityResponse', 'Task', 'Communication'),
       ...read('Claim', 'ClaimResponse', 'Invoice'),
       ...reference,
+      ...personal,
     ],
   },
   {
@@ -159,6 +169,7 @@ export const KenyaStaffRoles: readonly KenyaStaffRole[] = [
       ),
       ...read('Coverage'),
       ...reference,
+      ...personal,
     ],
   },
   {
@@ -171,6 +182,7 @@ export const KenyaStaffRoles: readonly KenyaStaffRole[] = [
       ...clinical(...clinicalTypes),
       ...read('Coverage', 'CoverageEligibilityResponse', 'Claim', 'ClaimResponse'),
       ...reference,
+      ...personal,
     ],
   },
   {
@@ -183,6 +195,7 @@ export const KenyaStaffRoles: readonly KenyaStaffRole[] = [
       ...write('Task', 'ChargeItem', 'Communication'),
       ...clinical('MedicationDispense'),
       ...reference,
+      ...personal,
     ],
   },
   {
@@ -195,6 +208,7 @@ export const KenyaStaffRoles: readonly KenyaStaffRole[] = [
       ...write('Task', 'Communication'),
       ...clinical('Observation', 'DiagnosticReport', 'Specimen', 'DocumentReference', 'Binary'),
       ...reference,
+      ...personal,
     ],
   },
   {
@@ -228,6 +242,7 @@ export const KenyaStaffRoles: readonly KenyaStaffRole[] = [
         'Binary'
       ),
       ...reference,
+      ...personal,
     ],
   },
   {
@@ -243,6 +258,7 @@ export const KenyaStaffRoles: readonly KenyaStaffRole[] = [
       // SHA remittances (PaymentReconciliation/$kenya-sha-remittance)
       ...write('PaymentReconciliation'),
       ...reference,
+      ...personal,
     ],
   },
   {

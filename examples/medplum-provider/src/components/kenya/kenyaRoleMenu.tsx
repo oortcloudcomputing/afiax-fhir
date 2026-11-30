@@ -16,6 +16,7 @@ import {
   IconFileInvoice,
   IconFlask,
   IconInbox,
+  IconLayoutBoard,
   IconListCheck,
   IconMail,
   IconPill,
@@ -98,6 +99,9 @@ export const LabPath = '/kenya/lab';
 /** The nurse task list: triage, repeat vitals, doses to give and clinician requests, overdue first. */
 export const NurseTasksPath = '/kenya/nursing';
 
+/** The tracking board: everyone in the building, time at stage against target, orders by department. */
+export const TrackingBoardPath = '/kenya/tracking';
+
 /** Each role's workspace link and where it sits in the first menu. */
 const RoleWorkspaceLinks: Record<string, { name: string; target: string; index: number }> = {
   cashier: { name: 'Cashier', target: CashierPath, index: 0 },
@@ -112,6 +116,7 @@ const FixedLabels: Record<string, string> = {
   [CashierPath]: 'Cashier',
   [LabPath]: 'Laboratory',
   [NurseTasksPath]: 'Nurse tasks',
+  [TrackingBoardPath]: 'Tracking board',
 };
 
 /** The columns a staff list shows when its menu link names none (otherwise only ID and Last updated show). */
@@ -195,6 +200,9 @@ function getIcon(target: string): JSX.Element {
   }
   if (target === NurseTasksPath) {
     return <IconClipboardList />;
+  }
+  if (target === TrackingBoardPath) {
+    return <IconLayoutBoard />;
   }
   if (target.startsWith('/kenya/pharmacy')) {
     return <IconPill />;

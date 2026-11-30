@@ -33,6 +33,7 @@ import {
   InboxPath,
   LabPath,
   NurseTasksPath,
+  TrackingBoardPath,
   VisitBoardPath,
 } from './components/kenya/kenyaRoleMenu';
 import { TaskDetailsModal } from './components/tasks/TaskDetailsModal';
@@ -67,6 +68,7 @@ import { MarketplaceProfilePage } from './pages/kenya/MarketplaceProfilePage';
 import { NurseTasksPage } from './pages/kenya/NurseTasksPage';
 import { OfferRequestsPage } from './pages/kenya/OfferRequestsPage';
 import { PharmacyPage } from './pages/kenya/PharmacyPage';
+import { TrackingBoardPage } from './pages/kenya/TrackingBoardPage';
 import { VideoVisitsPage } from './pages/kenya/VideoVisitsPage';
 import { VisitBoardPage } from './pages/kenya/VisitBoardPage';
 import { MessagesPage } from './pages/messages/MessagesPage';
@@ -319,6 +321,7 @@ export function App(): JSX.Element | null {
               {isKenya && <Route path={`${CashierPath}/till`} element={<CashierPage />} />}
               {isKenya && <Route path={LabPath} element={<LabPage />} />}
               {isKenya && <Route path={NurseTasksPath} element={<NurseTasksPage />} />}
+              {isKenya && <Route path={TrackingBoardPath} element={<TrackingBoardPage />} />}
               {isKenya && <Route path="/kenya/beds" element={<BedBoardPage />} />}
               {isKenya && <Route path="/kenya/bed-referrals" element={<BedReferralsPage />} />}
               {isKenya && <Route path="/kenya/clinic-hours" element={<ClinicHoursPage />} />}

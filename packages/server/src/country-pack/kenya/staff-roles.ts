@@ -124,6 +124,8 @@ const schedule = { name: 'Schedule', target: '/schedule' };
 const inbox = { name: 'Inbox', target: '/kenya/inbox' };
 /** Today's visit board in the provider app: check-in → triage → clinician. */
 const visits = { name: "Today's visits", target: '/kenya/visits' };
+/** The tracking board: everyone in the building with time at stage and orders by department. */
+const tracking = { name: 'Tracking board', target: '/kenya/tracking' };
 const cover = {
   name: 'Insurance cover',
   target: '/Coverage?_sort=-_lastUpdated&_fields=beneficiary,status,payor,period',
@@ -153,7 +155,12 @@ export const KenyaStaffRoles: readonly KenyaStaffRole[] = [
     code: 'nurse',
     display: 'Nurse',
     description: 'Triage, vital signs, nursing notes and medicines given. Reads orders but does not prescribe.',
-    menu: [{ title: 'Nursing', link: [visits, { name: 'Nurse tasks', target: '/kenya/nursing' }, patients, inbox] }],
+    menu: [
+      {
+        title: 'Nursing',
+        link: [visits, { name: 'Nurse tasks', target: '/kenya/nursing' }, patients, inbox, tracking],
+      },
+    ],
     resources: [
       ...write('Patient', 'RelatedPerson', 'Encounter', 'Appointment', 'Task', 'Communication'),
       ...clinical(
@@ -176,7 +183,7 @@ export const KenyaStaffRoles: readonly KenyaStaffRole[] = [
     code: 'clinician',
     display: 'Clinician',
     description: 'Diagnoses, orders and prescribes. Full clinical record.',
-    menu: [{ title: 'Clinical', link: [visits, patients, inbox, newPatient, schedule] }],
+    menu: [{ title: 'Clinical', link: [visits, patients, inbox, newPatient, schedule, tracking] }],
     resources: [
       ...write('Patient', 'RelatedPerson', 'Encounter', 'Appointment', 'Task', 'Communication', 'ChargeItem'),
       ...clinical(...clinicalTypes),
@@ -267,7 +274,7 @@ export const KenyaStaffRoles: readonly KenyaStaffRole[] = [
     description: 'Manages staff, roles and the facility set-up. Project administrator.',
     admin: true,
     menu: [
-      { title: 'Clinical', link: [visits, patients, schedule] },
+      { title: 'Clinical', link: [visits, tracking, patients, schedule] },
       { title: 'Billing', link: [bills, claims] },
       {
         title: 'Admin',

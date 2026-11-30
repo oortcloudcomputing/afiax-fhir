@@ -6,8 +6,8 @@
 //   planned (booked) → arrived (waiting for triage) → triaged (waiting for clinician)
 //   → in-progress (with clinician) → finished.
 import type { MedplumClient, WithId } from '@medplum/core';
-import { createReference } from '@medplum/core';
-import type { ClinicalImpression, Encounter, Patient } from '@medplum/fhirtypes';
+import { createReference, formatHumanName } from '@medplum/core';
+import type { Bundle, ClinicalImpression, Encounter, Patient } from '@medplum/fhirtypes';
 import { getKenyaVisitType } from '@medplum/kenya-react';
 
 export type VisitStatus = 'planned' | 'arrived' | 'triaged' | 'in-progress';
@@ -66,6 +66,8 @@ export function canTakeNextStep(stage: VisitStage, role: string | undefined): bo
   return !!stage.next && (!role || stage.next.roles.includes(role));
 }
 
+const ParticipationTypeSystem = 'http://terminology.hl7.org/CodeSystem/v3-ParticipationType';
+
 /** Outpatient class (HL7 v3 ActCode AMB). */
 export const AmbulatoryClass = {
   system: 'http://terminology.hl7.org/CodeSystem/v3-ActCode',
@@ -120,11 +122,32 @@ export async function moveVisit(
     ),
     { status, period: { start: at } },
   ];
+  // Starting the consultation records who is seeing the patient (the tracking board shows it)
+  const profile = medplum.getProfile();
+  const profileRef = profile?.resourceType === 'Practitioner' ? `Practitioner/${profile.id}` : undefined;
+  const joins =
+    status === 'in-progress' &&
+    profileRef &&
+    !encounter.participant?.some((p) => p.individual?.reference === profileRef);
+  const participant = joins
+    ? [
+        ...(encounter.participant ?? []),
+        {
+          type: [{ coding: [{ system: ParticipationTypeSystem, code: 'PPRF', display: 'primary performer' }] }],
+          individual: { reference: profileRef, display: formatHumanName(profile?.name?.[0] ?? {}) || undefined },
+        },
+      ]
+    : encounter.participant;
   const updated = await medplum.updateResource<Encounter>({
     ...encounter,
     status,
     statusHistory: history,
-    period: { ...encounter.period, start: encounter.period?.start ?? at, ...(status === 'finished' ? { end: at } : {}) },
+    participant,
+    period: {
+      ...encounter.period,
+      start: encounter.period?.start ?? at,
+      ...(status === 'finished' ? { end: at } : {}),
+    },
   });
 
   if (status === 'in-progress' && encounter.subject) {
@@ -249,7 +272,10 @@ export async function triageVisit(
   const reason = result.reason?.trim();
   const triaged: WithId<Encounter> = {
     ...encounter,
-    priority: { coding: [{ system: ActPrioritySystem, code: priority.code, display: priority.label }], text: priority.label },
+    priority: {
+      coding: [{ system: ActPrioritySystem, code: priority.code, display: priority.label }],
+      text: priority.label,
+    },
     ...(reason ? { reasonCode: [{ text: reason }] } : {}),
   };
   // A visit already past triage keeps its place; only the priority and reason change
@@ -270,4 +296,49 @@ export function compareVisitsForQueue(a: Encounter, b: Encounter): number {
   const since = (e: Encounter): string =>
     [...(e.statusHistory ?? [])].reverse().find((h) => h.status === e.status)?.period.start ?? e.period?.start ?? '';
   return rank(a) - rank(b) || since(a).localeCompare(since(b));
+}
+
+export interface TodaysVisits {
+  readonly encounters: WithId<Encounter>[];
+  /** Patients by reference ("Patient/id"). */
+  readonly patients: Map<string, Patient>;
+}
+
+/**
+ * Loads today's open visits with their patients (reading any patient the server did not include).
+ * @param medplum - The Medplum client.
+ * @param now - Today.
+ * @returns The visits and patients.
+ */
+export async function loadTodaysVisits(medplum: MedplumClient, now = new Date()): Promise<TodaysVisits> {
+  const bundle: Bundle = await medplum.search(
+    'Encounter',
+    { status: OpenVisitStatuses.join(','), _include: 'Encounter:subject', _count: '200' },
+    { cache: 'no-cache' }
+  );
+  const patients = new Map<string, Patient>();
+  const encounters: WithId<Encounter>[] = [];
+  for (const entry of bundle.entry ?? []) {
+    const r = entry.resource;
+    if (r?.resourceType === 'Patient' && r.id) {
+      patients.set(`Patient/${r.id}`, r);
+    } else if (r?.resourceType === 'Encounter' && isOnTodaysBoard(r, now)) {
+      encounters.push(r as WithId<Encounter>);
+    }
+  }
+  const missing = [
+    ...new Set(
+      encounters
+        .map((e) => e.subject?.reference)
+        .filter((ref): ref is string => !!ref?.startsWith('Patient/') && !patients.has(ref))
+    ),
+  ];
+  if (missing.length > 0) {
+    const found = await medplum.searchResources('Patient', {
+      _id: missing.map((r) => r.slice('Patient/'.length)).join(','),
+      _count: '200',
+    });
+    found.forEach((p) => patients.set(`Patient/${p.id}`, p));
+  }
+  return { encounters, patients };
 }

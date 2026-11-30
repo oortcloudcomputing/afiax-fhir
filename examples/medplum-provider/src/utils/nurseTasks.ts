@@ -12,7 +12,6 @@
 import type { MedplumClient, WithId } from '@medplum/core';
 import { getReferenceString } from '@medplum/core';
 import type {
-  Bundle,
   Encounter,
   MedicationAdministration,
   MedicationRequest,
@@ -22,7 +21,7 @@ import type {
   Task,
 } from '@medplum/fhirtypes';
 import { buildKenyaMedicationAdministration } from '@medplum/kenya-react';
-import { getTriagePriority, isOnTodaysBoard, OpenVisitStatuses } from './visits';
+import { getTriagePriority, loadTodaysVisits } from './visits';
 
 /** Task.performerType for a request to nursing. */
 export const NurseRequestPerformer = {
@@ -222,21 +221,7 @@ async function searchChunked<T extends MedicationRequest | MedicationAdministrat
  * @returns The tasks.
  */
 export async function loadNurseTasks(medplum: MedplumClient, now = new Date()): Promise<NurseTask[]> {
-  const bundle: Bundle = await medplum.search(
-    'Encounter',
-    { status: OpenVisitStatuses.join(','), _include: 'Encounter:subject', _count: '200' },
-    { cache: 'no-cache' }
-  );
-  const patients = new Map<string, Patient>();
-  const encounters: WithId<Encounter>[] = [];
-  for (const entry of bundle.entry ?? []) {
-    const r = entry.resource;
-    if (r?.resourceType === 'Patient') {
-      patients.set(getReferenceString(r as WithId<Patient>), r);
-    } else if (r?.resourceType === 'Encounter' && isOnTodaysBoard(r, now)) {
-      encounters.push(r as WithId<Encounter>);
-    }
-  }
+  const { encounters, patients } = await loadTodaysVisits(medplum, now);
   const refs = encounters.filter((e) => e.status !== 'planned').map((e) => `Encounter/${e.id}`);
   const [requests, administrations, vitals, tasks] = await Promise.all([
     searchChunked<MedicationRequest>(medplum, 'MedicationRequest', 'encounter', refs, { status: 'active' }),

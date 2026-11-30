@@ -75,8 +75,18 @@ describe('Kenya role menus', () => {
     expect(home('nurse')).toBe('/kenya/visits');
     expect(home('pharmacy')).toBe('/kenya/pharmacy');
     expect(home('laboratory')).toBe('/kenya/queue/laboratory');
-    expect(home('cashier')).toMatch(/^\/Invoice\?/);
+    expect(home('cashier')).toBe('/kenya/cashier');
     expect(getKenyaRoleHome(undefined)).toBeUndefined();
+  });
+
+  test('older cashier configurations get the cashier workspace first', () => {
+    const menus = getKenyaRoleMenus({
+      resourceType: 'UserConfiguration',
+      option: [{ id: 'kenyaStaffRole', valueString: 'cashier' }],
+      menu: [{ title: 'Billing', link: [{ name: 'Bills', target: '/Invoice?_sort=-date' }] }],
+    });
+    expect(menus?.[0].links?.map((l) => l.label)).toEqual(['Cashier', 'Bills']);
+    expect(menus?.[0].links?.[0].href).toBe('/kenya/cashier');
   });
 
   test('admin screens link to the admin app, or are left out without its address', () => {

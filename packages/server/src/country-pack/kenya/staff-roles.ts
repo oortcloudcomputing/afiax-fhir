@@ -250,7 +250,7 @@ export const KenyaStaffRoles: readonly KenyaStaffRole[] = [
     display: 'Cashier',
     description:
       'Bills visits, takes payments, submits SHA claims and records SHA remittances. No access to the clinical record.',
-    menu: [{ title: 'Billing', link: [bills, patients, claims, cover] }],
+    menu: [{ title: 'Billing', link: [{ name: 'Cashier', target: '/kenya/cashier' }, bills, patients, claims, cover] }],
     resources: [
       ...read('Patient', 'Encounter'),
       ...write('ChargeItem', 'Invoice', 'PaymentNotice', 'Account', 'Claim', 'ClaimResponse', 'Task'),

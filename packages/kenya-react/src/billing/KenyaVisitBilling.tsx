@@ -3,12 +3,15 @@
 import { Badge, Button, Divider, Group, NativeSelect, NumberInput, Stack, Table, Text, TextInput } from '@mantine/core';
 import { showNotification } from '@mantine/notifications';
 import { getReferenceString, normalizeErrorString } from '@medplum/core';
-import type { ChargeItem, Encounter, Invoice, Money, Parameters } from '@medplum/fhirtypes';
+import type { ChargeItem, Encounter, Invoice, Money, Organization, Parameters, Patient } from '@medplum/fhirtypes';
 import { MedplumLink, useMedplum } from '@medplum/react';
 import type { JSX } from 'react';
 import { useCallback, useEffect, useState } from 'react';
 import { ConfirmButton } from '../common/ConfirmButton';
+import { printHtml } from '../pharmacy/dispense-label';
 import { getVisitInvoices } from './kenya-billing';
+import type { VisitReceipt } from './kenya-cashier';
+import { buildVisitReceiptHtml, cashierPatientName } from './kenya-cashier';
 
 export interface KenyaVisitBillingProps {
   readonly encounter: Encounter;
@@ -138,6 +141,7 @@ function InvoiceRow(props: { readonly invoice: Invoice; readonly onPaid: () => v
   const [reference, setReference] = useState('');
   const [paying, setPaying] = useState(false);
   const [receipt, setReceipt] = useState<string>();
+  const [printable, setPrintable] = useState<VisitReceipt>();
   const number = invoice.identifier?.[0]?.value ?? getReferenceString(invoice as Invoice & { id: string });
   const needsReference = method !== 'cash';
 
@@ -161,6 +165,23 @@ function InvoiceRow(props: { readonly invoice: Invoice; readonly onPaid: () => v
       const receiptNumber = result.parameter?.find((p) => p.name === 'receiptNumber')?.valueString;
       const balance = result.parameter?.find((p) => p.name === 'balance')?.valueMoney;
       setReceipt(`Payment recorded. Receipt ${receiptNumber ?? '—'}. Balance ${money(balance)}.`);
+      const [facility, patient] = await Promise.all([
+        invoice.issuer ? medplum.readReference(invoice.issuer).catch(() => undefined) : undefined,
+        invoice.subject ? medplum.readReference(invoice.subject).catch(() => undefined) : undefined,
+      ]);
+      const profile = medplum.getProfile();
+      setPrintable({
+        facility: (facility as Organization | undefined)?.name ?? invoice.issuer?.display ?? 'Afiax facility',
+        patient: cashierPatientName(patient as Patient | undefined),
+        invoice,
+        receiptNumber: receiptNumber ?? '',
+        paidAt: new Date().toISOString(),
+        amount,
+        method: paymentMethods.find((m) => m.value === method)?.label.replace(/ \(.*\)$/, '') ?? method,
+        reference: reference.trim() || undefined,
+        balance: balance?.value ?? 0,
+        servedBy: profile ? cashierPatientName(profile as Patient) : undefined,
+      });
       setAmount('');
       setReference('');
       onPaid();
@@ -181,9 +202,16 @@ function InvoiceRow(props: { readonly invoice: Invoice; readonly onPaid: () => v
         </Badge>
       </Group>
       {receipt && (
-        <Text size="sm" c="green" data-testid="payment-receipt">
-          {receipt}
-        </Text>
+        <Group gap="xs">
+          <Text size="sm" c="green" data-testid="payment-receipt">
+            {receipt}
+          </Text>
+          {printable && (
+            <Button size="xs" variant="light" onClick={() => printHtml(buildVisitReceiptHtml(printable))}>
+              Print receipt
+            </Button>
+          )}
+        </Group>
       )}
       {invoice.status === 'issued' && (
         <Group align="flex-end" grow>

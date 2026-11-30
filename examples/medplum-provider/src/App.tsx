@@ -26,6 +26,7 @@ import type { JSX } from 'react';
 import { Suspense, useState } from 'react';
 import { Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router';
 import {
+  CashierPath,
   getKenyaRoleHome,
   getKenyaRoleMenus,
   getKenyaStaffRole,
@@ -53,6 +54,7 @@ import { DoseSpotNotificationsPage } from './pages/integrations/DoseSpotNotifica
 import { IntegrationsPage } from './pages/integrations/IntegrationsPage';
 import { BedBoardPage } from './pages/kenya/BedBoardPage';
 import { BedReferralsPage } from './pages/kenya/BedReferralsPage';
+import { CashierPage } from './pages/kenya/CashierPage';
 import { ClinicHoursPage } from './pages/kenya/ClinicHoursPage';
 import { DepartmentQueuePage } from './pages/kenya/DepartmentQueuePage';
 import { HomeReadingsPage } from './pages/kenya/HomeReadingsPage';
@@ -309,6 +311,8 @@ export function App(): JSX.Element | null {
               {isKenya && <Route path="/kenya/pharmacy/counter" element={<PharmacyPage />} />}
               {isKenya && <Route path={VisitBoardPath} element={<VisitBoardPage />} />}
               {isKenya && <Route path={InboxPath} element={<InboxPage />} />}
+              {isKenya && <Route path={CashierPath} element={<CashierPage />} />}
+              {isKenya && <Route path={`${CashierPath}/till`} element={<CashierPage />} />}
               {isKenya && <Route path="/kenya/beds" element={<BedBoardPage />} />}
               {isKenya && <Route path="/kenya/bed-referrals" element={<BedReferralsPage />} />}
               {isKenya && <Route path="/kenya/clinic-hours" element={<ClinicHoursPage />} />}

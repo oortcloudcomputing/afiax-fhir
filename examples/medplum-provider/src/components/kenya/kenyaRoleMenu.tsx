@@ -52,7 +52,14 @@ export function getKenyaRoleMenus(
   if (!getKenyaStaffRole(config) || !config?.menu?.length) {
     return undefined;
   }
-  return config.menu
+  // Cashier configurations saved before the cashier workspace start from the bills list instead
+  const menus =
+    getKenyaStaffRole(config) === 'cashier' && !config.menu.some((m) => m.link?.some((l) => l.target === CashierPath))
+      ? config.menu.map((m, i) =>
+          i === 0 ? { ...m, link: [{ name: 'Cashier', target: CashierPath }, ...(m.link ?? [])] } : m
+        )
+      : config.menu;
+  return menus
     .map((menu) => ({
       title: menu.title,
       links: (menu.link ?? [])
@@ -74,8 +81,15 @@ export const VisitBoardPath = '/kenya/visits';
 /** The staff inbox: results of my orders, messages to me and my tasks. */
 export const InboxPath = '/kenya/inbox';
 
+/** The cashier workspace: visits to bill, bills to take payment on, and the till. */
+export const CashierPath = '/kenya/cashier';
+
 /** Labels that do not depend on how an older configuration named the link. */
-const FixedLabels: Record<string, string> = { [VisitBoardPath]: "Today's visits", [InboxPath]: 'Inbox' };
+const FixedLabels: Record<string, string> = {
+  [VisitBoardPath]: "Today's visits",
+  [InboxPath]: 'Inbox',
+  [CashierPath]: 'Cashier',
+};
 
 /** The columns a staff list shows when its menu link names none (otherwise only ID and Last updated show). */
 export const KenyaListFields: Record<string, string> = {
@@ -94,7 +108,7 @@ const KenyaRoleHomes: Record<string, string> = {
   pharmacy: '/kenya/pharmacy',
   laboratory: '/kenya/queue/laboratory',
   department: '/kenya/queue/radiology',
-  cashier: `/Invoice?_sort=-date&_fields=${KenyaListFields.Invoice}`,
+  cashier: CashierPath,
 };
 
 /**
@@ -146,6 +160,9 @@ function getIcon(target: string): JSX.Element {
   }
   if (target === InboxPath) {
     return <IconInbox />;
+  }
+  if (target === CashierPath) {
+    return <IconReceipt />;
   }
   if (target.startsWith('/kenya/pharmacy')) {
     return <IconPill />;

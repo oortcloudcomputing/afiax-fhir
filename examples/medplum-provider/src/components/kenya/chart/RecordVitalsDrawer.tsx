@@ -22,6 +22,11 @@ export interface RecordVitalsDrawerProps {
  * Record vitals in a side panel beside the chart (full screen on a phone). Readings belong to today's
  * visit; a patient who is not checked in yet is checked in first, so vitals never need a visit set up.
  * @param props - The component props.
+ * @param props.opened - Whether the panel is open.
+ * @param props.onClose - Closes the panel.
+ * @param props.openVisit - The patient's visit today.
+ * @param props.canCheckIn - Whether the user may check the patient in.
+ * @param props.onSaved - Called after the readings are saved.
  * @returns The drawer.
  */
 export function RecordVitalsDrawer({ opened, onClose, openVisit, canCheckIn, onSaved }: RecordVitalsDrawerProps): JSX.Element {

@@ -7,6 +7,8 @@ export interface KenyaChart {
   readonly openVisit: OpenVisit;
   /** Opens the Record vitals panel. */
   readonly recordVitals: () => void;
+  /** Opens the Triage panel (nurse: vitals, reason, priority, send to clinician). */
+  readonly triage: () => void;
   /** Changes whenever the chart's records change (vitals saved, visit moved), so pages reload. */
   readonly version: number;
 }

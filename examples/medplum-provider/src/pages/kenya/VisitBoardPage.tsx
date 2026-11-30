@@ -7,7 +7,7 @@ import type { WithId } from '@medplum/core';
 import { calculateAge, formatHumanName, normalizeErrorString } from '@medplum/core';
 import type { Bundle, Encounter, Patient } from '@medplum/fhirtypes';
 import { Document, useMedplum } from '@medplum/react';
-import { IconSearch } from '@tabler/icons-react';
+import { IconPlayerPlay, IconSearch } from '@tabler/icons-react';
 import type { JSX } from 'react';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
@@ -15,6 +15,8 @@ import { getKenyaStaffRole, KenyaListFields } from '../../components/kenya/kenya
 import type { VisitStage } from '../../utils/visits';
 import {
   canTakeNextStep,
+  compareVisitsForQueue,
+  getTriagePriority,
   formatWaitingTime,
   getVisitStage,
   isOnTodaysBoard,
@@ -75,9 +77,20 @@ export function VisitBoardPage(): JSX.Element {
     );
   };
 
+  // Triage happens in the patient's chart (vitals, reason, priority), not with one click here
+  const openTriage = (row: VisitRow): void => {
+    if (row.patient?.id) {
+      navigate(`/Patient/${row.patient.id}?triage=1`)?.catch(console.error);
+    }
+  };
+
   const takeNextStep = async (row: VisitRow): Promise<void> => {
     const next = row.stage.next;
     if (!next) {
+      return;
+    }
+    if (row.stage.status === 'arrived') {
+      openTriage(row);
       return;
     }
     setBusy(row.encounter.id);
@@ -96,6 +109,8 @@ export function VisitBoardPage(): JSX.Element {
   };
 
   const shown = (rows ?? []).filter((r) => filter === 'all' || r.stage.status === filter);
+  // The nurse's next patient: emergencies first, then the longest wait
+  const nextForTriage = role === 'nurse' ? (rows ?? []).find((r) => r.stage.status === 'arrived') : undefined;
   const counts = new Map(VisitStages.map((s) => [s.status, (rows ?? []).filter((r) => r.stage === s).length]));
 
   return (
@@ -103,9 +118,20 @@ export function VisitBoardPage(): JSX.Element {
       <Stack gap="md">
         <Group justify="space-between">
           <Title order={2}>Today&apos;s visits</Title>
-          <Button variant="light" leftSection={<IconSearch size={16} />} onClick={() => navigate(PatientListPath)?.catch(console.error)}>
-            Find patient to check in
-          </Button>
+          <Group gap="xs">
+            {nextForTriage && (
+              <Button leftSection={<IconPlayerPlay size={16} />} onClick={() => openTriage(nextForTriage)}>
+                Next patient: {patientName(nextForTriage)}
+              </Button>
+            )}
+            <Button
+              variant="light"
+              leftSection={<IconSearch size={16} />}
+              onClick={() => navigate(PatientListPath)?.catch(console.error)}
+            >
+              Find patient to check in
+            </Button>
+          </Group>
         </Group>
 
         <SegmentedControl
@@ -138,6 +164,7 @@ export function VisitBoardPage(): JSX.Element {
                     </Text>
                   </Stack>
                   <Stack gap={4} align="flex-end">
+                    <PriorityBadge row={row} />
                     <Badge color={row.stage.color}>{row.stage.label}</Badge>
                     <Text size="sm">{formatWaitingTime(row.encounter)}</Text>
                   </Stack>
@@ -153,6 +180,7 @@ export function VisitBoardPage(): JSX.Element {
                 <Table.Tr>
                   <Table.Th>Patient</Table.Th>
                   <Table.Th>Visit</Table.Th>
+                  <Table.Th>Priority</Table.Th>
                   <Table.Th>Stage</Table.Th>
                   <Table.Th>Waiting</Table.Th>
                   <Table.Th />
@@ -167,7 +195,16 @@ export function VisitBoardPage(): JSX.Element {
                         {patientDetails(row)}
                       </Text>
                     </Table.Td>
-                    <Table.Td>{row.encounter.type?.[0]?.text ?? row.encounter.type?.[0]?.coding?.[0]?.display}</Table.Td>
+                    <Table.Td>
+                      <Text size="sm">
+                        {row.encounter.reasonCode?.[0]?.text ??
+                          row.encounter.type?.[0]?.text ??
+                          row.encounter.type?.[0]?.coding?.[0]?.display}
+                      </Text>
+                    </Table.Td>
+                    <Table.Td>
+                      <PriorityBadge row={row} />
+                    </Table.Td>
                     <Table.Td>
                       <Badge color={row.stage.color}>{row.stage.label}</Badge>
                     </Table.Td>
@@ -183,6 +220,18 @@ export function VisitBoardPage(): JSX.Element {
         )}
       </Stack>
     </Document>
+  );
+}
+
+function PriorityBadge({ row }: { readonly row: VisitRow }): JSX.Element | null {
+  const priority = getTriagePriority(row.encounter);
+  if (!priority) {
+    return null;
+  }
+  return (
+    <Badge color={priority.color} variant="filled" c={priority.color === 'yellow' ? 'dark' : undefined}>
+      {priority.label}
+    </Badge>
   );
 }
 
@@ -249,7 +298,7 @@ function toRows(bundle: Bundle): VisitRow[] {
       rows.push({ encounter: encounter as WithId<Encounter>, patient: ref ? patients.get(ref) : undefined, stage });
     }
   }
-  return rows;
+  return rows.sort((a, b) => compareVisitsForQueue(a.encounter, b.encounter));
 }
 
 function patientName(row: VisitRow): string {

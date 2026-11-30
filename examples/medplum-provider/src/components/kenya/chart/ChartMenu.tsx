@@ -50,13 +50,17 @@ export interface ChartMenuProps {
  * The chart's menu: a labelled left menu on tablets and desktops, a scrolling row of chips on phones
  * (Material 3 navigation for each window size). Only pages the role may open are listed.
  * @param props - The component props.
+ * @param props.tabs - The chart pages the user may open.
+ * @param props.currentTab - The page shown now.
+ * @param props.onSelect - Opens a page.
+ * @param props.compact - Chip row for phones.
  * @returns The menu.
  */
 export function ChartMenu({ tabs, currentTab, onSelect, compact }: ChartMenuProps): JSX.Element {
   if (compact) {
     return (
       <ScrollArea type="never" px="md" py="xs">
-        <Chip.Group multiple={false} value={currentTab} onChange={(v) => onSelect(v as string)}>
+        <Chip.Group multiple={false} value={currentTab} onChange={(v) => onSelect(v)}>
           <Group gap="xs" wrap="nowrap">
             {tabs.map((t) => (
               <Chip key={t.id} value={t.id} size="md" variant="light">

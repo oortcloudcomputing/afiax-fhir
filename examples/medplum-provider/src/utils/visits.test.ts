@@ -4,7 +4,17 @@ import type { Encounter, Patient } from '@medplum/fhirtypes';
 import { MockClient } from '@medplum/mock';
 import { describe, expect, test } from 'vitest';
 import type { VisitStage } from './visits';
-import { canTakeNextStep, checkInPatient, formatWaitingTime, getVisitStage, isOnTodaysBoard, moveVisit } from './visits';
+import {
+  canTakeNextStep,
+  checkInPatient,
+  compareVisitsForQueue,
+  formatWaitingTime,
+  getTriagePriority,
+  getVisitStage,
+  isOnTodaysBoard,
+  moveVisit,
+  triageVisit,
+} from './visits';
 
 const stage = (s: Encounter['status']): VisitStage => getVisitStage(s) as VisitStage;
 
@@ -46,4 +56,32 @@ describe('Kenya visit flow', () => {
     expect(isOnTodaysBoard(booked('2026-12-02T14:00:00Z'), now)).toBe(false);
     expect(isOnTodaysBoard({ resourceType: 'Encounter', status: 'arrived', class: {} }, now)).toBe(true);
   });
+
+  test('triage saves priority and reason, then sends to the clinician', async () => {
+    const medplum = new MockClient();
+    const patient = await medplum.createResource<Patient>({ resourceType: 'Patient', name: [{ given: ['Baraka'] }] });
+    const visit = await checkInPatient(medplum, patient, new Date('2026-11-30T08:00:00Z'));
+    await expect(triageVisit(medplum, visit, { priority: 'X' as 'R' })).rejects.toThrow('Choose a triage priority');
+
+    const triaged = await triageVisit(medplum, visit, { priority: 'UR', reason: '  Fever for 3 days ' });
+    expect(triaged.status).toBe('triaged');
+    expect(getTriagePriority(triaged)?.label).toBe('Priority');
+    expect(triaged.reasonCode?.[0].text).toBe('Fever for 3 days');
+  });
+
+  test('queue order: emergency first, then longest wait', () => {
+    const at = (start: string, code?: string): Encounter => ({
+      resourceType: 'Encounter',
+      status: 'triaged',
+      class: { code: 'AMB' },
+      statusHistory: [{ status: 'triaged', period: { start } }],
+      ...(code ? { priority: { coding: [{ system: 'http://terminology.hl7.org/CodeSystem/v3-ActPriority', code }] } } : {}),
+    });
+    const late = at('2026-11-30T09:00:00Z', 'R');
+    const early = at('2026-11-30T08:00:00Z');
+    const emergency = at('2026-11-30T09:30:00Z', 'EM');
+    const urgent = at('2026-11-30T09:10:00Z', 'UR');
+    expect([late, early, urgent, emergency].sort(compareVisitsForQueue)).toEqual([emergency, urgent, early, late]);
+  });
 });
+

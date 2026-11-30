@@ -5,7 +5,7 @@ import { showNotification } from '@mantine/notifications';
 import { formatDate, normalizeErrorString } from '@medplum/core';
 import type { AllergyIntolerance, DetectedIssue, Patient } from '@medplum/fhirtypes';
 import { useMedplum } from '@medplum/react';
-import { IconActivityHeartbeat, IconAlertTriangle, IconDoorEnter } from '@tabler/icons-react';
+import { IconActivityHeartbeat, IconAlertTriangle, IconDoorEnter, IconStethoscope } from '@tabler/icons-react';
 import type { JSX } from 'react';
 import { useEffect, useState } from 'react';
 import {
@@ -18,7 +18,8 @@ import {
   patientDisplayName,
   patientInitials,
 } from '../../../utils/kenyaChart';
-import { formatWaitingTime, getVisitStage } from '../../../utils/visits';
+import { canTakeNextStep, formatWaitingTime, getTriagePriority, getVisitStage } from '../../../utils/visits';
+import { getKenyaStaffRole } from '../kenyaRoleMenu';
 import { useKenyaChart } from './KenyaChartContext';
 
 const GenderLabels: Record<string, string> = { male: 'Male', female: 'Female', other: 'Other', unknown: 'Unknown' };
@@ -61,6 +62,10 @@ export function PatientBanner({ patient }: { readonly patient: Patient }): JSX.E
 
   const visit = chart?.openVisit.visit;
   const stage = visit ? getVisitStage(visit.status) : undefined;
+  const priority = visit ? getTriagePriority(visit) : undefined;
+  const role = getKenyaStaffRole(medplum.getUserConfiguration());
+  // The nurse's main action while the patient waits for triage
+  const canTriage = !!chart && visit?.status === 'arrived' && !!stage && canTakeNextStep(stage, role);
   const age = formatAge(patient.birthDate);
   const facts = [
     patient.gender ? GenderLabels[patient.gender] : undefined,
@@ -120,6 +125,16 @@ export function PatientBanner({ patient }: { readonly patient: Patient }): JSX.E
                   </Badge>
                 </Tooltip>
               )}
+              {priority && (
+                <Badge color={priority.color} variant="filled" size="lg" c={priority.color === 'yellow' ? 'dark' : undefined}>
+                  {priority.label}
+                </Badge>
+              )}
+              {visit?.reasonCode?.[0]?.text && (
+                <Badge color="gray" variant="light" size="lg" tt="none">
+                  {visit.reasonCode[0].text}
+                </Badge>
+              )}
               {stage && visit && (
                 <Badge color={stage.color} variant="light" size="lg">
                   {stage.label} · {formatWaitingTime(visit)}
@@ -135,10 +150,15 @@ export function PatientBanner({ patient }: { readonly patient: Patient }): JSX.E
               Check in
             </Button>
           )}
+          {canTriage && (
+            <Button size="md" color="orange" leftSection={<IconStethoscope size={18} />} onClick={chart.triage}>
+              Triage
+            </Button>
+          )}
           {chart && canCreate(policy, 'Observation') && (
             <Button
               size="md"
-              variant={visit ? 'filled' : 'light'}
+              variant={visit && !canTriage ? 'filled' : 'light'}
               leftSection={<IconActivityHeartbeat size={18} />}
               onClick={chart.recordVitals}
             >

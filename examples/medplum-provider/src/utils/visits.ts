@@ -35,7 +35,7 @@ export const VisitStages: readonly VisitStage[] = [
     status: 'arrived',
     label: 'Waiting for triage',
     color: 'orange',
-    next: { label: 'Send to clinician', status: 'triaged', roles: ['nurse', 'clinician', 'facility-admin'] },
+    next: { label: 'Triage', status: 'triaged', roles: ['nurse', 'clinician', 'facility-admin'] },
   },
   {
     status: 'triaged',
@@ -175,4 +175,99 @@ export function isOnTodaysBoard(encounter: Encounter, now = new Date()): boolean
   }
   const start = encounter.period?.start;
   return !!start && new Date(start).toDateString() === now.toDateString();
+}
+
+/**
+ * Triage priority (UX phase 2, nurse triage). Kenya's outpatient triage uses three colours; children
+ * are triaged with ETAT (emergency signs first). Stored as Encounter.priority (HL7 v3 ActPriority).
+ */
+export interface TriagePriority {
+  readonly code: 'EM' | 'UR' | 'R';
+  readonly label: string;
+  readonly color: 'red' | 'yellow' | 'green';
+  /** What the nurse looks for, shown under the choice. */
+  readonly hint: string;
+  /** Board order: emergency first. */
+  readonly rank: number;
+}
+
+export const ActPrioritySystem = 'http://terminology.hl7.org/CodeSystem/v3-ActPriority';
+
+export const TriagePriorities: readonly TriagePriority[] = [
+  {
+    code: 'EM',
+    label: 'Emergency',
+    color: 'red',
+    hint: 'Blocked airway or not breathing, shock, coma, convulsions, severe dehydration: see now',
+    rank: 0,
+  },
+  {
+    code: 'UR',
+    label: 'Priority',
+    color: 'yellow',
+    hint: 'Danger signs that cannot wait: high fever, severe pain, small or sick baby, pregnant with bleeding',
+    rank: 1,
+  },
+  { code: 'R', label: 'Non-urgent', color: 'green', hint: 'Stable: waits in turn', rank: 2 },
+];
+
+/**
+ * The visit's triage priority, if the nurse has set one.
+ * @param encounter - The visit.
+ * @returns The priority, or undefined.
+ */
+export function getTriagePriority(encounter: Encounter): TriagePriority | undefined {
+  const code = encounter.priority?.coding?.find((c) => c.system === ActPrioritySystem)?.code;
+  return TriagePriorities.find((p) => p.code === code);
+}
+
+export interface TriageResult {
+  readonly priority: TriagePriority['code'];
+  /** Reason for the visit (chief complaint) in the patient's words. */
+  readonly reason?: string;
+}
+
+/**
+ * Finishes triage: saves the priority and reason for the visit, then sends a patient who is waiting
+ * for triage to the clinician's waiting list.
+ * @param medplum - The Medplum client.
+ * @param encounter - The visit (waiting for triage).
+ * @param result - The nurse's triage.
+ * @param now - The time (defaults to now).
+ * @returns The updated Encounter.
+ */
+export async function triageVisit(
+  medplum: MedplumClient,
+  encounter: WithId<Encounter>,
+  result: TriageResult,
+  now = new Date()
+): Promise<WithId<Encounter>> {
+  const priority = TriagePriorities.find((p) => p.code === result.priority);
+  if (!priority) {
+    throw new Error('Choose a triage priority');
+  }
+  const reason = result.reason?.trim();
+  const triaged: WithId<Encounter> = {
+    ...encounter,
+    priority: { coding: [{ system: ActPrioritySystem, code: priority.code, display: priority.label }], text: priority.label },
+    ...(reason ? { reasonCode: [{ text: reason }] } : {}),
+  };
+  // A visit already past triage keeps its place; only the priority and reason change
+  return encounter.status === 'arrived'
+    ? moveVisit(medplum, triaged, 'triaged', now)
+    : medplum.updateResource<Encounter>(triaged);
+}
+
+/**
+ * Board order: emergency first, then priority, then everyone else; longest wait first within each.
+ * Visits not yet triaged sort with the non-urgent ones.
+ * @param a - A visit.
+ * @param b - Another visit.
+ * @returns The sort order.
+ */
+export function compareVisitsForQueue(a: Encounter, b: Encounter): number {
+  const rank = (e: Encounter): number => getTriagePriority(e)?.rank ?? 2;
+  const since = (e: Encounter): string =>
+    [...(e.statusHistory ?? [])].reverse().find((h) => h.status === e.status)?.period.start ?? e.period?.start ?? '';
+  return rank(a) - rank(b) || since(a).localeCompare(since(b));
 }

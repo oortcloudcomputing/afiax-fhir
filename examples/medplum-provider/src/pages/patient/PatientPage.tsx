@@ -13,6 +13,7 @@ import { ChartMenu } from '../../components/kenya/chart/ChartMenu';
 import { KenyaChartContext } from '../../components/kenya/chart/KenyaChartContext';
 import { PatientBanner } from '../../components/kenya/chart/PatientBanner';
 import { RecordVitalsDrawer } from '../../components/kenya/chart/RecordVitalsDrawer';
+import { TriageDrawer } from '../../components/kenya/chart/TriageDrawer';
 import { useOpenVisit } from '../../hooks/useOpenVisit';
 import { canCreate } from '../../utils/kenyaChart';
 import { DoseSpotPharmacyDialog } from '../../components/pharmacy/DoseSpotPharmacyDialog';
@@ -42,10 +43,17 @@ export function PatientPage(): JSX.Element {
   // Kenya chart (UX phase 2): banner, left menu, Record vitals panel
   const openVisit = useOpenVisit(patient);
   const [vitalsOpen, setVitalsOpen] = useState(false);
+  // The visit board's Triage button opens the chart with ?triage=1
+  const [triageOpen, setTriageOpen] = useState(() => new URLSearchParams(location.search).get('triage') === '1');
   const [chartVersion, setChartVersion] = useState(0);
   const isPhone = useMediaQuery('(max-width: 37.5em)');
   const kenyaChart = useMemo(
-    () => ({ openVisit, recordVitals: () => setVitalsOpen(true), version: chartVersion }),
+    () => ({
+      openVisit,
+      recordVitals: () => setVitalsOpen(true),
+      triage: () => setTriageOpen(true),
+      version: chartVersion,
+    }),
     [openVisit, chartVersion]
   );
   const isKenya = getProjectSettingString(medplum.getProject(), 'countryPack') === 'kenya';
@@ -126,6 +134,12 @@ export function PatientPage(): JSX.Element {
           openVisit={openVisit}
           canCheckIn={canCreate(medplum.getAccessPolicy(), 'Encounter')}
           onSaved={() => setChartVersion((v) => v + 1)}
+        />
+        <TriageDrawer
+          opened={triageOpen}
+          onClose={() => setTriageOpen(false)}
+          openVisit={openVisit}
+          onChanged={() => setChartVersion((v) => v + 1)}
         />
         <Modal opened={isLabsModalOpen} onClose={handleCloseLabsModal} size="xl" centered title="Order Labs">
           <OrderLabsPage onSubmitLabOrder={handleCloseLabsModal} />

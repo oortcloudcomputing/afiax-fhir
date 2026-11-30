@@ -19,13 +19,14 @@ import {
 import { useMediaQuery } from '@mantine/hooks';
 import { showNotification } from '@mantine/notifications';
 import type { MedplumClient } from '@medplum/core';
-import { calculateAgeString, normalizeErrorString } from '@medplum/core';
+import { normalizeErrorString } from '@medplum/core';
 import type { DiagnosticReport, Encounter, Observation, Organization, Patient, Specimen } from '@medplum/fhirtypes';
 import { useMedplum } from '@medplum/react';
 import { IconDroplet, IconFlask, IconPrinter, IconRefresh } from '@tabler/icons-react';
 import type { JSX } from 'react';
 import { useCallback, useEffect, useState } from 'react';
 import { nairobiDayStart } from '../billing/kenya-cashier';
+import { formatKenyaAge } from '../common/age';
 import { printHtml } from '../pharmacy/dispense-label';
 import type { QueueItem } from '../queues/queue-items';
 import { acceptQueueTask, loadQueueItems, queuePatientName } from '../queues/queue-items';
@@ -183,7 +184,7 @@ function LabOrderCard(props: {
             <Text fw={600}>{patient ? queuePatientName(patient) : 'Unknown patient'}</Text>
             {patient?.birthDate && (
               <Text size="sm" c="dimmed">
-                {calculateAgeString(patient.birthDate)} {patient.gender}
+                {formatKenyaAge(patient.birthDate)} {patient.gender}
               </Text>
             )}
           </Group>
@@ -199,7 +200,7 @@ function LabOrderCard(props: {
           <Text size="xs" c="dimmed">
             {stage === 'done'
               ? (item.task.businessStatus?.text ?? 'Completed')
-              : `Waiting ${waitingSince(stage === 'to-collect' ? item.task.authoredOn : item.task.lastModified)}`}
+              : `Waiting ${waitingSince(stage === 'to-collect' ? item.task.authoredOn : (item.task.lastModified ?? item.task.meta?.lastUpdated))}`}
             {item.order?.note?.[0]?.text ? ` · ${item.order.note[0].text}` : ''}
           </Text>
         </Stack>
@@ -455,7 +456,7 @@ async function printLabReport(medplum: MedplumClient, item: QueueItem): Promise<
       facility: facility?.name ?? 'Laboratory',
       patient: patient ? queuePatientName(patient) : 'Patient',
       patientDetails: patient?.birthDate
-        ? `${calculateAgeString(patient.birthDate)} ${patient.gender ?? ''}`.trim()
+        ? `${formatKenyaAge(patient.birthDate)} ${patient.gender ?? ''}`.trim()
         : undefined,
       test: report.code?.text ?? labTestName(item),
       accession: specimen?.accessionIdentifier?.value,

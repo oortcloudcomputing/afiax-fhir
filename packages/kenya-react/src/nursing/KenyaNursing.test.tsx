@@ -76,9 +76,23 @@ describe('nursing builders', () => {
       context: { reference: 'Encounter/e1' },
       subject: { reference: 'Patient/p1' },
       effectiveDateTime: '2026-11-08T08:00:00.000Z',
-      dosage: { text: '500 mg three times daily' },
+      note: [{ text: 'Dose: 500 mg three times daily' }],
       performer: [{ actor: { reference: 'Practitioner/nurse1' } }],
     });
+    // FHIR mad-1: no dosage without a dose amount
+    expect(dose.dosage).toBeUndefined();
+  });
+
+  test('a structured prescription records the dose amount', () => {
+    const dose = buildKenyaMedicationAdministration({
+      request: {
+        ...request,
+        dosageInstruction: [{ text: '500 mg TDS', doseAndRate: [{ doseQuantity: { value: 500, unit: 'mg' } }] }],
+      },
+      encounter,
+      given: true,
+    });
+    expect(dose.dosage).toEqual({ text: '500 mg TDS', dose: { value: 500, unit: 'mg' } });
   });
 
   test('a dose not given records the reason', () => {

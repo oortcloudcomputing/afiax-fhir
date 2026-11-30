@@ -29,7 +29,6 @@ import {
 } from '@mantine/core';
 import { showNotification } from '@mantine/notifications';
 import {
-  calculateAgeString,
   formatHumanName,
   getKenyaPrescriptionCode,
   KenyaHealthProductSystem,
@@ -39,6 +38,7 @@ import type { HumanName, MedicationRequest, Parameters, ParametersParameter, Pat
 import { useMedplum } from '@medplum/react';
 import type { JSX } from 'react';
 import { useCallback, useEffect, useState } from 'react';
+import { formatKenyaAge } from '../common/age';
 import { ConfirmButton } from '../common/ConfirmButton';
 import { KenyaPrescriptionLookup } from '../queues/KenyaPrescriptionLookup';
 import type { DispenseLabel, DispenseLabelSize } from './dispense-label';
@@ -234,7 +234,7 @@ export function KenyaPharmacyDispense(props: KenyaPharmacyDispenseProps): JSX.El
   const blocked = lines.length - ready.length;
 
   const update = (id: string, change: Partial<DispenseEntry>): void =>
-    setEntries((prev) => ({ ...prev, [id]: { ...(prev[id]), ...change } }));
+    setEntries((prev) => ({ ...prev, [id]: { ...prev[id], ...change } }));
 
   async function dispenseAll(): Promise<void> {
     setBusy(true);
@@ -267,7 +267,8 @@ export function KenyaPharmacyDispense(props: KenyaPharmacyDispenseProps): JSX.El
           pharmacy,
           patient: patientText,
           medicine: medicineName(line.prescription),
-          quantity: `${entry.quantity === '' ? (line.check.remaining ?? '') : entry.quantity}${unit ? ' ' + unit : ''}`.trim(),
+          quantity:
+            `${entry.quantity === '' ? (line.check.remaining ?? '') : entry.quantity}${unit ? ' ' + unit : ''}`.trim(),
           directions: line.prescription.dosageInstruction?.[0]?.text,
           date: now,
           prescriptionCode: getKenyaPrescriptionCode(line.prescription),
@@ -402,9 +403,13 @@ function DispenseLineCard(props: DispenseLineCardProps): JSX.Element {
         <Group justify="space-between" wrap="wrap">
           <div>
             <Text fw={600}>{medicineName(prescription)}</Text>
-            {prescription.dosageInstruction?.[0]?.text && <Text size="sm">{prescription.dosageInstruction[0].text}</Text>}
+            {prescription.dosageInstruction?.[0]?.text && (
+              <Text size="sm">{prescription.dosageInstruction[0].text}</Text>
+            )}
             <Text size="xs" c="dimmed">
-              {check.prescribed !== undefined ? `Prescribed ${check.prescribed}${unit ? ' ' + unit : ''}` : 'No quantity'}
+              {check.prescribed !== undefined
+                ? `Prescribed ${check.prescribed}${unit ? ' ' + unit : ''}`
+                : 'No quantity'}
               {` · dispensed ${check.dispensed}`}
               {check.remaining !== undefined ? ` · ${check.remaining} left` : ''}
               {getKenyaPrescriptionCode(prescription) ? ` · ${getKenyaPrescriptionCode(prescription)}` : ''}
@@ -617,6 +622,6 @@ function patientName(patient: Patient): string {
 
 function describePatient(patient: Patient): string | undefined {
   const sexes: Record<string, string> = { female: 'Female', male: 'Male' };
-  const age = patient.birthDate ? calculateAgeString(patient.birthDate) : undefined;
+  const age = patient.birthDate ? formatKenyaAge(patient.birthDate) : undefined;
   return [sexes[patient.gender ?? ''], age].filter(Boolean).join(', ') || undefined;
 }

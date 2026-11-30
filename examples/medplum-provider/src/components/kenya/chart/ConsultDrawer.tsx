@@ -18,7 +18,13 @@ import {
 import { useMediaQuery } from '@mantine/hooks';
 import { showNotification } from '@mantine/notifications';
 import type { WithId } from '@medplum/core';
-import { createReference, formatCodeableConcept, getReferenceString, normalizeErrorString } from '@medplum/core';
+import {
+  calculateAge,
+  createReference,
+  formatCodeableConcept,
+  getReferenceString,
+  normalizeErrorString,
+} from '@medplum/core';
 import type {
   ClinicalImpression,
   Coding,
@@ -254,7 +260,13 @@ export function ConsultDrawer({ opened, onClose, patient, openVisit, onChanged }
           )}
 
           {ConsultSections.filter((s) => s.key !== 'plan').map((section) => (
-            <NoteSection key={section.key} sectionKey={section.key} note={note} setNote={setNote} />
+            <NoteSection
+              key={section.key}
+              sectionKey={section.key}
+              note={note}
+              setNote={setNote}
+              underFive={!!patient.birthDate && calculateAge(patient.birthDate).years < 5}
+            />
           ))}
 
           <Divider />
@@ -346,10 +358,13 @@ interface NoteSectionProps {
   readonly sectionKey: ConsultSectionKey;
   readonly note: ConsultNote;
   readonly setNote: (update: (n: ConsultNote) => ConsultNote) => void;
+  /** IMNCI phrases (general danger signs) apply to children under five only. */
+  readonly underFive?: boolean;
 }
 
-function NoteSection({ sectionKey, note, setNote }: NoteSectionProps): JSX.Element {
+function NoteSection({ sectionKey, note, setNote, underFive }: NoteSectionProps): JSX.Element {
   const section = ConsultSections.find((s) => s.key === sectionKey) as (typeof ConsultSections)[number];
+  const phrases = section.phrases.filter((p) => !p.underFive || underFive);
   return (
     <Stack gap={6}>
       <Textarea
@@ -365,7 +380,7 @@ function NoteSection({ sectionKey, note, setNote }: NoteSectionProps): JSX.Eleme
         data-testid={`consult-${section.key}`}
       />
       <Group gap={6}>
-        {section.phrases.map((p) => (
+        {phrases.map((p) => (
           <Chip
             key={p.label}
             checked={false}

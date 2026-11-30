@@ -4,12 +4,13 @@ import { Badge, Button, Card, Drawer, Group, Loader, SegmentedControl, Stack, Te
 import { useMediaQuery } from '@mantine/hooks';
 import { showNotification } from '@mantine/notifications';
 import type { MedplumClient, WithId } from '@medplum/core';
-import { calculateAgeString, normalizeErrorString } from '@medplum/core';
+import { normalizeErrorString } from '@medplum/core';
 import type { ChargeItem, Claim, Coverage, Encounter, Organization, Patient, PaymentNotice } from '@medplum/fhirtypes';
 import { useMedplum } from '@medplum/react';
 import { IconReceipt, IconRefresh } from '@tabler/icons-react';
 import type { JSX } from 'react';
 import { useCallback, useEffect, useState } from 'react';
+import { formatKenyaAge } from '../common/age';
 import type { CashierRow } from './kenya-cashier';
 import {
   buildCashierQueue,
@@ -167,7 +168,7 @@ function CashierRowCard(props: {
             <Text fw={600}>{cashierPatientName(patient)}</Text>
             {patient?.birthDate && (
               <Text size="sm" c="dimmed">
-                {calculateAgeString(patient.birthDate)} {patient.gender}
+                {formatKenyaAge(patient.birthDate)} {patient.gender}
               </Text>
             )}
           </Group>
@@ -216,12 +217,22 @@ function CashierVisitDrawer(props: {
       size={phone ? '100%' : 'xl'}
       title={cashierPatientName(patient)}
     >
-      {row && patient && <CashierVisitBill key={row.encounterRef} encounterRef={row.encounterRef} patient={patient} />}
+      {row && patient && (
+        <KenyaVisitBillPanel key={row.encounterRef} encounterRef={row.encounterRef} patient={patient} />
+      )}
     </Drawer>
   );
 }
 
-function CashierVisitBill(props: { readonly encounterRef: string; readonly patient: Patient }): JSX.Element {
+/**
+ * A visit's money side for staff without the clinical record: the patient's cover, the bill and
+ * payments, and the SHA claim.
+ * @param props - The component props.
+ * @param props.encounterRef - The visit ("Encounter/id").
+ * @param props.patient - The patient.
+ * @returns The panel.
+ */
+export function KenyaVisitBillPanel(props: { readonly encounterRef: string; readonly patient: Patient }): JSX.Element {
   const { encounterRef, patient } = props;
   const medplum = useMedplum();
   const [encounter, setEncounter] = useState<WithId<Encounter>>();

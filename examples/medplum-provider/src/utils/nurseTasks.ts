@@ -130,9 +130,9 @@ export function buildNurseTasks(input: NurseTaskInput): NurseTask[] {
         ...base,
         key: `vitals-${encounter.id}`,
         kind: 'vitals',
-        title: 'Repeat vitals',
+        title: last ? 'Repeat vitals' : 'Record vitals',
         detail: `${priority?.label}: every ${interval} min`,
-        due: minutesAfter(last || since, interval),
+        due: last ? minutesAfter(last, interval) : since,
       });
     }
 

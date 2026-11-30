@@ -59,7 +59,9 @@ describe('Kenya patient chart in the provider app', () => {
       ],
     };
     const labels = getPatientPageTabs(undefined, true, cashierPolicy).map((t) => t.label);
-    expect(labels).toEqual(expect.arrayContaining(['Timeline', 'Visits', 'Tasks']));
+    expect(labels).toEqual(expect.arrayContaining(['Timeline', 'Visits']));
+    // Order tasks name the medicine or test, so the cashier does not get the Tasks list
+    expect(labels).not.toContain('Tasks');
     expect(labels).not.toContain('Meds');
     expect(labels).not.toContain('Vitals');
     expect(labels).not.toContain('Edit');

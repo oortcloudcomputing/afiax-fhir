@@ -18,6 +18,7 @@ import { TriageDrawer } from '../../components/kenya/chart/TriageDrawer';
 import { DoseSpotPharmacyDialog } from '../../components/pharmacy/DoseSpotPharmacyDialog';
 import { useOpenVisit } from '../../hooks/useOpenVisit';
 import { usePatient } from '../../hooks/usePatient';
+import { canReadClinicalRecord } from '../../utils/clinicalAccess';
 import { canCreate } from '../../utils/kenyaChart';
 import { OrderLabsPage } from '../labs/OrderLabsPage';
 import classes from './PatientPage.module.css';
@@ -44,11 +45,19 @@ export function PatientPage(): JSX.Element {
   // Kenya chart (UX phase 2): banner, left menu, Record vitals panel
   const openVisit = useOpenVisit(patient);
   // The nurse task list's Repeat vitals opens the chart with ?vitals=1
-  const [vitalsOpen, setVitalsOpen] = useState(() => new URLSearchParams(location.search).get('vitals') === '1');
+  // Clinical panels open from links only for staff who can read the clinical record
+  const clinical = canReadClinicalRecord(medplum);
+  const [vitalsOpen, setVitalsOpen] = useState(
+    () => clinical && new URLSearchParams(location.search).get('vitals') === '1'
+  );
   // The visit board's Triage button opens the chart with ?triage=1
-  const [triageOpen, setTriageOpen] = useState(() => new URLSearchParams(location.search).get('triage') === '1');
+  const [triageOpen, setTriageOpen] = useState(
+    () => clinical && new URLSearchParams(location.search).get('triage') === '1'
+  );
   // and its Start consultation button with ?consult=1
-  const [consultOpen, setConsultOpen] = useState(() => new URLSearchParams(location.search).get('consult') === '1');
+  const [consultOpen, setConsultOpen] = useState(
+    () => clinical && new URLSearchParams(location.search).get('consult') === '1'
+  );
   const [chartVersion, setChartVersion] = useState(0);
   const isPhone = useMediaQuery('(max-width: 37.5em)');
   const kenyaChart = useMemo(

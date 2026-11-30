@@ -194,10 +194,28 @@ export function formatWaitingTime(encounter: Encounter, now = new Date()): strin
  */
 export function isOnTodaysBoard(encounter: Encounter, now = new Date()): boolean {
   if (encounter.status !== 'planned') {
-    return OpenVisitStatuses.includes(encounter.status as VisitStatus);
+    return OpenVisitStatuses.includes(encounter.status as VisitStatus) && !isStaleVisit(encounter, now);
   }
   const start = encounter.period?.start;
   return !!start && new Date(start).toDateString() === now.toDateString();
+}
+
+/** An outpatient visit still open this long after it started was left open by mistake. */
+export const StaleVisitHours = 24;
+
+/**
+ * Whether an open visit was left open from an earlier day (started more than 24 hours ago). Such
+ * visits leave the boards, so a forgotten visit does not sit "with clinician" for days.
+ * @param encounter - The visit.
+ * @param now - The time now.
+ * @returns True when the visit is stale.
+ */
+export function isStaleVisit(encounter: Encounter, now = new Date()): boolean {
+  if (encounter.status === 'planned' || !OpenVisitStatuses.includes(encounter.status as VisitStatus)) {
+    return false;
+  }
+  const start = encounter.period?.start ?? encounter.statusHistory?.[0]?.period.start;
+  return !!start && now.getTime() - new Date(start).getTime() > StaleVisitHours * 3600_000;
 }
 
 /**

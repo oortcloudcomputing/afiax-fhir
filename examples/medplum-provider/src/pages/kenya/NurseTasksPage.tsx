@@ -15,7 +15,8 @@ import {
 } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { showNotification } from '@mantine/notifications';
-import { calculateAgeString, formatHumanName, normalizeErrorString } from '@medplum/core';
+import { formatHumanName, normalizeErrorString } from '@medplum/core';
+import { formatKenyaAge } from '@medplum/kenya-react';
 import { Document, useMedplum } from '@medplum/react';
 import { IconActivity, IconCheck, IconPill, IconRefresh, IconStethoscope } from '@tabler/icons-react';
 import type { JSX } from 'react';
@@ -196,9 +197,7 @@ function NurseTaskCard(props: {
           </Group>
           <Text size="sm">
             {name}
-            {task.patient?.birthDate
-              ? ` · ${calculateAgeString(task.patient.birthDate)} ${task.patient.gender ?? ''}`
-              : ''}
+            {task.patient?.birthDate ? ` · ${formatKenyaAge(task.patient.birthDate)} ${task.patient.gender ?? ''}` : ''}
           </Text>
           {task.detail && (
             <Text size="sm" c="dimmed">

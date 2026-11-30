@@ -8,11 +8,12 @@
 
 import { Badge, Button, Group, Paper, SegmentedControl, SimpleGrid, Stack, Table, Text, Title } from '@mantine/core';
 import { showNotification } from '@mantine/notifications';
-import { calculateAgeString, formatDateTime, normalizeErrorString } from '@medplum/core';
+import { formatDateTime, normalizeErrorString } from '@medplum/core';
 import type { Bundle, MedicationDispense, MedicationRequest, Patient } from '@medplum/fhirtypes';
 import { MedplumLink, useMedplum } from '@medplum/react';
 import type { JSX } from 'react';
 import { useCallback, useEffect, useState } from 'react';
+import { formatKenyaAge } from '../common/age';
 import { ConfirmButton } from '../common/ConfirmButton';
 import { KenyaPrescriptionLookup } from '../queues/KenyaPrescriptionLookup';
 import type { QueueItem } from '../queues/queue-items';
@@ -207,7 +208,9 @@ export function KenyaPharmacyToday(props: KenyaPharmacyTodayProps): JSX.Element 
                         minute: '2-digit',
                       })}
                     </Table.Td>
-                    <Table.Td>{patient ? <MedplumLink to={patient}>{queuePatientName(patient)}</MedplumLink> : '—'}</Table.Td>
+                    <Table.Td>
+                      {patient ? <MedplumLink to={patient}>{queuePatientName(patient)}</MedplumLink> : '—'}
+                    </Table.Td>
                     <Table.Td>
                       {dispense.medicationCodeableConcept?.text ??
                         dispense.medicationCodeableConcept?.coding?.[0]?.display ??
@@ -264,7 +267,9 @@ function OrderCard(props: OrderCardProps): JSX.Element {
         <Group justify="space-between" wrap="nowrap" align="flex-start">
           <div>
             <Group gap="xs">
-              <Text fw={600}>{patient ? <MedplumLink to={patient}>{patientText}</MedplumLink> : 'Unknown patient'}</Text>
+              <Text fw={600}>
+                {patient ? <MedplumLink to={patient}>{patientText}</MedplumLink> : 'Unknown patient'}
+              </Text>
               {group.priority !== 'routine' && <Badge color="red">{group.priority}</Badge>}
               <Badge variant="light" color={group.stage === 'new' ? 'blue' : 'teal'}>
                 {group.stage === 'new' ? 'New' : 'Being prepared'}
@@ -373,14 +378,11 @@ function lineDetail(request: MedicationRequest): string {
 
 function describePatient(patient: Patient): string | undefined {
   const sexes: Record<string, string> = { female: 'Female', male: 'Male' };
-  const age = patient.birthDate ? calculateAgeString(patient.birthDate) : undefined;
+  const age = patient.birthDate ? formatKenyaAge(patient.birthDate) : undefined;
   return [sexes[patient.gender ?? ''], age].filter(Boolean).join(', ') || undefined;
 }
 
-async function loadDispensedToday(
-  medplum: ReturnType<typeof useMedplum>,
-  now: Date
-): Promise<DispensedToday[]> {
+async function loadDispensedToday(medplum: ReturnType<typeof useMedplum>, now: Date): Promise<DispensedToday[]> {
   const bundle: Bundle = await medplum.search(
     'MedicationDispense',
     new URLSearchParams([
@@ -398,13 +400,15 @@ async function loadDispensedToday(
       patients.set(`Patient/${entry.resource.id}`, entry.resource);
     }
   }
-  return (bundle.entry ?? [])
-    .filter((e) => e.resource?.resourceType === 'MedicationDispense')
-    // A chemist outside the facility (Afiax Prescription Network) also records its fill here, with
-    // itself as an Organization performer: not this pharmacy's work
-    .filter((e) => !(e.resource as MedicationDispense).performer?.some((p) => p.actor?.type === 'Organization'))
-    .map((e) => {
-      const dispense = e.resource as MedicationDispense;
-      return { dispense, patient: patients.get(dispense.subject?.reference ?? '') };
-    });
+  return (
+    (bundle.entry ?? [])
+      .filter((e) => e.resource?.resourceType === 'MedicationDispense')
+      // A chemist outside the facility (Afiax Prescription Network) also records its fill here, with
+      // itself as an Organization performer: not this pharmacy's work
+      .filter((e) => !(e.resource as MedicationDispense).performer?.some((p) => p.actor?.type === 'Organization'))
+      .map((e) => {
+        const dispense = e.resource as MedicationDispense;
+        return { dispense, patient: patients.get(dispense.subject?.reference ?? '') };
+      })
+  );
 }

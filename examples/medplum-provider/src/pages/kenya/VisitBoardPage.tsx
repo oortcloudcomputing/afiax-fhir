@@ -1,25 +1,33 @@
 // SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
 // SPDX-License-Identifier: Apache-2.0
-import { Badge, Button, Card, Group, Loader, SegmentedControl, Stack, Table, Text, Title } from '@mantine/core';
+import { Alert, Badge, Button, Card, Group, Loader, SegmentedControl, Stack, Table, Text, Title } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { showNotification } from '@mantine/notifications';
 import type { WithId } from '@medplum/core';
-import { calculateAge, formatHumanName, normalizeErrorString } from '@medplum/core';
+import {
+  AccessPolicyInteraction,
+  accessPolicySupportsInteraction,
+  calculateAge,
+  formatHumanName,
+  normalizeErrorString,
+} from '@medplum/core';
 import type { Bundle, Encounter, Patient } from '@medplum/fhirtypes';
 import { Document, useMedplum } from '@medplum/react';
-import { IconPlayerPlay, IconSearch } from '@tabler/icons-react';
+import { IconAmbulance, IconPlayerPlay, IconSearch } from '@tabler/icons-react';
 import type { JSX } from 'react';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
+import { EmergencyIntakeModal } from '../../components/kenya/EmergencyIntakeModal';
 import { getKenyaStaffRole, KenyaListFields } from '../../components/kenya/kenyaRoleMenu';
 import type { VisitStage } from '../../utils/visits';
 import {
   canTakeNextStep,
   compareVisitsForQueue,
-  getTriagePriority,
   formatWaitingTime,
+  getTriagePriority,
   getVisitStage,
   isOnTodaysBoard,
+  isStaleVisit,
   moveVisit,
   OpenVisitStatuses,
   VisitStages,
@@ -48,8 +56,12 @@ export function VisitBoardPage(): JSX.Element {
   const role = getKenyaStaffRole(medplum.getUserConfiguration());
   const isPhone = useMediaQuery('(max-width: 48em)');
   const [rows, setRows] = useState<VisitRow[]>();
+  const [stale, setStale] = useState<WithId<Encounter>[]>([]);
   const [filter, setFilter] = useState<string>(defaultFilter(role));
   const [busy, setBusy] = useState<string>();
+  const [emergencyOpen, setEmergencyOpen] = useState(false);
+  const policy = medplum.getAccessPolicy();
+  const canRegister = !policy || accessPolicySupportsInteraction(policy, AccessPolicyInteraction.CREATE, 'Patient');
 
   const load = useCallback(async (): Promise<void> => {
     const bundle = await medplum.search(
@@ -58,7 +70,29 @@ export function VisitBoardPage(): JSX.Element {
       { cache: 'no-cache' }
     );
     setRows(toRows(bundle));
+    setStale(
+      (bundle.entry ?? [])
+        .map((e) => e.resource)
+        .filter((r): r is WithId<Encounter> => r?.resourceType === 'Encounter' && isStaleVisit(r))
+    );
   }, [medplum]);
+
+  // Visits left open from earlier days: whoever may finish visits closes them in one go
+  const canCloseStale = !role || role === 'clinician' || role === 'facility-admin';
+  const closeStale = async (): Promise<void> => {
+    setBusy('stale');
+    try {
+      for (const encounter of stale) {
+        await moveVisit(medplum, encounter, 'finished');
+      }
+      showNotification({ color: 'green', message: `${stale.length} old visit(s) finished` });
+      await load();
+    } catch (err) {
+      showNotification({ color: 'red', message: normalizeErrorString(err) });
+    } finally {
+      setBusy(undefined);
+    }
+  };
 
   useEffect(() => {
     load().catch((err) => showNotification({ color: 'red', message: normalizeErrorString(err) }));
@@ -136,6 +170,11 @@ export function VisitBoardPage(): JSX.Element {
                 Next patient: {patientName(nextForTriage)}
               </Button>
             )}
+            {canRegister && (
+              <Button color="red" leftSection={<IconAmbulance size={16} />} onClick={() => setEmergencyOpen(true)}>
+                Emergency arrival
+              </Button>
+            )}
             <Button
               variant="light"
               leftSection={<IconSearch size={16} />}
@@ -156,6 +195,27 @@ export function VisitBoardPage(): JSX.Element {
             ...VisitStages.map((s) => ({ value: s.status, label: `${s.label} (${counts.get(s.status) ?? 0})` })),
           ]}
         />
+
+        {stale.length > 0 && (
+          <Alert color="orange" variant="light" title={`${stale.length} visit(s) from earlier days are still open`}>
+            <Group justify="space-between">
+              <Text size="sm">
+                They are left off the board. A visit should be finished on the day; these were probably forgotten.
+              </Text>
+              {canCloseStale && (
+                <Button
+                  size="xs"
+                  variant="light"
+                  color="orange"
+                  loading={busy === 'stale'}
+                  onClick={() => closeStale()}
+                >
+                  Finish them
+                </Button>
+              )}
+            </Group>
+          </Alert>
+        )}
 
         {!rows && <Loader />}
         {rows && shown.length === 0 && (
@@ -231,6 +291,18 @@ export function VisitBoardPage(): JSX.Element {
           )
         )}
       </Stack>
+      <EmergencyIntakeModal
+        opened={emergencyOpen}
+        onClose={() => setEmergencyOpen(false)}
+        onAdmitted={(patient) => {
+          setEmergencyOpen(false);
+          load().catch(console.error);
+          // Clinical staff go straight to the patient; front desk stays on the board
+          if (!role || ClinicalRoles.includes(role)) {
+            navigate(`/Patient/${patient.id}`)?.catch(console.error);
+          }
+        }}
+      />
     </Document>
   );
 }

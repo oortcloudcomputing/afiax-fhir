@@ -55,7 +55,7 @@ describe('nurse task list', () => {
       ],
     });
     expect(tasks.map((t) => [t.key, t.due])).toEqual([
-      ['vitals-ur', '2026-11-30T09:00:00.000Z'],
+      ['vitals-ur', '2026-11-30T08:00:00.000Z'],
       ['vitals-em', '2026-11-30T09:30:00.000Z'],
     ]);
   });

@@ -18,7 +18,7 @@ export interface ConsultSection {
   readonly label: string;
   readonly description: string;
   /** Text shortcuts the clinician can add with one tap (SmartPhrase-style). */
-  readonly phrases: readonly { readonly label: string; readonly text: string }[];
+  readonly phrases: readonly { readonly label: string; readonly text: string; readonly underFive?: boolean }[];
 }
 
 export const ConsultSections: readonly ConsultSection[] = [
@@ -31,6 +31,7 @@ export const ConsultSections: readonly ConsultSection[] = [
       { label: 'No known chronic illness', text: 'No known chronic illness. Not on regular medicines.' },
       {
         label: 'No danger signs (child)',
+        underFive: true,
         text: 'No general danger signs: able to drink or breastfeed, no vomiting everything, no convulsions, not lethargic.',
       },
     ],

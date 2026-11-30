@@ -72,7 +72,16 @@ const TabResourceTypes: Record<string, ResourceType> = {
   vitals: 'Observation',
 };
 
+/** Tabs that show clinical detail through types every role reads (order Tasks name the medicine or test). */
+const ClinicalOnlyTabs = new Set(['tasks']);
+
 function isTabAllowed(tabId: string, accessPolicy: AccessPolicy): boolean {
+  if (
+    ClinicalOnlyTabs.has(tabId) &&
+    !accessPolicySupportsInteraction(accessPolicy, AccessPolicyInteraction.SEARCH, 'Condition')
+  ) {
+    return false;
+  }
   if (tabId === 'edit') {
     return accessPolicySupportsInteraction(accessPolicy, AccessPolicyInteraction.UPDATE, 'Patient');
   }

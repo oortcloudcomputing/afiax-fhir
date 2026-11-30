@@ -2,12 +2,24 @@
 // SPDX-License-Identifier: Apache-2.0
 import { Avatar, Badge, Button, Group, Paper, Stack, Text, Title, Tooltip } from '@mantine/core';
 import { showNotification } from '@mantine/notifications';
-import { formatDate, normalizeErrorString } from '@medplum/core';
+import {
+  AccessPolicyInteraction,
+  accessPolicySupportsInteraction,
+  formatDate,
+  normalizeErrorString,
+} from '@medplum/core';
 import type { AllergyIntolerance, DetectedIssue, Patient } from '@medplum/fhirtypes';
 import { useMedplum } from '@medplum/react';
-import { IconActivityHeartbeat, IconAlertTriangle, IconDoorEnter, IconNotes, IconStethoscope } from '@tabler/icons-react';
+import {
+  IconActivityHeartbeat,
+  IconAlertTriangle,
+  IconDoorEnter,
+  IconNotes,
+  IconStethoscope,
+} from '@tabler/icons-react';
 import type { JSX } from 'react';
 import { useEffect, useState } from 'react';
+import { isUnverifiedEmergency } from '../../../utils/emergencyIntake';
 import {
   allergyName,
   bannerIdentifiers,
@@ -37,6 +49,9 @@ export function PatientBanner({ patient }: { readonly patient: Patient }): JSX.E
   const chart = useKenyaChart();
   const policy = medplum.getAccessPolicy();
   const showClinical = canRead(policy, 'AllergyIntolerance');
+  // The reason for the visit is the patient's complaint: clinical staff and front desk (who record it) see it, cashiers do not
+  const showReason =
+    showClinical || !policy || accessPolicySupportsInteraction(policy, AccessPolicyInteraction.UPDATE, 'Encounter');
   const [allergies, setAllergies] = useState<AllergyIntolerance[]>();
   const [alerts, setAlerts] = useState<DetectedIssue[]>([]);
   const [busy, setBusy] = useState(false);
@@ -68,7 +83,10 @@ export function PatientBanner({ patient }: { readonly patient: Patient }): JSX.E
   const canTriage = !!chart && visit?.status === 'arrived' && !!stage && canTakeNextStep(stage, role);
   // The clinician's main action once triage is done
   const canConsult =
-    !!chart && (visit?.status === 'triaged' || visit?.status === 'in-progress') && !!stage && canTakeNextStep(stage, role);
+    !!chart &&
+    (visit?.status === 'triaged' || visit?.status === 'in-progress') &&
+    !!stage &&
+    canTakeNextStep(stage, role);
   const age = formatAge(patient.birthDate);
   const facts = [
     patient.gender ? GenderLabels[patient.gender] : undefined,
@@ -111,6 +129,13 @@ export function PatientBanner({ patient }: { readonly patient: Patient }): JSX.E
               </Text>
             )}
             <Group gap={6} mt={4}>
+              {isUnverifiedEmergency(patient) && (
+                <Tooltip label="Registered at an emergency arrival without ID. Verify in the DHA Client Registry once the patient is stable, then update their details.">
+                  <Badge color="red" variant="outline" size="lg">
+                    Not DHA verified
+                  </Badge>
+                </Tooltip>
+              )}
               {showClinical && allergies && allergies.length > 0 && (
                 <Badge color="red" variant="filled" size="lg" leftSection={<IconAlertTriangle size={14} />}>
                   Allergies: {allergies.map(allergyName).join(', ')}
@@ -122,18 +147,30 @@ export function PatientBanner({ patient }: { readonly patient: Patient }): JSX.E
                 </Badge>
               )}
               {alerts.length > 0 && (
-                <Tooltip label={alerts.map((a) => a.detail ?? a.code?.text).filter(Boolean).join(' · ')} multiline w={320}>
+                <Tooltip
+                  label={alerts
+                    .map((a) => a.detail ?? a.code?.text)
+                    .filter(Boolean)
+                    .join(' · ')}
+                  multiline
+                  w={320}
+                >
                   <Badge color="orange" variant="filled" size="lg">
                     {alerts.length} serious alert{alerts.length > 1 ? 's' : ''}
                   </Badge>
                 </Tooltip>
               )}
               {priority && (
-                <Badge color={priority.color} variant="filled" size="lg" c={priority.color === 'yellow' ? 'dark' : undefined}>
+                <Badge
+                  color={priority.color}
+                  variant="filled"
+                  size="lg"
+                  c={priority.color === 'yellow' ? 'dark' : undefined}
+                >
                   {priority.label}
                 </Badge>
               )}
-              {visit?.reasonCode?.[0]?.text && (
+              {showReason && visit?.reasonCode?.[0]?.text && (
                 <Badge color="gray" variant="light" size="lg" tt="none">
                   {visit.reasonCode[0].text}
                 </Badge>

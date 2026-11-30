@@ -45,6 +45,11 @@ export interface KenyaDoseInput {
 export function buildKenyaMedicationAdministration(input: KenyaDoseInput): MedicationAdministration {
   const doseText = input.doseText?.trim() || input.request.dosageInstruction?.[0]?.text;
   const note = input.note?.trim();
+  const dose = input.request.dosageInstruction?.[0]?.doseAndRate?.find((d) => d.doseQuantity)?.doseQuantity;
+  const notes = [
+    ...(input.given && !dose && doseText ? [{ text: `Dose: ${doseText}` }] : []),
+    ...(input.given && note ? [{ text: note }] : []),
+  ];
   return {
     resourceType: 'MedicationAdministration',
     status: input.given ? 'completed' : 'not-done',
@@ -58,8 +63,9 @@ export function buildKenyaMedicationAdministration(input: KenyaDoseInput): Medic
       ? [{ actor: input.performer as NonNullable<MedicationAdministration['performer']>[number]['actor'] }]
       : undefined,
     request: createReference(input.request as MedicationRequest & { id: string }),
-    dosage: doseText ? { text: doseText } : undefined,
-    note: input.given && note ? [{ text: note }] : undefined,
+    // FHIR mad-1: a dosage needs dose or rate, so text alone goes in a note
+    dosage: dose ? { ...(doseText ? { text: doseText } : {}), dose } : undefined,
+    note: notes.length > 0 ? notes : undefined,
   };
 }
 

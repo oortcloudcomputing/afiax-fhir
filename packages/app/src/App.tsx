@@ -3,8 +3,9 @@
 import { getProjectSettingString, MEDPLUM_VERSION } from '@medplum/core';
 import type { UserConfiguration } from '@medplum/fhirtypes';
 import type { NavbarMenu } from '@medplum/react';
-import { AppShell, IdleSignOut, Loading, Logo, useMedplum } from '@medplum/react';
+import { AppShell, IdleSignOut, Loading, Logo, oortcloudAccountUrl, useMedplum } from '@medplum/react';
 import {
+  IconApps,
   IconBrandAsana,
   IconBuilding,
   IconDatabase,
@@ -75,6 +76,14 @@ function userConfigToMenu(config: UserConfiguration | undefined, isKenya: boolea
     result.push({
       title: 'Clinical',
       links: [{ label: 'Department queues', href: '/kenya/queue', icon: <IconListCheck /> }],
+    });
+  }
+
+  // The way back: the Oortcloud account lists every service the organisation has
+  if (oortcloudAccountUrl()) {
+    result.push({
+      title: 'Oortcloud',
+      links: [{ label: 'Account and other apps', href: '/oortcloud', icon: <IconApps /> }],
     });
   }
 

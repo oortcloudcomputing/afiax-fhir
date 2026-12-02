@@ -2,7 +2,16 @@
 // SPDX-License-Identifier: Apache-2.0
 import { getProjectSettingString, getReferenceString } from '@medplum/core';
 import { useDoseSpotNotifications } from '@medplum/dosespot-react';
-import { AppShell, IdleSignOut, Loading, Logo, useMedplum, useMedplumProfile } from '@medplum/react';
+import {
+  AppShell,
+  IdleSignOut,
+  Loading,
+  Logo,
+  OortcloudAccountRedirect,
+  oortcloudAccountUrl,
+  useMedplum,
+  useMedplumProfile,
+} from '@medplum/react';
 import {
   IconAmbulance,
   IconApps,
@@ -161,101 +170,112 @@ export function App(): JSX.Element | null {
       showLayoutVersionToggle={false}
       menus={
         profile
-          ? (kenyaRoleMenus ?? [
-              {
-                links: [
-                  { icon: <IconBook2 />, label: 'Spaces', href: '/Spaces/Communication' },
-                  {
-                    icon: <IconUsers />,
-                    label: 'Patients',
-                    href: '/Patient?_count=20&_fields=name,email,gender&_sort=-_lastUpdated',
-                  },
-                  { icon: <IconCalendarEvent />, label: 'Schedule', href: '/schedule' },
-                  {
-                    icon: <IconMail />,
-                    label: 'Messages',
-                    href: `/Communication?status=in-progress`,
-                    notificationCount: {
-                      resourceType: 'Communication',
-                      countCriteria:
-                        'status=in-progress&_has:Communication:part-of:_id:not=null&identifier:not=ai-message-topic&_summary=count',
-                      subscriptionCriteria: `Communication?status=in-progress&_has:Communication:part-of:_id:not=null&identifier:not=ai-message-topic`,
+          ? [
+              ...(kenyaRoleMenus ?? [
+                {
+                  links: [
+                    { icon: <IconBook2 />, label: 'Spaces', href: '/Spaces/Communication' },
+                    {
+                      icon: <IconUsers />,
+                      label: 'Patients',
+                      href: '/Patient?_count=20&_fields=name,email,gender&_sort=-_lastUpdated',
                     },
-                  },
-                  {
-                    icon: <IconClipboardCheck />,
-                    label: 'Tasks',
-                    href: `/Task?owner=${getReferenceString(profile)}&_sort=-_lastUpdated&status=requested,ready,received,accepted,in-progress,draft`,
-                    notificationCount: {
-                      resourceType: 'Task',
-                      countCriteria: `owner=${getReferenceString(profile)}&status=requested,ready,received,accepted,in-progress,draft&_summary=count`,
-                      subscriptionCriteria: `Task?owner=${getReferenceString(profile)}&status=requested,ready,received,accepted,in-progress,draft`,
+                    { icon: <IconCalendarEvent />, label: 'Schedule', href: '/schedule' },
+                    {
+                      icon: <IconMail />,
+                      label: 'Messages',
+                      href: `/Communication?status=in-progress`,
+                      notificationCount: {
+                        resourceType: 'Communication',
+                        countCriteria:
+                          'status=in-progress&_has:Communication:part-of:_id:not=null&identifier:not=ai-message-topic&_summary=count',
+                        subscriptionCriteria: `Communication?status=in-progress&_has:Communication:part-of:_id:not=null&identifier:not=ai-message-topic`,
+                      },
                     },
-                  },
-                ],
-              },
-              {
-                title: 'Quick Links',
-                links: [
-                  ...(!setupDismissed
-                    ? [
-                        {
-                          icon: <IconSettingsAutomation />,
-                          label: 'Get Started',
-                          href: '/getstarted',
-                          onDismiss: handleDismissSetup,
-                        },
-                      ]
-                    : []),
-                  { icon: <IconUserPlus />, label: 'New Patient', href: '/onboarding' },
-                  ...(isKenya ? [{ icon: <IconListCheck />, label: "Today's visits", href: VisitBoardPath }] : []),
-                  // Kenya staff without a role still reach the department queues
-                  ...(isKenya ? [{ icon: <IconListCheck />, label: 'Department queues', href: '/kenya/queue' }] : []),
-                  ...(isKenya ? [{ icon: <IconBed />, label: 'Bed board', href: '/kenya/beds' }] : []),
-                  ...(isKenya
-                    ? [{ icon: <IconAmbulance />, label: 'Bed referrals', href: '/kenya/bed-referrals' }]
-                    : []),
-                  ...(isKenya ? [{ icon: <IconClock />, label: 'Clinic hours', href: '/kenya/clinic-hours' }] : []),
-                  // Marketplace (ADR-018 §B): every practitioner edits only their own profile; the facility
-                  // admin manages the facility and checks registrations
-                  ...(isKenya
-                    ? [
-                        {
-                          icon: <IconUserCircle />,
-                          label: 'My marketplace profile',
-                          href: '/kenya/marketplace/profile',
-                        },
-                      ]
-                    : []),
-                  ...(isKenya ? [{ icon: <IconVideo />, label: 'Video visits', href: '/kenya/video-visits' }] : []),
-                  // Vital signs patients take at home in My Afiax, and their alerts (ADR-012 §4)
-                  ...(isKenya
-                    ? [{ icon: <IconHeartbeat />, label: 'Home readings', href: '/kenya/home-readings' }]
-                    : []),
-                  ...(isKenya && membership?.admin
-                    ? [
-                        {
-                          icon: <IconBuildingStore />,
-                          label: 'Facility marketplace',
-                          href: '/kenya/marketplace/facility',
-                        },
-                      ]
-                    : []),
-                  { icon: <IconApps />, label: 'Enterprise apps', href: '/integrations' },
-                  ...(hasDoseSpot
-                    ? [
-                        {
-                          icon: <IconPill />,
-                          label: 'DoseSpot',
-                          href: '/dosespot',
-                          alert: true,
-                          count: doseSpotCount ?? 0,
-                        },
-                      ]
-                    : []),
-                ],
-              },
-            ])
+                    {
+                      icon: <IconClipboardCheck />,
+                      label: 'Tasks',
+                      href: `/Task?owner=${getReferenceString(profile)}&_sort=-_lastUpdated&status=requested,ready,received,accepted,in-progress,draft`,
+                      notificationCount: {
+                        resourceType: 'Task',
+                        countCriteria: `owner=${getReferenceString(profile)}&status=requested,ready,received,accepted,in-progress,draft&_summary=count`,
+                        subscriptionCriteria: `Task?owner=${getReferenceString(profile)}&status=requested,ready,received,accepted,in-progress,draft`,
+                      },
+                    },
+                  ],
+                },
+                {
+                  title: 'Quick Links',
+                  links: [
+                    ...(!setupDismissed
+                      ? [
+                          {
+                            icon: <IconSettingsAutomation />,
+                            label: 'Get Started',
+                            href: '/getstarted',
+                            onDismiss: handleDismissSetup,
+                          },
+                        ]
+                      : []),
+                    { icon: <IconUserPlus />, label: 'New Patient', href: '/onboarding' },
+                    ...(isKenya ? [{ icon: <IconListCheck />, label: "Today's visits", href: VisitBoardPath }] : []),
+                    // Kenya staff without a role still reach the department queues
+                    ...(isKenya ? [{ icon: <IconListCheck />, label: 'Department queues', href: '/kenya/queue' }] : []),
+                    ...(isKenya ? [{ icon: <IconBed />, label: 'Bed board', href: '/kenya/beds' }] : []),
+                    ...(isKenya
+                      ? [{ icon: <IconAmbulance />, label: 'Bed referrals', href: '/kenya/bed-referrals' }]
+                      : []),
+                    ...(isKenya ? [{ icon: <IconClock />, label: 'Clinic hours', href: '/kenya/clinic-hours' }] : []),
+                    // Marketplace (ADR-018 §B): every practitioner edits only their own profile; the facility
+                    // admin manages the facility and checks registrations
+                    ...(isKenya
+                      ? [
+                          {
+                            icon: <IconUserCircle />,
+                            label: 'My marketplace profile',
+                            href: '/kenya/marketplace/profile',
+                          },
+                        ]
+                      : []),
+                    ...(isKenya ? [{ icon: <IconVideo />, label: 'Video visits', href: '/kenya/video-visits' }] : []),
+                    // Vital signs patients take at home in My Afiax, and their alerts (ADR-012 §4)
+                    ...(isKenya
+                      ? [{ icon: <IconHeartbeat />, label: 'Home readings', href: '/kenya/home-readings' }]
+                      : []),
+                    ...(isKenya && membership?.admin
+                      ? [
+                          {
+                            icon: <IconBuildingStore />,
+                            label: 'Facility marketplace',
+                            href: '/kenya/marketplace/facility',
+                          },
+                        ]
+                      : []),
+                    { icon: <IconApps />, label: 'Enterprise apps', href: '/integrations' },
+                    ...(hasDoseSpot
+                      ? [
+                          {
+                            icon: <IconPill />,
+                            label: 'DoseSpot',
+                            href: '/dosespot',
+                            alert: true,
+                            count: doseSpotCount ?? 0,
+                          },
+                        ]
+                      : []),
+                  ],
+                },
+              ]),
+              // The way back: the Oortcloud account lists every service the organisation has
+              ...(oortcloudAccountUrl()
+                ? [
+                    {
+                      title: 'Oortcloud',
+                      links: [{ icon: <IconApps />, label: 'Account and other apps', href: '/oortcloud' }],
+                    },
+                  ]
+                : []),
+            ]
           : undefined
       }
       resourceTypeSearchDisabled={true}
@@ -341,6 +361,7 @@ export function App(): JSX.Element | null {
               {isKenya && <Route path="/kenya/video-visits" element={<VideoVisitsPage />} />}
               {isKenya && <Route path="/kenya/home-readings" element={<HomeReadingsPage />} />}
               {isNetworkChemist && <Route path="/erx/offers" element={<OfferRequestsPage />} />}
+              <Route path="/oortcloud" element={<OortcloudAccountRedirect />} />
               <Route path="/signin" element={<SignInPage />} />
               {hasDoseSpot && <Route path="/dosespot" element={<DoseSpotNotificationsPage />} />}
               <Route path="/integrations" element={<IntegrationsPage />} />

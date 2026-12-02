@@ -8,7 +8,13 @@ import type { JSX } from 'react';
 import { TextEncoder } from 'util';
 import { act, fireEvent, render, screen } from '../test-utils/render';
 import type { AfiaxIamMethod } from './AfiaxIam';
-import { AFIAX_IAM_END_SESSION_KEY, AfiaxIamButton, IdleSignOut, LAST_ACTIVITY_KEY, signOutEverywhere } from './AfiaxIam';
+import {
+  AFIAX_IAM_END_SESSION_KEY,
+  AfiaxIamButton,
+  IdleSignOut,
+  LAST_ACTIVITY_KEY,
+  signOutEverywhere,
+} from './AfiaxIam';
 
 const METHOD: AfiaxIamMethod = {
   domain: 'afiax-iam',
@@ -74,15 +80,17 @@ describe('Afiax IAM', () => {
     expect(window.localStorage.getItem(AFIAX_IAM_END_SESSION_KEY)).toBe(METHOD.endSessionUrl);
   });
 
-  test('autoStart goes to Afiax IAM without a click', async () => {
+  test('autoStart goes to Afiax IAM without a click, leaving no history entry', async () => {
     const assign = jest.spyOn(locationUtils, 'assign').mockImplementation(() => {});
+    const replace = jest.spyOn(locationUtils, 'replace').mockImplementation(() => {});
     const medplum = new MockClient({ profile: null });
     withIam(medplum, METHOD);
     await setup(medplum, <AfiaxIamButton autoStart />);
     await act(async () => {
       await screen.findByText('Sign in with Afiax IAM');
     });
-    expect(assign).toHaveBeenCalledTimes(1);
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(assign).not.toHaveBeenCalled();
   });
 
   test('Sign out after an Afiax IAM sign-in ends the IAM session too', async () => {

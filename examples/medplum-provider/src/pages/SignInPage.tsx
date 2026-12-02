@@ -33,7 +33,7 @@ export function SignInPage(): JSX.Element {
     }
     demoStarted.current = true;
     signInToDemo(medplum, demoEmail)
-      .then(() => navigate('/')?.catch(console.error))
+      .then(() => navigate('/', { replace: true })?.catch(console.error))
       .catch((err: unknown) => {
         showNotification({ color: 'red', message: `Demo sign-in failed: ${normalizeErrorString(err)}` });
         setDemoPending(false);
@@ -50,7 +50,7 @@ export function SignInPage(): JSX.Element {
   }
 
   return (
-    <SignInForm onSuccess={() => navigate('/')?.catch(console.error)} login={login} projectId={projectId}>
+    <SignInForm onSuccess={() => navigate('/', { replace: true })?.catch(console.error)} login={login} projectId={projectId}>
       <Logo size={32} />
       <Title order={3} py="lg">
         Sign in to Afiax Provider

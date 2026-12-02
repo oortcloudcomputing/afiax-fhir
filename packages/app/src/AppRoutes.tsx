@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
 // SPDX-License-Identifier: Apache-2.0
+import { OortcloudAccountRedirect } from '@medplum/react';
 import type { JSX } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
 import { BotsPage } from './admin/BotsPage';
@@ -69,6 +70,7 @@ export function AppRoutes(): JSX.Element {
     <Routes>
       <Route errorElement={<ErrorPage />}>
         <Route path="/signin" element={<SignInPage />} />
+        <Route path="/oortcloud" element={<OortcloudAccountRedirect />} />
         <Route path="/oauth" element={<OAuthPage />} />
         <Route path="/resetpassword" element={<ResetPasswordPage />} />
         <Route path="/setpassword/:id/:secret" element={<SetPasswordPage />} />

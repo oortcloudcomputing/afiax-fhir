@@ -62,11 +62,13 @@ export function useAfiaxIam(): AfiaxIamMethod | undefined {
  * @param medplum - The Medplum client.
  * @param method - The Afiax IAM method from the server.
  * @param loginRequest - The project and other login details.
+ * @param replace - Leave no history entry (a sign-in that started by itself).
  */
 export async function startAfiaxIamSignIn(
   medplum: MedplumClient,
   method: AfiaxIamMethod,
-  loginRequest: Partial<BaseLoginRequest> = {}
+  loginRequest: Partial<BaseLoginRequest> = {},
+  replace = false
 ): Promise<void> {
   const request = await medplum.ensureCodeChallenge(loginRequest as BaseLoginRequest);
   const state = JSON.stringify({
@@ -77,7 +79,13 @@ export async function startAfiaxIamSignIn(
   store(AFIAX_IAM_END_SESSION_KEY, method.endSessionUrl);
   const url = new URL(method.authorizeUrl);
   url.searchParams.set('state', state);
-  locationUtils.assign(url.toString());
+  if (replace) {
+    // Started by itself (a link from the Oortcloud portal): leave no entry behind, so the browser's
+    // Back goes to the page the person came from instead of starting the sign-in again
+    locationUtils.replace(url.toString());
+  } else {
+    locationUtils.assign(url.toString());
+  }
 }
 
 export interface AfiaxIamButtonProps {
@@ -113,7 +121,7 @@ export function AfiaxIamButton(props: AfiaxIamButtonProps): JSX.Element | null {
   useEffect(() => {
     if (autoStart && method && !started.current) {
       started.current = true;
-      startAfiaxIamSignIn(medplum, method, { projectId }).catch(console.error);
+      startAfiaxIamSignIn(medplum, method, { projectId }, true).catch(console.error);
     }
   }, [autoStart, method, medplum, projectId]);
 

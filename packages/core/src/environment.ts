@@ -50,6 +50,12 @@ export const locationUtils = {
     }
   },
 
+  replace(url: string): void {
+    if (isBrowserEnvironment()) {
+      globalThis.location.replace(url);
+    }
+  },
+
   reload(): void {
     if (isBrowserEnvironment()) {
       globalThis.location.reload();

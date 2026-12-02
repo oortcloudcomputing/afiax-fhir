@@ -17,7 +17,8 @@ export function SignInPage(): JSX.Element {
     // only redirect to next if it is a pathname to avoid redirecting
     // to a maliciously crafted URL, e.g. /signin?next=https%3A%2F%2Fevil.com
     const nextUrl = searchParams.get('next');
-    navigate(nextUrl?.startsWith('/') ? nextUrl : '/')?.catch(console.error);
+    // replace: the sign-in page stays out of the history, so Back leaves the app
+    navigate(nextUrl?.startsWith('/') ? nextUrl : '/', { replace: true })?.catch(console.error);
   }, [searchParams, navigate]);
 
   useEffect(() => {

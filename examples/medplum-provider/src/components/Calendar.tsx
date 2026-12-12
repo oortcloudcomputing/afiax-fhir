@@ -111,9 +111,9 @@ function eventPropGetter(
 ): { className?: string | undefined; style?: React.CSSProperties } {
   const result = {
     style: {
-      backgroundColor: '#228be6',
+      backgroundColor: 'var(--afiax-info)',
       border: '1px solid rgba(255, 255, 255, 0)',
-      borderRadius: '4px',
+      borderRadius: 'var(--afiax-radius)',
       color: 'white',
       display: 'block',
       opacity: 1.0,
@@ -121,8 +121,8 @@ function eventPropGetter(
   };
 
   if (event.type === 'slot') {
-    result.style.backgroundColor = event.status === 'free' ? '#d3f9d8' : '#ced4da';
-    result.style.color = 'black';
+    result.style.backgroundColor = event.status === 'free' ? 'var(--afiax-success-soft)' : 'var(--afiax-line)';
+    result.style.color = 'var(--afiax-ink)';
     result.style.opacity = 0.6;
   }
 

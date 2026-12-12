@@ -1,14 +1,16 @@
 // SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
 // SPDX-License-Identifier: Apache-2.0
-import type { MantineColorsTuple } from '@mantine/core';
-import { Button, Card, MantineProvider, createTheme } from '@mantine/core';
+import { MantineProvider } from '@mantine/core';
 import '@mantine/core/styles.css';
 import { Notifications } from '@mantine/notifications';
 import '@mantine/notifications/styles.css';
 import '@mantine/spotlight/styles.css';
 import { MedplumClient } from '@medplum/core';
+import { createAfiaxTheme } from '@medplum/kenya-react';
 import { MedplumProvider } from '@medplum/react';
 import '@medplum/react/styles.css';
+// After the Mantine and Medplum styles: the Afiax font, tokens and focus colour
+import '@medplum/kenya-react/theme.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider, createBrowserRouter } from 'react-router';
@@ -29,26 +31,10 @@ const medplum = new MedplumClient({
   autoBatchTime: 100,
 });
 
-// Material Design 3 rules in Afiax colours (UX phase 2): Afiax cerulean as the primary colour at a
-// shade white text can sit on (WCAG AA), fully rounded buttons, 16 px body text, 48 px touch targets
-const afiaxCerulean: MantineColorsTuple = [
-  '#e1f8ff',
-  '#cdeeff',
-  '#9cdbfb',
-  '#67c7f6',
-  '#3db6f2',
-  '#22acf0',
-  '#00a9e0',
-  '#0093c7',
-  '#0083b3',
-  '#00719d',
-];
-
-const theme = createTheme({
-  primaryColor: 'afiax',
-  primaryShade: { light: 9, dark: 5 },
-  colors: { afiax: afiaxCerulean },
-  defaultRadius: 'md',
+// The Afiax look comes from the Oortcloud Design System (ADR-024: Precision, clinical context, so
+// primary buttons are ink and green marks only links, tabs and focus). This app adds Material Design 3
+// behaviour and sizes only: 16 px body text, M3 heading scale; never colours, fonts or corner radii.
+const theme = createAfiaxTheme({
   headings: {
     sizes: {
       h1: { fontSize: '1.375rem', fontWeight: '500', lineHeight: '1.75rem' },
@@ -64,10 +50,6 @@ const theme = createTheme({
     md: '1rem',
     lg: '1.125rem',
     xl: '1.375rem',
-  },
-  components: {
-    Button: Button.extend({ defaultProps: { radius: 'xl' } }),
-    Card: Card.extend({ defaultProps: { radius: 'md' } }),
   },
 });
 

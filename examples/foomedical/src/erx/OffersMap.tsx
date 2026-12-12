@@ -8,6 +8,7 @@
 // map (the list still works), except in development, which uses OpenStreetMap's tiles lightly.
 
 import { Box } from '@mantine/core';
+import { AFIAX_TOKENS } from '@medplum/kenya-react/theme';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { JSX } from 'react';
@@ -117,7 +118,7 @@ export function OffersMap(props: OffersMapProps): JSX.Element | null {
       radius: 8,
       color: '#fff',
       weight: 3,
-      fillColor: '#1c7ed6',
+      fillColor: AFIAX_TOKENS.info,
       fillOpacity: 1,
     })
       .bindTooltip('You', { direction: 'top' })
@@ -145,7 +146,7 @@ export function OffersMap(props: OffersMapProps): JSX.Element | null {
       }
       const icon = L.divIcon({
         className: '',
-        html: `<div style="transform:translate(-50%,-100%);display:inline-block;white-space:nowrap;padding:2px 8px;border-radius:12px;font:600 12px/18px sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.4);background:${pin.best ? '#087f5b' : '#fff'};color:${pin.best ? '#fff' : '#212529'}">${pin.best ? '★ ' : ''}${escape(pin.label)}</div>`,
+        html: `<div style="transform:translate(-50%,-100%);display:inline-block;white-space:nowrap;padding:2px 8px;border-radius:${AFIAX_TOKENS['radius-pill']};font:600 12px/18px ${AFIAX_TOKENS.font};box-shadow:0 1px 4px rgba(0,0,0,.4);background:${pin.best ? AFIAX_TOKENS['accent-dark'] : '#fff'};color:${pin.best ? '#fff' : AFIAX_TOKENS.ink}">${pin.best ? '★ ' : ''}${escape(pin.label)}</div>`,
         iconSize: [0, 0],
       });
       L.marker([pin.position.lat, pin.position.lng], { icon, keyboard: true, title: pin.label })

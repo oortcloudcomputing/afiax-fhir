@@ -1,11 +1,13 @@
 // SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
 // SPDX-License-Identifier: Apache-2.0
-import { MantineProvider, createTheme } from '@mantine/core';
+import { MantineProvider } from '@mantine/core';
 import '@mantine/core/styles.css';
 import { Notifications } from '@mantine/notifications';
 import '@mantine/notifications/styles.css';
 import '@mantine/spotlight/styles.css';
 import { MedplumClient } from '@medplum/core';
+import { createAfiaxTheme } from '@medplum/kenya-react';
+import '@medplum/kenya-react/theme.css';
 import { MedplumProvider } from '@medplum/react';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -30,26 +32,9 @@ export async function initApp(): Promise<void> {
     },
   });
 
-  // Afiax brand primary color: #1da7dd (cyan)
-  // Scale generated from primary using Mantine's shade progression
-  const afiaxCyan: [string, string, string, string, string, string, string, string, string, string] = [
-    '#e8f8fd', // 0
-    '#caeef9', // 1
-    '#9adff3', // 2
-    '#62cfec', // 3
-    '#36c1e7', // 4
-    '#1da7dd', // 5 — primary
-    '#1490bf', // 6
-    '#0d73a0', // 7
-    '#095c80', // 8
-    '#054560', // 9
-  ];
-
-  const theme = createTheme({
-    primaryColor: 'afiaxCyan',
-    colors: {
-      afiaxCyan,
-    },
+  // The Afiax look from the Oortcloud Design System (ADR-024: Precision, clinical context); the admin
+  // app keeps only its own compact sizes
+  const theme = createAfiaxTheme({
     headings: {
       sizes: {
         h1: {

@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
 // SPDX-License-Identifier: Apache-2.0
 import { Box } from '@mantine/core';
+import { AFIAX_TOKENS } from '@medplum/kenya-react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { JSX } from 'react';
@@ -17,10 +18,10 @@ export interface MapPoint {
 }
 
 const colours: Record<MapPoint['kind'], string> = {
-  here: '#1B2A4A',
-  free: '#2CA02C',
-  full: '#9CA3AF',
-  ambulance: '#E11D48',
+  here: AFIAX_TOKENS.ink,
+  free: AFIAX_TOKENS.success,
+  full: AFIAX_TOKENS.muted,
+  ambulance: AFIAX_TOKENS.critical,
 };
 
 /**
@@ -112,7 +113,10 @@ export function ReferralMap(props: {
       ).addTo(group);
     }
     if (points.length > 1) {
-      m.fitBounds(L.latLngBounds(points.map((p) => [p.lat, p.lng] as [number, number])), { padding: [40, 40], maxZoom: 13 });
+      m.fitBounds(L.latLngBounds(points.map((p) => [p.lat, p.lng] as [number, number])), {
+        padding: [40, 40],
+        maxZoom: 13,
+      });
     } else if (points.length === 1) {
       m.setView([points[0].lat, points[0].lng], 12);
     }

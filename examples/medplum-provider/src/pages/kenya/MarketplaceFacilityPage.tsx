@@ -194,7 +194,7 @@ export function MarketplaceFacilityPage(): JSX.Element {
                     <Table.Tr key={p.id}>
                       <Table.Td>
                         <Group gap="sm" wrap="nowrap">
-                          <Avatar src={asset(p.photo)} radius="xl" color="blue" />
+                          <Avatar src={asset(p.photo)} radius="xl" color="gray" />
                           <div>
                             <Text fw={600}>{p.name}</Text>
                             <Text size="xs" c="dimmed">

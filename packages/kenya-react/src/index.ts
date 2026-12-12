@@ -59,3 +59,4 @@ export * from './registration/kenya-registry-lookup';
 export * from './registration/KenyaPatientRegistration';
 export * from './registration/KenyaPatientWizard';
 export * from './registration/KenyaVerifyPatient';
+export * from './theme';

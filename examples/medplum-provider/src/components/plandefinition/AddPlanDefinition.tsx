@@ -176,7 +176,7 @@ export const AddPlanDefinition = ({ encounterId, patientId, onApply }: AddPlanDe
                     styles={{
                       input: {
                         '&:focus': {
-                          borderColor: '#228be6',
+                          borderColor: 'var(--afiax-accent-dark)',
                         },
                       },
                     }}

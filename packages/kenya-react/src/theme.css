@@ -1,0 +1,2 @@
+/* The Afiax look (ADR-024): import after @mantine/core/styles.css and @medplum/react/styles.css */
+@import './theme/precision.generated.css';

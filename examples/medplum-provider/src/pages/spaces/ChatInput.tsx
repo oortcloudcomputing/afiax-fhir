@@ -67,7 +67,7 @@ export function ChatInput({
             disabled={loading || !input.trim()}
             w="36px"
             h="36px"
-            bg="#7c3aed"
+            bg="var(--afiax-action-bg)"
             p={0}
           >
             <IconSend size={18} />

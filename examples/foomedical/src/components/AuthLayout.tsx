@@ -19,12 +19,12 @@ export function AuthLayout(props: AuthLayoutProps): JSX.Element {
       <Box pt={{ base: 40, md: 100 }} pb={{ base: 40, md: 200 }} px="md">
         {props.children}
       </Box>
-      <Box visibleFrom="md" style={{ background: '#1B2A4A', color: 'white' }} p={60}>
+      <Box visibleFrom="md" style={{ background: 'var(--afiax-surface-dark)', color: 'white' }} p={60}>
         <Stack justify="center" h="100%" gap="md">
           <Title order={2} c="white">
             Your health record, in your hands
           </Title>
-          <Text size="lg" c="#B8E6F7">
+          <Text size="lg" c="var(--afiax-on-dark)">
             See your results, medicines and visits from Afiax facilities, and message your care team.
           </Text>
         </Stack>

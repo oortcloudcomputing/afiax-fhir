@@ -22,9 +22,9 @@ export function Logo(props: LogoProps): JSX.Element {
       role="img"
       aria-label="My Afiax"
     >
-      <text x="0" y="46" fontFamily="'DM Sans', sans-serif" fontSize="48" fontWeight="700">
-        <tspan fill="#1B2A4A">My </tspan>
-        <tspan fill="#00A9E0">Afiax</tspan>
+      <text x="0" y="46" fontFamily="'Archivo Variable', sans-serif" fontSize="48" fontWeight="700">
+        <tspan style={{ fill: 'var(--afiax-ink)' }}>My </tspan>
+        <tspan style={{ fill: 'var(--afiax-accent)' }}>Afiax</tspan>
       </text>
     </svg>
   );

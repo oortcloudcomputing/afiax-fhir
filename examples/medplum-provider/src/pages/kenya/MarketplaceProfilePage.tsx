@@ -234,7 +234,7 @@ function ProfileForm(props: { readonly profile: MyProfile; readonly catalog: Mar
       <SimpleGrid cols={{ base: 1, md: 2 }} spacing="xl" mt="md">
         <Stack>
           <Group>
-            <Avatar src={asset(card?.photo)} size={72} radius="xl" color="blue" />
+            <Avatar src={asset(card?.photo)} size={72} radius="xl" color="gray" />
             <FileButton onChange={(f) => upload(f)} accept="image/png,image/jpeg,image/webp" disabled={!card}>
               {(p) => (
                 <Button {...p} variant="light" leftSection={<IconCamera size={16} />} loading={uploading} disabled={!card}>

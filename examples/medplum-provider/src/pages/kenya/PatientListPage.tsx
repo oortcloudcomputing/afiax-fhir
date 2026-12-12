@@ -234,7 +234,7 @@ function PatientPhoto(props: { readonly row: PatientListRow }): JSX.Element {
   const news = row.newMessages + row.newResults;
   return (
     <Indicator disabled={news === 0} label={news} size={18} color="red" offset={4}>
-      <Avatar src={src} radius="xl" size={44} color="cyan">
+      <Avatar src={src} radius="xl" size={44} color="gray">
         {initials}
       </Avatar>
     </Indicator>

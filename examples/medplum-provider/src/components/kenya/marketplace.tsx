@@ -95,7 +95,7 @@ export function ProviderCardPreview(props: {
   return (
     <Card withBorder padding="md" radius="md">
       <Group align="flex-start" wrap="nowrap">
-        <Avatar src={props.asset(card.photo)} size={64} radius="xl" color="blue">
+        <Avatar src={props.asset(card.photo)} size={64} radius="xl" color="gray">
           {card.name
             .split(' ')
             .map((w) => w.charAt(0))

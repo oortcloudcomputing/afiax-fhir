@@ -268,7 +268,7 @@ export function SpacesInbox(props: SpaceInboxProps): JSX.Element {
                   >
                     <Group align="flex-start" gap="sm" mb={4}>
                       {message.role === 'assistant' && (
-                        <Avatar radius="xl" size="sm" color="blue">
+                        <Avatar radius="xl" size="sm" color="gray">
                           <IconRobot size={14} />
                         </Avatar>
                       )}
@@ -313,7 +313,7 @@ export function SpacesInbox(props: SpaceInboxProps): JSX.Element {
                 {loading && (
                   <div className={cx(classes.messageWrapper, classes.assistantMessage)}>
                     <Group align="flex-start" gap="sm" mb={4}>
-                      <Avatar radius="xl" size="sm" color="blue">
+                      <Avatar radius="xl" size="sm" color="gray">
                         <IconRobot size={14} />
                       </Avatar>
                       <Text fw={600} size="sm" c="dimmed">

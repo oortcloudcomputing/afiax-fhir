@@ -114,7 +114,7 @@ export function PatientBanner({ patient }: { readonly patient: Patient }): JSX.E
     <Paper radius={0} px="md" py="sm" withBorder style={{ borderInline: 0, borderTop: 0 }} data-testid="patient-banner">
       <Group justify="space-between" align="flex-start" wrap="wrap" gap="sm">
         <Group gap="sm" wrap="nowrap" align="flex-start">
-          <Avatar color="cyan" radius="xl" size="lg">
+          <Avatar color="gray" radius="xl" size="lg">
             {patientInitials(patient)}
           </Avatar>
           <Stack gap={2}>

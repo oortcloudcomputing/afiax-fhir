@@ -1,12 +1,15 @@
 // SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
 // SPDX-License-Identifier: Apache-2.0
-import { MantineProvider, createTheme } from '@mantine/core';
+import { MantineProvider } from '@mantine/core';
 import '@mantine/core/styles.css';
 import { Notifications } from '@mantine/notifications';
 import '@mantine/notifications/styles.css';
 import { MedplumClient } from '@medplum/core';
+import { createAfiaxTheme } from '@medplum/kenya-react/theme';
 import { MedplumProvider } from '@medplum/react';
 import '@medplum/react/styles.css';
+// After the Mantine and Medplum styles: the Afiax font, tokens and focus colour
+import '@medplum/kenya-react/theme.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
@@ -19,9 +22,9 @@ const medplum = new MedplumClient({
   onUnauthenticated: () => (window.location.href = '/'),
 });
 
-const theme = createTheme({
-  primaryColor: 'teal',
-  primaryShade: 8,
+// The Afiax look from the Oortcloud Design System (ADR-024: Precision, clinical context); this app
+// adds only its own sizes and layout defaults
+const theme = createAfiaxTheme({
   fontSizes: {
     xs: '0.6875rem',
     sm: '0.875rem',

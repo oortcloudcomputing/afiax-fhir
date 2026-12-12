@@ -313,7 +313,7 @@ function PriorityBadge({ row }: { readonly row: VisitRow }): JSX.Element | null 
     return null;
   }
   return (
-    <Badge color={priority.color} variant="filled" c={priority.color === 'yellow' ? 'dark' : undefined}>
+    <Badge color={priority.color} variant="filled">
       {priority.label}
     </Badge>
   );

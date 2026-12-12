@@ -242,7 +242,7 @@ export function ConsultDrawer({ opened, onClose, patient, openVisit, onChanged }
                 From triage
               </Text>
               {priority && (
-                <Badge color={priority.color} variant="filled" c={priority.color === 'yellow' ? 'dark' : undefined}>
+                <Badge color={priority.color} variant="filled">
                   {priority.label}
                 </Badge>
               )}

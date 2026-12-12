@@ -254,7 +254,7 @@ function VisitStatus({ row }: { readonly row: PatientListRow }): JSX.Element | n
   return (
     <Group gap={4}>
       {priority && priority.code !== 'R' && (
-        <Badge color={priority.color} variant="filled" c={priority.color === 'yellow' ? 'dark' : undefined}>
+        <Badge color={priority.color} variant="filled">
           {priority.label}
         </Badge>
       )}

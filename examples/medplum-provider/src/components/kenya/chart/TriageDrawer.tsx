@@ -167,7 +167,7 @@ export function TriageDrawer({ opened, onClose, openVisit, onChanged }: TriageDr
                   <Group wrap="nowrap" align="flex-start">
                     <Radio.Indicator color={p.color} />
                     <Stack gap={2}>
-                      <Badge color={p.color} variant="filled" size="lg" c={p.color === 'yellow' ? 'dark' : undefined}>
+                      <Badge color={p.color} variant="filled" size="lg">
                         {p.label}
                       </Badge>
                       <Text size="sm" c="dimmed">

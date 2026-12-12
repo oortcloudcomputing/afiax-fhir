@@ -169,12 +169,7 @@ export function PatientBanner({ patient }: { readonly patient: Patient }): JSX.E
                 </Tooltip>
               )}
               {priority && (
-                <Badge
-                  color={priority.color}
-                  variant="filled"
-                  size="lg"
-                  c={priority.color === 'yellow' ? 'dark' : undefined}
-                >
+                <Badge color={priority.color} variant="filled" size="lg">
                   {priority.label}
                 </Badge>
               )}

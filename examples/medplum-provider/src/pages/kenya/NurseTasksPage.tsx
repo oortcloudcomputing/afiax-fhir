@@ -189,11 +189,7 @@ function NurseTaskCard(props: {
           <Group gap="xs">
             {kindIcon(task.kind)}
             <Text fw={600}>{task.title}</Text>
-            {priority && priority.code !== 'R' && (
-              <Badge color={priority.color} c={priority.color === 'yellow' ? 'dark' : undefined}>
-                {priority.label}
-              </Badge>
-            )}
+            {priority && priority.code !== 'R' && <Badge color={priority.color}>{priority.label}</Badge>}
           </Group>
           <Text size="sm">
             {name}

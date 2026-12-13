@@ -33,7 +33,7 @@ export function ChatInput({
   loading,
   selectedModel,
   onModelChange,
-  backgroundColor = '#fff',
+  backgroundColor = 'var(--mantine-color-body)',
 }: ChatInputProps): JSX.Element {
   return (
     <Paper p="md" radius="lg" withBorder style={{ backgroundColor }}>

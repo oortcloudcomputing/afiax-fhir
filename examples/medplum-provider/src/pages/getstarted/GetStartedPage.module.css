@@ -33,7 +33,7 @@
 }
 
 .sectionIcon {
-  background-color: var(--mantine-color-yellow-8);
+  background-color: var(--mantine-primary-color-filled);
   border: none;
 }
 

@@ -68,7 +68,10 @@ export function PrescriptionQrScanner(props: PrescriptionQrScannerProps): JSX.El
         return;
       }
       try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' } },
+          audio: false,
+        });
       } catch (err) {
         setError(cameraErrorText(err));
         return;
@@ -148,7 +151,13 @@ export function PrescriptionQrScanner(props: PrescriptionQrScannerProps): JSX.El
               ref={video}
               muted
               playsInline
-              style={{ width: '100%', borderRadius: 8, background: '#000', aspectRatio: '4 / 3', objectFit: 'cover' }}
+              style={{
+                width: '100%',
+                borderRadius: 'var(--afiax-radius)',
+                background: '#000',
+                aspectRatio: '4 / 3',
+                objectFit: 'cover',
+              }}
             />
             <Text size="sm" c="dimmed">
               Hold the QR code on the printed prescription in front of the camera. It closes by itself when it reads it.

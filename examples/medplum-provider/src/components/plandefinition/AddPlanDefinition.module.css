@@ -3,7 +3,7 @@
 }
 
 .selected {
-  background-color: var(--mantine-color-blue-6) !important;
+  background-color: var(--mantine-primary-color-filled) !important;
 }
 
 .footer {

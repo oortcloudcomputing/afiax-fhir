@@ -57,13 +57,13 @@ export function Header(): JSX.Element {
             </Menu.Target>
             <Menu.Dropdown>
               <Menu.Item
-                leftSection={<IconUserCircle size={16} color={theme.colors.red[6]} stroke={1.5} />}
+                leftSection={<IconUserCircle size={16} color={theme.colors.gray[6]} stroke={1.5} />}
                 onClick={() => navigate('/account/profile')?.catch(console.error)}
               >
                 Your profile
               </Menu.Item>
               <Menu.Item
-                leftSection={<IconSettings size={16} color={theme.colors.blue[6]} stroke={1.5} />}
+                leftSection={<IconSettings size={16} color={theme.colors.gray[6]} stroke={1.5} />}
                 onClick={() => navigate('/account/profile')?.catch(console.error)}
               >
                 Settings

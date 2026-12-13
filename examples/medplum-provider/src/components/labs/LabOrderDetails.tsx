@@ -559,9 +559,9 @@ export function LabOrderDetails(props: LabOrderDetailsProps): JSX.Element {
                                   key={contentIndex}
                                   style={{
                                     height: '600px',
-                                    borderRadius: '4px',
+                                    borderRadius: 'var(--afiax-radius)',
                                     overflow: 'hidden',
-                                    border: '1px solid #3C3C3C',
+                                    border: '1px solid var(--afiax-line)',
                                   }}
                                 >
                                   <style>
@@ -712,9 +712,9 @@ export function LabOrderDetails(props: LabOrderDetailsProps): JSX.Element {
                                   key={contentIndex}
                                   style={{
                                     height: '600px',
-                                    borderRadius: '4px',
+                                    borderRadius: 'var(--afiax-radius)',
                                     overflow: 'hidden',
-                                    border: '1px solid #3C3C3C',
+                                    border: '1px solid var(--afiax-line)',
                                   }}
                                 >
                                   <style>
@@ -863,9 +863,9 @@ export function LabOrderDetails(props: LabOrderDetailsProps): JSX.Element {
                             <div
                               style={{
                                 height: '600px',
-                                borderRadius: '4px',
+                                borderRadius: 'var(--afiax-radius)',
                                 overflow: 'hidden',
-                                border: '1px solid #3C3C3C',
+                                border: '1px solid var(--afiax-line)',
                               }}
                             >
                               <style>

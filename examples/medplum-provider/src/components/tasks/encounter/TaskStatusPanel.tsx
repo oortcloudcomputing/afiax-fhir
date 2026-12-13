@@ -17,7 +17,7 @@ export const TaskStatusPanel = (props: TaskStatusPanelProps): JSX.Element => {
   const badgeColor = getBadgeColor(task.status);
 
   return (
-    <Box p="md" style={{ borderTop: '1px solid #eee', margin: 0 }}>
+    <Box p="md" style={{ borderTop: '1px solid var(--afiax-line)', margin: 0 }}>
       <Flex justify="space-between" align="center" w="100%" m={0}>
         <Flex align="center" gap={8}>
           <Text>Task Status:</Text>

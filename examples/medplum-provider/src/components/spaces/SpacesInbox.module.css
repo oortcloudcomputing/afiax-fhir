@@ -124,7 +124,7 @@
 }
 
 .userMessage .messageContent {
-  background-color: var(--mantine-color-blue-6);
+  background-color: var(--mantine-primary-color-filled);
   color: var(--mantine-color-white);
   border-bottom-right-radius: 4px;
 }
@@ -157,7 +157,7 @@
 
 .inputWrapper:focus-within {
   box-shadow: 0 4px 25px rgba(0, 0, 0, 0.1);
-  border-color: var(--mantine-color-blue-3);
+  border-color: var(--afiax-accent-dark);
 }
 
 /* Resource Panel */
@@ -206,57 +206,57 @@
 }
 
 /* Dark Mode Overrides */
-[data-mantine-color-scheme="dark"] .sidebar {
+[data-mantine-color-scheme='dark'] .sidebar {
   background-color: var(--mantine-color-dark-8);
   color: var(--mantine-color-gray-3);
   border-right: 1px solid var(--mantine-color-dark-6);
 }
 
-[data-mantine-color-scheme="dark"] .sidebarHeader {
+[data-mantine-color-scheme='dark'] .sidebarHeader {
   border-bottom: 1px solid var(--mantine-color-dark-6);
 }
 
-[data-mantine-color-scheme="dark"] .sidebarTitle {
+[data-mantine-color-scheme='dark'] .sidebarTitle {
   color: var(--mantine-color-white);
 }
 
-[data-mantine-color-scheme="dark"] .chatContainer {
+[data-mantine-color-scheme='dark'] .chatContainer {
   background-color: var(--mantine-color-dark-9);
 }
 
-[data-mantine-color-scheme="dark"] .chatHeader {
+[data-mantine-color-scheme='dark'] .chatHeader {
   border-bottom: 1px solid var(--mantine-color-dark-6);
   background-color: rgba(26, 27, 30, 0.8);
 }
 
-[data-mantine-color-scheme="dark"] .assistantMessage .messageContent {
+[data-mantine-color-scheme='dark'] .assistantMessage .messageContent {
   background-color: var(--mantine-color-dark-6);
   color: var(--mantine-color-gray-1);
 }
 
-[data-mantine-color-scheme="dark"] .inputArea {
+[data-mantine-color-scheme='dark'] .inputArea {
   background: linear-gradient(to top, var(--mantine-color-dark-9) 80%, rgba(0, 0, 0, 0));
 }
 
-[data-mantine-color-scheme="dark"] .inputWrapper {
+[data-mantine-color-scheme='dark'] .inputWrapper {
   background-color: var(--mantine-color-dark-7);
   border: 1px solid var(--mantine-color-dark-4);
 }
 
-[data-mantine-color-scheme="dark"] .resourcePanel {
+[data-mantine-color-scheme='dark'] .resourcePanel {
   background-color: var(--mantine-color-dark-8);
   border-left: 1px solid var(--mantine-color-dark-6);
 }
 
-[data-mantine-color-scheme="dark"] .resourceHeader {
+[data-mantine-color-scheme='dark'] .resourceHeader {
   border-bottom: 1px solid var(--mantine-color-dark-6);
   background-color: var(--mantine-color-dark-9);
 }
 
-[data-mantine-color-scheme="dark"] .emptyState {
+[data-mantine-color-scheme='dark'] .emptyState {
   color: var(--mantine-color-gray-6);
 }
 
-[data-mantine-color-scheme="dark"] .emptyStateIcon {
+[data-mantine-color-scheme='dark'] .emptyStateIcon {
   color: var(--mantine-color-gray-6);
 }

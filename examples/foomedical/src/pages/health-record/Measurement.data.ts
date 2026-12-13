@@ -1,5 +1,7 @@
 // SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
 // SPDX-License-Identifier: Apache-2.0
+import { AFIAX_TOKENS } from '@medplum/kenya-react/theme';
+
 export interface ObservationType {
   id: string;
   code: string;
@@ -17,10 +19,11 @@ export interface ObservationType {
   }[];
 }
 
-const backgroundColor = 'rgba(29, 112, 214, 0.7)';
-const borderColor = 'rgba(29, 112, 214, 1)';
-const secondBackgroundColor = 'rgba(255, 119, 0, 0.7)';
-const secondBorderColor = 'rgba(255, 119, 0, 1)';
+// Chart series colours from the Oortcloud Design System (ADR-024); `b3` is 70% opacity.
+const borderColor = AFIAX_TOKENS['accent-dark'];
+const backgroundColor = `${borderColor}b3`;
+const secondBorderColor = AFIAX_TOKENS.ink;
+const secondBackgroundColor = `${secondBorderColor}b3`;
 
 export const measurementsMeta: Record<string, ObservationType> = {
   'blood-pressure': {

@@ -295,7 +295,7 @@ function AlertBadges({ row, clinical }: { readonly row: PatientListRow; readonly
         </Badge>
       )}
       {row.newMessages > 0 && (
-        <Badge color="grape" variant="light" leftSection={<IconBell size={12} />}>
+        <Badge color="accent" variant="light" leftSection={<IconBell size={12} />}>
           {row.newMessages} message{row.newMessages > 1 ? 's' : ''}
         </Badge>
       )}

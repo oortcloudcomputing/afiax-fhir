@@ -76,6 +76,27 @@ To use any of these rights, email [privacy@afiax.africa](mailto:privacy@afiax.af
 
 You can also complain to the **Office of the Data Protection Commissioner**: [www.odpc.go.ke](https://www.odpc.go.ke), complaints@odpc.go.ke.
 
+## My Afiax phone app
+
+My Afiax is the patient app for Android. It shows your own records from clinics that use Afiax, and it
+asks you to accept a short privacy notice before first use. On top of the data above, the app handles:
+
+| Data | When | What happens to it |
+| --- | --- | --- |
+| **Health readings** (blood pressure, blood sugar, temperature, heart rate, oxygen, breathing rate, weight) | Only when you add a reading, connect a Bluetooth device, or allow Health Connect | Saved to your health record so your clinicians can see it. Readings waiting to upload are kept on the phone in an encrypted database |
+| **Health Connect** | Only if you allow it, one data type at a time | Read only: the app never writes to Health Connect. You can remove access in Android settings at any time |
+| **Location** | Only while the app is open, when you order medicines, ask for care at home or look for a doctor nearby | Sent with that request so nearby chemists, carers or doctors can respond and deliver. The app never tracks your location in the background |
+| **Notification token** | When you order medicines or care | Used only to tell you about that order. Not used for marketing |
+| **Symptom checks** | Only when you use Check symptoms | Your age, sex and the symptoms you type are sent to an AI service to suggest how soon to be seen. Your name and identifiers are never sent |
+| **Payments** | When you pay through the app | Your M-Pesa number goes to Safaricom to complete the payment |
+
+The app has no advertising, no third-party analytics and no tracking. You can lock it with your
+fingerprint, your phone's screen lock or a My Afiax PIN. Signing out clears the records cached on the
+phone.
+
+**Withdraw or delete:** in the app, go to **Profile → Privacy and my data**. To ask for your account to
+be deleted without the app, see [Delete my My Afiax account](/delete-account).
+
 ## Cookies
 
 Afiax Clinical Suite uses only strictly necessary cookies: your sign-in session, protection against cross-site request forgery, and the sign-in flow itself. We do not use tracking, advertising or third-party analytics cookies.

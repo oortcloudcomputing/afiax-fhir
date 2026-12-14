@@ -9,6 +9,7 @@ import { sendOutcome } from '../fhir/outcomes';
 import { getGlobalSystemRepo, getProjectSystemRepo } from '../fhir/repo';
 import { setLoginMembership } from '../oauth/utils';
 import { makeValidationMiddleware } from '../util/validator';
+import { isSelfRegistrationOpen } from './selfregistration';
 import { createProfile, createProjectMembership } from './utils';
 
 export const newPatientValidator = makeValidationMiddleware([
@@ -71,6 +72,10 @@ export async function createPatient(
 
   if (!project.defaultPatientAccessPolicy) {
     throw new OperationOutcomeError(badRequest('Project does not allow open registration'));
+  }
+  // Afiax: closed to self-registration, e.g. My Afiax projects (ADR-025 §2)
+  if (!isSelfRegistrationOpen(project)) {
+    throw new OperationOutcomeError(badRequest('Sign up in the My Afiax app'));
   }
 
   const profile = (await createProfile(

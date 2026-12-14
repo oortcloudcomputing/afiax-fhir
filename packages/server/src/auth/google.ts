@@ -14,6 +14,7 @@ import type { GoogleCredentialClaims } from '../oauth/utils';
 import { getUserByEmail, tryLogin } from '../oauth/utils';
 import { makeValidationMiddleware } from '../util/validator';
 import { isExternalAuth } from './method';
+import { isSelfRegistrationOpen } from './selfregistration';
 import { getProjectIdByClientId, sendLoginResult } from './utils';
 
 /*
@@ -110,6 +111,15 @@ export async function googleHandler(req: Request, res: Response): Promise<void> 
       return;
     }
     const systemRepo = getGlobalSystemRepo();
+    // Afiax: closed to self-registration, e.g. My Afiax projects (ADR-025 §2)
+    if (
+      projectId &&
+      projectId !== 'new' &&
+      !isSelfRegistrationOpen(await systemRepo.readResource<Project>('Project', projectId))
+    ) {
+      sendOutcome(res, badRequest('Sign up in the My Afiax app'));
+      return;
+    }
     await systemRepo.createResource<User>({
       resourceType: 'User',
       firstName: claims.given_name,

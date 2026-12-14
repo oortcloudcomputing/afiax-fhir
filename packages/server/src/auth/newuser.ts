@@ -14,6 +14,7 @@ import { globalLogger } from '../logger';
 import { getUserByEmailInProject, getUserByEmailWithoutProject, tryLogin } from '../oauth/utils';
 import { makeValidationMiddleware } from '../util/validator';
 import { isExternalAuth } from './method';
+import { assertSelfRegistrationOpen } from './selfregistration';
 import { bcryptHashPassword } from './utils';
 
 export const newUserValidator = makeValidationMiddleware([
@@ -55,6 +56,14 @@ export async function newUserHandler(req: Request, res: Response): Promise<void>
     } else {
       projectId = client.meta?.project;
     }
+  }
+
+  // Afiax: projects that closed self-registration take accounts only by invite (ADR-025 §2)
+  try {
+    await assertSelfRegistrationOpen(projectId);
+  } catch (err) {
+    sendOutcome(res, normalizeOperationOutcome(err));
+    return;
   }
 
   // If the user is a practitioner, then projectId should be undefined

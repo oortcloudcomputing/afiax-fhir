@@ -208,4 +208,110 @@ describe('New patient', () => {
     expect(res14.body.entry).toHaveLength(1);
     expect(res14.body.entry[0].resource.id).toStrictEqual(res11.body.id);
   });
+
+  test('Afiax: no open registration in a project with selfRegistration false (ADR-025)', async () => {
+    const systemRepo = getGlobalSystemRepo();
+    const owner = await request(app)
+      .post('/auth/newuser')
+      .type('json')
+      .send({
+        firstName: 'Owner',
+        lastName: 'Closed',
+        email: `owner${randomUUID()}@example.com`,
+        password: 'password!@#',
+        recaptchaToken: 'xyz',
+        codeChallenge: 'xyz',
+        codeChallengeMethod: 'plain',
+      });
+    expect(owner.status).toBe(200);
+    const proj = await request(app)
+      .post('/auth/newproject')
+      .type('json')
+      .send({ login: owner.body.login, projectName: 'My Afiax test' });
+    const tokens = await request(app)
+      .post('/oauth2/token')
+      .type('form')
+      .send({ grant_type: 'authorization_code', code: proj.body.code, code_verifier: 'xyz' });
+    const projectId = resolveId(tokens.body.project) as string;
+    const policy = await request(app)
+      .post('/fhir/R4/AccessPolicy')
+      .set('Authorization', 'Bearer ' + tokens.body.access_token)
+      .type('json')
+      .send({
+        resourceType: 'AccessPolicy',
+        name: 'Home record',
+        resource: [{ resourceType: 'Patient', criteria: 'Patient?_id=%patient.id' }],
+      });
+    expect(policy.status).toBe(201);
+    await withTestContext(() =>
+      systemRepo.patchResource('Project', projectId, [
+        { op: 'add', path: '/defaultPatientAccessPolicy', value: createReference(policy.body) },
+      ])
+    );
+
+    // Open: a patient user can be made (the login is kept for the next step)
+    const early = await request(app)
+      .post('/auth/newuser')
+      .type('json')
+      .send({
+        projectId,
+        firstName: 'Early',
+        lastName: 'Patient',
+        email: `early${randomUUID()}@example.com`,
+        password: 'password!@#',
+        recaptchaToken: 'xyz',
+        codeChallenge: 'xyz',
+        codeChallengeMethod: 'plain',
+      });
+    expect(early.status).toBe(200);
+
+    // Close self-registration
+    await withTestContext(() =>
+      systemRepo.patchResource('Project', projectId, [
+        { op: 'add', path: '/setting', value: [{ name: 'selfRegistration', valueBoolean: false }] },
+      ])
+    );
+
+    // newuser is refused, and no user is made
+    const email = `late${randomUUID()}@example.com`;
+    const late = await request(app).post('/auth/newuser').type('json').send({
+      projectId,
+      firstName: 'Late',
+      lastName: 'Patient',
+      email,
+      password: 'password!@#',
+      recaptchaToken: 'xyz',
+      codeChallenge: 'xyz',
+      codeChallengeMethod: 'plain',
+    });
+    expect(late.status).toBe(400);
+    expect(late.body.issue[0].details.text).toBe('Sign up in the My Afiax app');
+    const users = await withTestContext(() =>
+      systemRepo.searchResources({
+        resourceType: 'User',
+        filters: [{ code: 'email', operator: Operator.EXACT, value: email }],
+      })
+    );
+    expect(users).toHaveLength(0);
+
+    // newpatient is refused too, even for a login made while it was open
+    const res = await request(app).post('/auth/newpatient').type('json').send({ login: early.body.login, projectId });
+    expect(res.status).toBe(400);
+    expect(res.body.issue[0].details.text).toBe('Sign up in the My Afiax app');
+
+    // Invites (what afiax-services uses after the SMS check) still work
+    const invite = await request(app)
+      .post(`/admin/projects/${projectId}/invite`)
+      .set('Authorization', 'Bearer ' + tokens.body.access_token)
+      .type('json')
+      .send({
+        resourceType: 'Patient',
+        firstName: 'Invited',
+        lastName: 'Patient',
+        email: `invited${randomUUID()}@example.com`,
+        password: 'password!@#',
+        sendEmail: false,
+      });
+    expect(invite.status).toBe(200);
+  });
 });

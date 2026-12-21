@@ -15,12 +15,12 @@ import fetch from 'node-fetch';
 import { randomUUID } from 'node:crypto';
 import { getConfig } from '../config/loader';
 import { sendOutcome } from '../fhir/outcomes';
-import { getLogger, globalLogger } from '../logger';
+import { globalLogger } from '../logger';
 import { getClientRedirectUri } from '../oauth/clients';
 import type { CodeChallengeMethod } from '../oauth/utils';
 import { getClientApplication, tryLogin } from '../oauth/utils';
-import { getDomainConfiguration } from './method';
 import { AFIAX_IAM_DOMAIN, getAllowedSignInPage } from './iam';
+import { getDomainConfiguration } from './method';
 
 /*
  * External authentication callback
@@ -120,22 +120,12 @@ export async function externalCallbackHandler(req: Request, res: Response): Prom
   });
 
   if (login.membership && body.redirectUri && client) {
-    // Get the redirect URI from the client application
-    // Note that we're currently allowing partial matches for external auth.
-    // This is generally NOT recommended by the OAuth spec.
-    // However, we need to support it here for backwards compatibility with existing clients.
-    const redirectUri = getClientRedirectUri(client, body.redirectUri, true);
+    // Exact match only (GHSA-m44r-7c5h-m6mj): a prefix match let a lookalike host such as
+    // https://provider.afiax.africa.attacker.example receive the sign-in code.
+    const redirectUri = getClientRedirectUri(client, body.redirectUri);
     if (!redirectUri) {
       sendOutcome(res, badRequest('Invalid redirect URI'));
       return;
-    }
-    const exactRedirectUri = getClientRedirectUri(client, redirectUri);
-    if (!exactRedirectUri) {
-      getLogger().warn('Redirect URI does not match any of the client application redirect URIs', {
-        clientId: client.id,
-        requestedUri: body.redirectUri,
-        partialMatchUri: redirectUri,
-      });
     }
     const redirectUrl = new URL(redirectUri);
     redirectUrl.searchParams.set('login', login.id);
@@ -147,7 +137,8 @@ export async function externalCallbackHandler(req: Request, res: Response): Prom
   const signInPage = login.launch ? 'oauth' : 'signin';
   // An Afiax IAM sign-in goes back to the app it started from (provider., app.), whose storage
   // holds the PKCE verifier (ADR-015 section 11)
-  const appSignIn = !login.launch && body.domain === AFIAX_IAM_DOMAIN ? getAllowedSignInPage(body.redirectUri) : undefined;
+  const appSignIn =
+    !login.launch && body.domain === AFIAX_IAM_DOMAIN ? getAllowedSignInPage(body.redirectUri) : undefined;
   const redirectUrl = appSignIn ?? new URL(signInPage, getConfig().appBaseUrl);
   redirectUrl.searchParams.set('login', login.id);
   redirectUrl.searchParams.set('scope', login.scope as string);

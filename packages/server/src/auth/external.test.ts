@@ -331,6 +331,24 @@ describe('External', () => {
     expect(res.body.issue[0].details.text).toBe('Invalid redirect URI');
   });
 
+  test('Lookalike redirect URI that starts with a registered one is refused', async () => {
+    const url = appendQueryParams('/auth/external', {
+      code: randomUUID(),
+      state: JSON.stringify({ redirectUri: redirectUri + '.attacker.example/', clientId: externalAuthClient.id }),
+    });
+
+    (fetch as unknown as jest.Mock).mockImplementation(() => ({
+      ok: true,
+      status: 200,
+      json: () => buildTokens(email),
+    }));
+
+    const res = await request(app).get(url);
+    expect(res.status).toBe(400);
+    expect(res.body.issue[0].details.text).toBe('Invalid redirect URI');
+    expect(res.header.location).toBeUndefined();
+  });
+
   test('Invalid token request', async () => {
     const url = appendQueryParams('/auth/external', {
       code: randomUUID(),

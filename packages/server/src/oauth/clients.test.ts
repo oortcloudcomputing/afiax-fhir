@@ -16,12 +16,9 @@ describe('OAuth clients', () => {
     expect(getClientRedirectUri(client, 'https://example.com/other')).toBeUndefined();
     expect(getClientRedirectUri(client, 'https://malicious.com/callback')).toBeUndefined();
 
-    // Partial matching is not recommended, but supported with the allowPartial flag
-    expect(getClientRedirectUri(client, 'https://example.com/callback?param=value', true)).toBe(
-      'https://example.com/callback?param=value'
-    );
-    expect(getClientRedirectUri(client, 'https://example.com/callback?param=value', false)).toBeUndefined();
-    expect(getClientRedirectUri(client, 'https://example.com/other/path', true)).toBeUndefined();
+    // Afiax FHIR: exact matches only (GHSA-m44r-7c5h-m6mj)
+    expect(getClientRedirectUri(client, 'https://example.com/callback?param=value')).toBeUndefined();
+    expect(getClientRedirectUri(client, 'https://example.com/callback.attacker.example')).toBeUndefined();
   });
 
   test('getClientRedirectUri with deprecated redirectUri', () => {
@@ -35,10 +32,7 @@ describe('OAuth clients', () => {
     expect(getClientRedirectUri(client, 'https://example.com/other')).toBeUndefined();
     expect(getClientRedirectUri(client, 'https://malicious.com/callback')).toBeUndefined();
 
-    // Partial matching is not recommended, but supported with the allowPartial flag
-    expect(getClientRedirectUri(client, 'https://example.com/callback?param=value', true)).toBe(
-      'https://example.com/callback?param=value'
-    );
-    expect(getClientRedirectUri(client, 'https://example.com/other/path', true)).toBeUndefined();
+    // Afiax FHIR: exact matches only (GHSA-m44r-7c5h-m6mj)
+    expect(getClientRedirectUri(client, 'https://example.com/callback?param=value')).toBeUndefined();
   });
 });

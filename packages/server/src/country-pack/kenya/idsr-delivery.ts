@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // Delivery of IDSR immediate notifications to the Ministry of Health (DHA REP-IMM-001):
 //   1. a DHIS2 event in the KHIS IDSR immediate-notification program, and

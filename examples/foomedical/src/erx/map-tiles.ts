@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // Map tiles (decision 2026-11-23): MapTiler with MEDPLUM_MAPTILER_KEY. The tile server learns which
 // area is viewed, never who is looking. Development without a key uses OpenStreetMap's own tiles,

@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 // Afiax IAM (Zitadel) for the Afiax apps (ADR-015 section 11): the "Sign in with Afiax IAM" button,
 // signing out of Afiax IAM as well as Afiax FHIR, and idle sign-out with a warning.
 import { Button, Group, Modal, Text } from '@mantine/core';

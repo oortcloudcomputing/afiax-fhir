@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // The receipt for a counter sale, printed from the browser on an 80 mm receipt roll (A4 prints a
 // narrow column). The ERPNext invoice number is the reference for returns and eTIMS.

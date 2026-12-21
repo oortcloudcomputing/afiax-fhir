@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // Kenya surveillance scheduler (DHA REP-IDSR-001, REP-IMM-001):
 //   - every Monday 06:00 EAT, submit last week's MOH 505 IDSR report to KHIS for every facility of

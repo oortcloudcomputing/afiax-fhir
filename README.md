@@ -407,7 +407,7 @@ This server implements [FHIR R4](https://hl7.org/fhir/R4/) and targets the follo
 
 ## Contributing
 
-Afiax FHIR is open source under the Apache 2.0 license.
+Afiax FHIR is open source under the GNU Affero General Public License v3 (AGPL-3.0); it includes Medplum code under the Apache License 2.0. See [License](#license).
 
 Pull requests go against `main`. For country-pack work, check whether the logic belongs in the country pack or whether it is general enough to live in core. New features should start with a brief design note in [GitHub Issues](https://github.com/oortcloudcomputing/afiax-fhir/issues) before implementation, especially for anything that touches core types or adds new extension URLs.
 
@@ -440,6 +440,13 @@ See [Medplum documentation](https://www.medplum.com/docs) for the base platform 
 
 ## License
 
-Apache 2.0 — see `LICENSE.txt`
+Afiax FHIR is licensed under the **GNU Affero General Public License v3** (`AGPL-3.0-only`), see `LICENSE`.
+If you run a modified version as a network service, the AGPL requires you to offer its source to its users.
+
+It is built on [Medplum](https://github.com/medplum/medplum), which Orangebot, Inc. and the Medplum
+contributors publish under the **Apache License 2.0** (`LICENSE.txt`, `NOTICE`). Files from Medplum keep their
+original copyright and `Apache-2.0` notice; files written by Oortcloud Computing Limited carry
+`SPDX-License-Identifier: AGPL-3.0-only`. Packages that mix both say `Apache-2.0 AND AGPL-3.0-only`.
+"Medplum" is a registered trademark of Orangebot, Inc.; Afiax FHIR is not affiliated with or endorsed by Medplum.
 
 Built by [Oortcloud Computing Limited](https://afiax.africa) · Nairobi, Kenya

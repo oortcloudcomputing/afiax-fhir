@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 import { KenyaHealthProductSystem, KenyaOrderCategorySystem, KenyaPrescriptionCodeSystem } from '@medplum/core';
 import type { Encounter, MedicationRequest, Parameters, Patient, Task, ValueSet } from '@medplum/fhirtypes';
 import { MockClient } from '@medplum/mock';

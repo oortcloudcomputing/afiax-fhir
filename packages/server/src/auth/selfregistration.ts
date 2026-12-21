@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 // Afiax: a project can close open self-registration (ADR-025 §2). My Afiax projects set
 // Project.setting "selfRegistration" = false: patients sign up only through afiax-services, which
 // checks the phone number by SMS first and then invites them. Without this, /auth/newuser +

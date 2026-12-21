@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // Clinical quality measures for Kenya, DHA field test FUNC-QUAL-001 ("Verify quality measure
 // capture, calculation, and reporting"). Pass criteria:

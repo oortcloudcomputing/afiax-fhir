@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // A chemist's own written reviews in the Afiax Prescription Network (ADR-016 §3b; decision
 // 2026-11-23): shown to patients at once as "Verified patient". The chemist can report one that is

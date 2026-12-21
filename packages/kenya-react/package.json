@@ -3,7 +3,7 @@
   "version": "5.1.1",
   "private": true,
   "description": "Afiax Kenya country-pack React components shared by the admin app, Afiax Provider and My Afiax",
-  "license": "Apache-2.0",
+  "license": "AGPL-3.0-only",
   "author": "Oortcloud Computing",
   "sideEffects": [
     "*.css"

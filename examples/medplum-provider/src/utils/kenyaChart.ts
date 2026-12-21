@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // Data helpers for the Kenya patient chart (UX phase 2: KenyaEMR 3 layout, Material 3 rules).
 import type { KenyaVitalSign } from '@medplum/core';

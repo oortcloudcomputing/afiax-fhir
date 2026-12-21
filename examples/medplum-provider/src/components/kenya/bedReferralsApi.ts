@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 // Bed referrals between hospitals (ADR-018 §C): what afiax-services /beds answers, and a caller
 // that signs requests with the clinician's own Afiax FHIR token.
 import type { KenyaWardType } from '@medplum/core';

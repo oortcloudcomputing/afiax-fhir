@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // The public demo (www.afiax.africa/demo/): "Open as patient" links here with ?demo=patient and the app
 // signs in to the shared demo login for that role. The demo accounts exist only on UAT, in their own

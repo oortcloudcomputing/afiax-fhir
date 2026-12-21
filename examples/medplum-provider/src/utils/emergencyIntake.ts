@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // Emergency arrival: a patient who is unconscious, bleeding or brought in without ID is registered
 // with what is known (sex, rough age, a name if any, who brought them) and checked in as an

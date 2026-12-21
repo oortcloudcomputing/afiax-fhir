@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // Kenya consultation (UX phase 2, consult workspace): the clinician's note for a visit. The note lives
 // in the visit's ClinicalImpression as one readable text (note[0], as the upstream encounter chart

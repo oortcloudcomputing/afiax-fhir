@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // Kenya staff-role menus: a member invited with a Kenya staff role has a UserConfiguration whose menu
 // is that role's (front desk, nurse, clinician, pharmacy, laboratory, departments, cashier, facility

@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // Kenya staff roles: each role is a menu (a UserConfiguration, read by GET /auth/me and rendered by
 // the provider app) plus an AccessPolicy that enforces the same scoping on the server. Menus are not

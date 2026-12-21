@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // The offers on a map (decision 2026-11-23: Leaflet with MapTiler tiles): the patient's own search
 // point and a price pin for each chemist that sent an offer; tapping a pin chooses it, like the

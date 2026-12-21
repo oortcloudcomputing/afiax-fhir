@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // SHA visit consent and start visit on an Encounter (Kenya), through the DHA HIE middleware.
 // See country-pack/kenya/hie-visit.ts for the DHA flow these operations follow.

@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // Searching for a place by name ("Karen", "Yaya Centre", "Kenyatta Avenue"), for patients whose
 // location is off or wrong: MapTiler's place search, in Kenya, nearest Nairobi first. Only what was

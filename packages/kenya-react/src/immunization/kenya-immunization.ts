@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // Kenya immunizations, recorded to DHA's Kenya Patient Summary (KPS) Immunization profile
 // (https://fhir.dha.go.ke/kps/StructureDefinition/ke-kps-immunization, version 0.1.0):

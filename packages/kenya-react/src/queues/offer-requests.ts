@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // What a chemist can do with each offer request of the Afiax Prescription Network (ADR-016 §3b),
 // read from its offer Task (afiax-services src/erx/offers.ts writes them).

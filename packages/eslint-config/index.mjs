@@ -110,12 +110,20 @@ export const coreConfig = {
     'jsdoc/require-throws-type': 'off',
 
     // Header
+    // Afiax FHIR: files from Medplum keep Medplum's Apache-2.0 header; files written by Oortcloud carry its
+    // AGPL-3.0-only header. New files get the Oortcloud header (see README "License").
     'header/header': [
       'error',
       'line',
       [
-        ' SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors',
-        ' SPDX-License-Identifier: Apache-2.0',
+        {
+          pattern: '^ SPDX-FileCopyrightText: Copyright (Orangebot, Inc\\. and Medplum contributors|Oortcloud Computing Limited)$',
+          template: ' SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited',
+        },
+        {
+          pattern: '^ SPDX-License-Identifier: (Apache-2\\.0|AGPL-3\\.0-only)$',
+          template: ' SPDX-License-Identifier: AGPL-3.0-only',
+        },
       ],
     ],
   },

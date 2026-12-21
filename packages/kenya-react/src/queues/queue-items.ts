@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // Shared by the department queues and the pharmacy workspace: load the queue Tasks with their order
 // and patient, accept a Task, complete it (the pharmacy dispenses through $kenya-dispense).

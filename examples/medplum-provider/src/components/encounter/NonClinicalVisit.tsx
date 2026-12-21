@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 import { Badge, Card, Group, Loader, Stack, Text, Title } from '@mantine/core';
 import { AccessPolicyInteraction, accessPolicySupportsInteraction, formatDateTime } from '@medplum/core';
 import type { Encounter, Patient, Reference } from '@medplum/fhirtypes';

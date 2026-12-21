@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // Dispensing labels (user decision 2026-11-27): printed from the browser, one page per medicine,
 // sized for a common thermal label roll (62 × 40 mm or 100 × 50 mm) or on A4. No printer drivers

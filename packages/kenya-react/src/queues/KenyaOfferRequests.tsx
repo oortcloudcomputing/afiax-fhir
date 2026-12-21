@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // Offer requests of the Afiax Prescription Network (ADR-016 §3b), for a chemist in Afiax Provider.
 // A nearby patient asks up to 5 open chemists for a price on their prescription; each chemist has

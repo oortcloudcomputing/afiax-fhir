@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // Kenya diagnoses: ICD-11 MMS (from KNHTS) recorded as a Condition shaped for the DHA eClaims
 // Condition profile (clinical and verification status, category, ICD-11 code, subject, encounter,

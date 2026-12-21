@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // Clinic hours (ADR-018 §B): a practitioner's weekly working hours, appointment length and the
 // kinds of visit they take, as the SchedulingParameters extension on their Schedule that

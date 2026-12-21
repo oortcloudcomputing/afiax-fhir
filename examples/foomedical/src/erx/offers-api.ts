@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // The Afiax Prescription Network's offer flow (ADR-016 §3b), as My Afiax calls it: afiax-services
 // /erx/offer-requests, with the patient's own Afiax FHIR token. The shapes mirror afiax-services

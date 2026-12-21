@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // Find a chemist (ADR-016 §3b): the patient asks the 5 nearest open chemists in the Afiax
 // Prescription Network for a price on their prescription, sees the offers come in, ranked with the

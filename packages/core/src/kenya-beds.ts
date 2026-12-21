@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // The bed board (ADR-018 §C), shared by the server ($kenya-bed) and Afiax Provider: wards and beds
 // are Locations. A ward has location kind "ward" and a ward type; a bed has kind "bed", is part of

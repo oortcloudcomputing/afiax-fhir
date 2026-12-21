@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // The pharmacy workspace's Counter sale tab: over-the-counter medicines for a walk-in customer.
 // afiax-services finds the items (price and stock from ERPNext) and records the sale as a POS Sales

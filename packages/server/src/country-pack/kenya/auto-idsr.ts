@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // Automatic IDSR trigger: fires when a Condition carrying a Kenya IDSR
 // immediately-notifiable condition code (ICD-11 preferred, ICD-10 accepted)

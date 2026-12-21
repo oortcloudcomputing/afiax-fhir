@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // Kenya outpatient visit flow (UX Wave A): front desk checks the patient in, the nurse triages and
 // sends them on, the clinician sees them and finishes the visit. Each step is an Encounter.status:

@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // IHR (2005) notification of events of potential international concern (DHA REP-IHR-001).
 // See packages/core/src/kenya-ihr.ts for the Annex 2 table and decision instrument.

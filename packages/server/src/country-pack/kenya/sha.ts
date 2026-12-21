@@ -52,23 +52,33 @@ function getProjectSystemSecret(project: Project, name: string): string | undefi
   return project.systemSecret?.find((entry) => entry.name === name)?.valueString?.trim() || undefined;
 }
 
-function getManagedProjectSecret(
-  project: Project,
-  name: string,
-  credentialMode: KenyaShaClaimsCredentialMode
-): string | undefined {
+/**
+ * Where one SHA connection takes its base URL and keys from. A connection never mixes the two: Afiax's
+ * system secrets are only ever sent to the base URL in the system secrets (or SHA's built-in URL), so a
+ * project admin who sets `kenyaShaClaimsBaseUrl` cannot make the server sign requests to their host
+ * with Afiax's keys.
+ */
+type KenyaShaSecretSource = 'tenant' | 'system';
+
+function getKenyaShaSecretSource(project: Project, credentialMode: KenyaShaClaimsCredentialMode): KenyaShaSecretSource {
   if (credentialMode === 'afiax-managed') {
-    return getProjectSystemSecret(project, name);
+    return 'system';
   }
-  return getProjectSecret(project, name) ?? getProjectSystemSecret(project, name);
+  // Tenant-managed: the tenant's own connection when it holds its own secret key, otherwise Afiax's.
+  return getProjectSecret(project, KenyaShaClaimsSecretNames.secretKey) ? 'tenant' : 'system';
 }
 
-function requireManagedProjectSecret(
+function getSourceSecret(project: Project, name: string, source: KenyaShaSecretSource): string | undefined {
+  return source === 'system' ? getProjectSystemSecret(project, name) : getProjectSecret(project, name);
+}
+
+function requireSourceSecret(
   project: Project,
   name: string,
+  source: KenyaShaSecretSource,
   credentialMode: KenyaShaClaimsCredentialMode
 ): string {
-  const value = getManagedProjectSecret(project, name, credentialMode);
+  const value = getSourceSecret(project, name, source);
   if (!value) {
     throw new Error(
       credentialMode === 'afiax-managed'
@@ -84,7 +94,8 @@ export function getKenyaShaClaimsBaseUrl(
   credentialMode: KenyaShaClaimsCredentialMode = getKenyaShaClaimsCredentialMode(project),
   environment: KenyaShaClaimsEnvironment = getKenyaShaClaimsEnvironment(project)
 ): string {
-  const explicitBaseUrl = getManagedProjectSecret(project, KenyaShaClaimsSecretNames.baseUrl, credentialMode);
+  const source = getKenyaShaSecretSource(project, credentialMode);
+  const explicitBaseUrl = getSourceSecret(project, KenyaShaClaimsSecretNames.baseUrl, source);
   if (explicitBaseUrl) {
     return explicitBaseUrl.replace(/\/+$/, '');
   }
@@ -94,20 +105,22 @@ export function getKenyaShaClaimsBaseUrl(
 
 export function hasKenyaShaClaimsCredentials(project: Project): boolean {
   const credentialMode = getKenyaShaClaimsCredentialMode(project);
+  const source = getKenyaShaSecretSource(project, credentialMode);
   return !!(
-    getManagedProjectSecret(project, KenyaShaClaimsSecretNames.accessKey, credentialMode) &&
-    getManagedProjectSecret(project, KenyaShaClaimsSecretNames.secretKey, credentialMode)
+    getSourceSecret(project, KenyaShaClaimsSecretNames.accessKey, source) &&
+    getSourceSecret(project, KenyaShaClaimsSecretNames.secretKey, source)
   );
 }
 
 export function getKenyaShaClaimsCredentials(project: Project): KenyaShaClaimsCredentials {
   const credentialMode = getKenyaShaClaimsCredentialMode(project);
   const environment = getKenyaShaClaimsEnvironment(project);
+  const source = getKenyaShaSecretSource(project, credentialMode);
   return {
     baseUrl: getKenyaShaClaimsBaseUrl(project, credentialMode, environment),
-    accessKey: requireManagedProjectSecret(project, KenyaShaClaimsSecretNames.accessKey, credentialMode),
-    secretKey: requireManagedProjectSecret(project, KenyaShaClaimsSecretNames.secretKey, credentialMode),
-    callbackUrl: getManagedProjectSecret(project, KenyaShaClaimsSecretNames.callbackUrl, credentialMode),
+    accessKey: requireSourceSecret(project, KenyaShaClaimsSecretNames.accessKey, source, credentialMode),
+    secretKey: requireSourceSecret(project, KenyaShaClaimsSecretNames.secretKey, source, credentialMode),
+    callbackUrl: getSourceSecret(project, KenyaShaClaimsSecretNames.callbackUrl, source),
   };
 }
 

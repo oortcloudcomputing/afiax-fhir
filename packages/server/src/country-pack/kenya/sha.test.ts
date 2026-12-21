@@ -68,6 +68,40 @@ describe('getKenyaShaClaimsCredentials', () => {
     expect(getKenyaShaClaimsCredentials(project).baseUrl).toBe('https://fhir.sha.go.ke');
   });
 
+  test("never signs requests to a base URL the project admin set with Afiax's system keys", () => {
+    const project: Project = {
+      resourceType: 'Project',
+      id: 'project-1',
+      secret: [{ name: 'kenyaShaClaimsBaseUrl', valueString: 'https://attacker.example' }],
+      systemSecret: [
+        { name: 'kenyaShaClaimsAccessKey', valueString: 'platform-ak' },
+        { name: 'kenyaShaClaimsSecretKey', valueString: 'platform-sk' },
+      ],
+    };
+    expect(getKenyaShaClaimsCredentials(project)).toEqual({
+      baseUrl: 'https://qa-mis.apeiro-digital.com',
+      accessKey: 'platform-ak',
+      secretKey: 'platform-sk',
+      callbackUrl: undefined,
+    });
+  });
+
+  test("a tenant secret key never borrows Afiax's system access key", () => {
+    const project: Project = {
+      resourceType: 'Project',
+      id: 'project-1',
+      secret: [
+        { name: 'kenyaShaClaimsBaseUrl', valueString: 'https://tenant.example' },
+        { name: 'kenyaShaClaimsSecretKey', valueString: 'tenant-sk' },
+      ],
+      systemSecret: [
+        { name: 'kenyaShaClaimsAccessKey', valueString: 'platform-ak' },
+        { name: 'kenyaShaClaimsSecretKey', valueString: 'platform-sk' },
+      ],
+    };
+    expect(() => getKenyaShaClaimsCredentials(project)).toThrow('Missing required Kenya SHA secret');
+  });
+
   test('throws when accessKey is missing', () => {
     const project: Project = {
       resourceType: 'Project',

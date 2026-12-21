@@ -52,11 +52,26 @@ export interface KhisConditionAggregate {
   readonly deaths: number;
 }
 
-function getProjectSecretValue(project: Project, name: string): string | undefined {
-  return (
-    project.secret?.find((s) => s.name === name)?.valueString ??
-    project.systemSecret?.find((s) => s.name === name)?.valueString
-  );
+/**
+ * Where the KHIS connection takes its base URL and login from. It never mixes the two: Afiax's KHIS login
+ * (system secrets) is only ever sent to the base URL in the system secrets or the built-in KHIS URL, so a
+ * project admin who sets `kenyaKhisBaseUrl` cannot make the server send Afiax's login to their host.
+ * Afiax-managed: system secrets only. Tenant-managed: the tenant's own login when it holds its own password,
+ * otherwise Afiax's.
+ * @param project - The project, with its secrets.
+ * @param credentialMode - The project's KHIS credential mode.
+ * @returns Which secrets the connection reads.
+ */
+function getKhisSecretSource(project: Project, credentialMode: string): 'tenant' | 'system' {
+  if (credentialMode === 'afiax-managed') {
+    return 'system';
+  }
+  return project.secret?.find((s) => s.name === KenyaKhisSecretNames.password)?.valueString ? 'tenant' : 'system';
+}
+
+function getProjectSecretValue(project: Project, name: string, source: 'tenant' | 'system'): string | undefined {
+  const secrets = source === 'system' ? project.systemSecret : project.secret;
+  return secrets?.find((s) => s.name === name)?.valueString || undefined;
 }
 
 /** KHIS (DHIS2) API connection details. */
@@ -76,15 +91,17 @@ export function getKhisConnection(project: Project): KhisConnection {
   const credentialMode = getKenyaKhisCredentialMode(project);
   const envKey = getKhisBaseUrlKey(project);
 
-  const baseUrl = getProjectSecretValue(project, KenyaKhisSecretNames.baseUrl) ?? KenyaKhisBaseUrls[envKey];
+  const source = getKhisSecretSource(project, credentialMode);
 
-  const username = getProjectSecretValue(project, KenyaKhisSecretNames.username);
-  const password = getProjectSecretValue(project, KenyaKhisSecretNames.password);
+  const baseUrl = getProjectSecretValue(project, KenyaKhisSecretNames.baseUrl, source) ?? KenyaKhisBaseUrls[envKey];
+
+  const username = getProjectSecretValue(project, KenyaKhisSecretNames.username, source);
+  const password = getProjectSecretValue(project, KenyaKhisSecretNames.password, source);
 
   if (!username || !password) {
-    const source = credentialMode === 'afiax-managed' ? 'Project.systemSecret' : 'Project.secret';
+    const secretField = source === 'system' ? 'Project.systemSecret' : 'Project.secret';
     throw new Error(
-      `KHIS credentials (${KenyaKhisSecretNames.username}, ${KenyaKhisSecretNames.password}) not found in ${source}.`
+      `KHIS credentials (${KenyaKhisSecretNames.username}, ${KenyaKhisSecretNames.password}) not found in ${secretField}.`
     );
   }
   if (!baseUrl) {

@@ -12,9 +12,9 @@ The Afiax API uses standard OAuth2/OpenID authentication. The "Client Credential
 
 ## Obtaining Credentials
 
-This tutorial assumes you already have an Afiax account. (If not, please [register](https://app.afiax.africa/register).)
+To get an ID and secret for development, [create a free project](/docs/tutorials/register). They're shown on **My account**, and you can skip to [Connecting to the service](#connecting-to-the-service).
 
-Create a [ClientApplication](https://app.afiax.africa/ClientApplication) if one does not already exist. You can create a new ClientApplication on the [Project Admin page](https://app.afiax.africa/admin/clients).
+If you administer a production project, create a [ClientApplication](https://app.afiax.africa/ClientApplication) if one does not already exist. You can create a new ClientApplication on the [Project Admin page](https://app.afiax.africa/admin/clients).
 
 For this example you will need the `ID` and `Secret`.
 
@@ -26,7 +26,7 @@ Execute an HTTP POST request to the OAuth2 Token endpoint:
   <TabItem value="curl" label="cURL">
 
 ```curl
-curl -X POST https://fhir.afiax.africa/oauth2/token \
+curl -X POST https://fhir.uat.afiax.africa/oauth2/token \
     -H "Content-Type: application/x-www-form-urlencoded" \
     -d "grant_type=client_credentials&client_id=$MY_CLIENT_ID&client_secret=$MY_CLIENT_SECRET"
 ```
@@ -55,7 +55,7 @@ def get_auth_token(url, client_id, client_secret):
   </TabItem>
 </BrowserOnlyTabs>
 
-**Note:** If you are hosting this on localhost, without editing the configuration file, the URL will be `http://localhost:8103/oauth2/token`
+**Note:** This URL is for free projects. For production, use `https://fhir.afiax.africa/oauth2/token`.
 
 On success, the response will be a JSON object with the following properties:
 

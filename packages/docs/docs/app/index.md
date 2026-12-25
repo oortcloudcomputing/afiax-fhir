@@ -12,13 +12,13 @@ resources required for a country-pack or tenant rollout.
 
 ## Getting Started
 
-1. [Register](https://app.afiax.africa/register) a new account and project
+1. Get administrator access to a project. Oortcloud sets this up during [onboarding](/docs/afiax-cloud/plans-and-onboarding). To build an app, [create a free project](/docs/tutorials/register) instead
 2. [Learn](/docs/app/app-introduction) about the App interface
 3. [Invite](/docs/app/invite) another user to your project
 4. [Import a patient](/docs/tutorials/importing-sample-data.md)
 
 ## Reference
 
-The Afiax Admin App is part of this [open source repository](https://github.com/mattwamoto/afiax-fhir/tree/main/packages/app).
+The Afiax Admin App is part of this [open source repository](https://github.com/oortcloudcomputing/afiax-fhir/tree/main/packages/app).
 It is built on the [React](/docs/react) component library and the Afiax FHIR clinical core used throughout the
 platform, with Afiax as the upstream base.

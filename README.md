@@ -42,11 +42,14 @@ example.
 
 ## Plans
 
-| Plan | What you get | Data | Price per month, excluding VAT |
-|---|---|---|---|
-| **Developer** | A sandbox project and community support | Synthetic only | Free, no card needed |
-| **Production** | A production project hosted in Kenya, with backups and monitoring | Real patient data | KES 50,000 |
-| **Enterprise** | A dedicated Afiax FHIR server, higher limits, and named support | Real patient data | From KES 195,000 |
+| Plan | What you get | Data |
+|---|---|---|
+| **Developer** | A sandbox project and community support | Synthetic only |
+| **Production** | A production project hosted in Kenya, with backups and monitoring | Real patient data |
+| **Enterprise** | A dedicated Afiax FHIR server, higher limits, and named support | Real patient data |
+
+The Developer plan is free, and you don't need a card. For the other plans, see
+[current prices](https://www.oortcloudcomputing.co.ke/products/afiax-fhir-platform/).
 
 To move from a free project to production, see
 [Environments and access](https://www.fhirdocs.afiax.africa/docs/afiax-cloud/environments-and-access).
@@ -128,8 +131,11 @@ email [security@afiax.africa](mailto:security@afiax.africa), and don't open a pu
 
 ### Can I host Afiax FHIR myself?
 
-The license allows it. Oortcloud doesn't provide installation guides, support, or service levels for servers it doesn't
-run, and national integrations need credentials that you'd have to get yourself. We recommend the hosted plans. If your
+The license allows it, but we don't offer it to new users. There are no installation guides, support, or service levels
+for new self-hosted servers, and national integrations need credentials that you'd have to get yourself. We recommend
+the hosted plans. If you already run Afiax FHIR with our help, that help continues.
+
+If your
 facility needs Afiax on its own hardware, ask about
 [managed on-premises](mailto:info@afiax.africa), which Oortcloud installs and runs.
 

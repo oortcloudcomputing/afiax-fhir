@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 import { Badge, Button, Group, Modal, Stack, Table, Text, Textarea, TextInput } from '@mantine/core';
 import { showNotification } from '@mantine/notifications';
 import { createReference, formatDateTime, normalizeErrorString } from '@medplum/core';

@@ -44,6 +44,8 @@ export function getStandardClientByRedirectUri(redirectUri: string): ClientAppli
 /**
  * Returns the matching redirect URI for a client application.
  *
+ * Afiax FHIR matches exactly, always (GHSA-m44r-7c5h-m6mj: a prefix match let a lookalike host receive the sign-in code).
+ *
  * Note on partial matching: This is generally NOT safe and most OAuth specifications recommend exact matching of redirect URIs for security reasons.
  *
  * What the specs say:
@@ -53,24 +55,10 @@ export function getStandardClientByRedirectUri(redirectUri: string): ClientAppli
  *
  * @param client - The client application.
  * @param requestedUri - The requested redirect URI.
- * @param allowPartial - Optional flag to allow partial matches. Defaults to false. This is NOT recommended.
  * @returns The matching redirect URI, or undefined if no match is found.
  */
-export function getClientRedirectUri(
-  client: ClientApplication,
-  requestedUri: string,
-  allowPartial = false
-): string | undefined {
-  for (const uri of getClientRedirectUris(client)) {
-    if (uri === requestedUri) {
-      return uri;
-    }
-    if (allowPartial && requestedUri.startsWith(uri)) {
-      // This should be removed once all clients are migrated.
-      return requestedUri;
-    }
-  }
-  return undefined;
+export function getClientRedirectUri(client: ClientApplication, requestedUri: string): string | undefined {
+  return getClientRedirectUris(client).find((uri) => uri === requestedUri);
 }
 
 /**

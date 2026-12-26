@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // The staff inbox (after Epic's In Basket): one place for the results of my orders, messages sent to
 // me, and tasks I own. Everything is read with the signed-in user's own access.

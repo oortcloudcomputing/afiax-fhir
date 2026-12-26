@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // The pharmacy workspace's Stock tab: what is in the dispensary, read-only from ERPNext through
 // afiax-services (GET /pharmacy/stock/all). Stock is received, moved and counted in ERPNext; this

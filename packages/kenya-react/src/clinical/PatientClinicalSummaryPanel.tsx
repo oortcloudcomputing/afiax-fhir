@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // Kenya patient clinical summary (DHA FUNC-MED-001, FUNC-CDS-001): clinical alerts, the allergy
 // list (with adding an allergy coded from KNHTS), active medicines, medication history and the

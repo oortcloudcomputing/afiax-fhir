@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // Kenya HIE connector (DHA Health Information Exchange middleware).
 //
@@ -212,12 +212,40 @@ function getManagedProjectSecret(
   return undefined;
 }
 
-function requireManagedProjectSecret(
+/**
+ * Where one HIE connection takes its base URL and keys from. A connection never mixes the two: Afiax's
+ * system secrets are only ever sent to the base URL in the system secrets (or the built-in DHA URL), so a
+ * project admin who sets `kenyaHieBaseUrl` cannot make the server post Afiax's client secret to their host.
+ */
+type KenyaHieSecretSource = 'tenant' | 'system';
+
+const KenyaHieClientSecretNames = [KenyaHieSecretNames.clientSecret, KenyaAfyaLinkSecretNames.password] as const;
+
+function getKenyaHieSecretSource(project: Project, credentialMode: KenyaHieCredentialMode): KenyaHieSecretSource {
+  if (credentialMode === 'afiax-managed') {
+    return 'system';
+  }
+  // Tenant-managed: the tenant's own connection when it holds its own client secret, otherwise Afiax's.
+  return KenyaHieClientSecretNames.some((name) => getProjectSecret(project, name)) ? 'tenant' : 'system';
+}
+
+function getSourceSecret(project: Project, names: readonly string[], source: KenyaHieSecretSource): string | undefined {
+  for (const name of names) {
+    const value = source === 'system' ? getProjectSystemSecret(project, name) : getProjectSecret(project, name);
+    if (value) {
+      return value;
+    }
+  }
+  return undefined;
+}
+
+function requireSourceSecret(
   project: Project,
   names: readonly string[],
+  source: KenyaHieSecretSource,
   credentialMode: KenyaHieCredentialMode
 ): string {
-  const value = getManagedProjectSecret(project, names, credentialMode);
+  const value = getSourceSecret(project, names, source);
   if (!value) {
     throw new Error(
       credentialMode === 'afiax-managed'
@@ -228,18 +256,14 @@ function requireManagedProjectSecret(
   return value;
 }
 
-function getKenyaHieBaseUrl(
-  project: Project,
-  credentialMode: KenyaHieCredentialMode,
-  environment: KenyaHieEnvironment
-): string {
-  const explicitBaseUrl = getManagedProjectSecret(project, [KenyaHieSecretNames.baseUrl], credentialMode);
+function getKenyaHieBaseUrl(project: Project, source: KenyaHieSecretSource, environment: KenyaHieEnvironment): string {
+  const explicitBaseUrl = getSourceSecret(project, [KenyaHieSecretNames.baseUrl], source);
   if (explicitBaseUrl) {
     return explicitBaseUrl.replace(/\/+$/, '');
   }
 
   // The legacy override pointed at the retired AfyaLink host; use it only if it names the middleware.
-  const legacyBaseUrl = getManagedProjectSecret(project, [KenyaAfyaLinkSecretNames.baseUrl], credentialMode);
+  const legacyBaseUrl = getSourceSecret(project, [KenyaAfyaLinkSecretNames.baseUrl], source);
   if (legacyBaseUrl && !/^https:\/\/uat\.dha\.go\.ke\/?$/.test(legacyBaseUrl)) {
     return legacyBaseUrl.replace(/\/+$/, '');
   }
@@ -257,20 +281,18 @@ function getKenyaHieBaseUrl(
 export function getKenyaAfyaLinkCredentials(project: Project): KenyaAfyaLinkCredentials {
   const credentialMode = getKenyaHieCredentialMode(project);
   const environment = getKenyaHieEnvironment(project);
+  const source = getKenyaHieSecretSource(project, credentialMode);
   const facilityId = getManagedProjectSecret(project, [KenyaHieSecretNames.facilityId], credentialMode);
   const agentId = getKenyaHieAgentId(project);
   return {
-    baseUrl: getKenyaHieBaseUrl(project, credentialMode, environment),
-    clientId: requireManagedProjectSecret(
+    baseUrl: getKenyaHieBaseUrl(project, source, environment),
+    clientId: requireSourceSecret(
       project,
       [KenyaHieSecretNames.clientId, KenyaAfyaLinkSecretNames.consumerKey],
+      source,
       credentialMode
     ),
-    clientSecret: requireManagedProjectSecret(
-      project,
-      [KenyaHieSecretNames.clientSecret, KenyaAfyaLinkSecretNames.password],
-      credentialMode
-    ),
+    clientSecret: requireSourceSecret(project, KenyaHieClientSecretNames, source, credentialMode),
     ...(facilityId ? { facilityId } : {}),
     ...(agentId ? { agentId } : {}),
   };

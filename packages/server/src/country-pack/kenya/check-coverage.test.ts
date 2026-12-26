@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 import type { Coverage, Project } from '@medplum/fhirtypes';
 import * as afyaLink from './afyalink';
 import { checkKenyaCoverage } from './check-coverage';

@@ -120,7 +120,9 @@ projectAdminRouter.post('/:projectId/kenya/afyalink/test', async (req: Request, 
   try {
     const project = {
       ...ctx.project,
-      secret: (req.body as ProjectSetting[]) ?? ctx.project.secret,
+      // Draft secrets from the form, to test before saving. getKenyaAfyaLinkCredentials never pairs them
+      // with Afiax's system secrets, so a made-up base URL cannot receive Afiax's client secret.
+      secret: Array.isArray(req.body) ? (req.body as ProjectSetting[]) : ctx.project.secret,
     };
     const credentials = getKenyaAfyaLinkCredentials(project);
     await getAfyaLinkToken(credentials, { forceRefresh: true });

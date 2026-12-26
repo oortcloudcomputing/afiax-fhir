@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // The tracking board (UX phase 3, after Epic's track board and Oracle FirstNet's tracking shell): every
 // patient in the building on one screen, with how long they have waited at their stage against a

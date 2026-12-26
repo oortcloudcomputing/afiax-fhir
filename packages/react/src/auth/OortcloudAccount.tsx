@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 // The way back from an Afiax app to the customer's Oortcloud account, where every service the
 // organisation has is listed (ADR-015 §11): provider.<env> → account.<env>/portal.
 import { Center, Loader, Text } from '@mantine/core';

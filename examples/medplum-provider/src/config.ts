@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // Deployment settings, from MEDPLUM_* environment variables at build time (see .env.defaults).
 // The Afiax image builds with placeholders that the container replaces at start-up (the same

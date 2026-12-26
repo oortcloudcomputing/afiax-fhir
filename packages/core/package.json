@@ -26,7 +26,7 @@
     "url": "git+https://github.com/medplum/medplum.git",
     "directory": "packages/core"
   },
-  "license": "Apache-2.0",
+  "license": "Apache-2.0 AND AGPL-3.0-only",
   "author": "Medplum <hello@medplum.com>",
   "sideEffects": false,
   "type": "module",

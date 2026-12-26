@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 
 // The test transform only passes VITE_ variables through import.meta.env, so these tests check the defaults and
 // the readEnv rule rather than the build-time variables themselves.

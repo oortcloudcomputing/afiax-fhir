@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // Which facility a case is reported under (IDSR immediate notifications and the weekly MOH 505):
 //   1. the service provider of the Condition's Encounter, if that is one of the project's facilities;

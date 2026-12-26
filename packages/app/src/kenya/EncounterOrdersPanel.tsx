@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // Kenya encounter workspace (DHA FUNC-CPOE-001): place orders in every attested category, record
 // vital signs (with BMI) and family history, set the visit type (e.g. MCH) and see the order history

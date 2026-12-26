@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // POST Measure/$kenya-evaluate-measure: calculates a Kenya quality measure for a facility and
 // period, saves the MeasureReport (Kenya Core profile) and a CSV export (DHA FUNC-QUAL-001).

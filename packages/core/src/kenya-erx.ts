@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // Kenya e-prescribing to the DHA Kenya ePrescription Implementation Guide 0.1.0
 // (https://fhir.dha.go.ke/erx/ImplementationGuide/ke.fhir.eprescription; ADR-016).

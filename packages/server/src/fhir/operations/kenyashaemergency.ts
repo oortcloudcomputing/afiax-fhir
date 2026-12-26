@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // SHA emergency case claims (ECCIF, DHA Scenarios 7 and 8) on an Encounter (Kenya). See
 // country-pack/kenya/hie-emergency.ts for the DHA sources this follows.

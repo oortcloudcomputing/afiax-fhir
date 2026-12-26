@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // Kenya billing builders: SHA cover (a Coverage with the SHA as payor), SHA claims for a visit (each
 // billed charge under the SHA benefit code the cashier picks, diagnoses in ICD-11) and the lookups

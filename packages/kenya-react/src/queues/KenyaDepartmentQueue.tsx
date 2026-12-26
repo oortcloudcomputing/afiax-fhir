@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // Kenya department queues (DHA FUNC-CPOE-001 "orders route to appropriate departments"): each
 // department sees the orders routed to it, accepts them and completes them. The pharmacy dispenses

@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 import { ContentType, createReference, KenyaInvestigationSystem } from '@medplum/core';
 import type { Encounter, Invoice, OperationOutcome, Organization, Parameters, Patient, PaymentNotice } from '@medplum/fhirtypes';
 import express from 'express';

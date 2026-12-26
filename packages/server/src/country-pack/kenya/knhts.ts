@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // Client for the Kenya National Health Terminology Service (KNHTS, https://nhts.dha.go.ke).
 // KNHTS is an Open Concept Lab (OCL) instance run by the DHA; its public API serves the national

@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // The bed board (ADR-018 §C): wards and beds are Locations in the facility's project. A ward has
 // type "ward" and a ward type (ICU, HDU, general, ...); a bed has type "bed", is part of its ward,

@@ -80,7 +80,7 @@ describe('SignInPage', () => {
     const client = new MockClient({ profile: null, clientId: 'my-client-id' });
     const startLogin = vi.spyOn(client, 'startLogin').mockResolvedValue({ login: 'l1', code: 'c1' });
     const processCode = vi.spyOn(client, 'processCode').mockImplementation(async () => {
-      (client as MockClient).setProfile(DrAliceSmith);
+      client.setProfile(DrAliceSmith);
       return DrAliceSmith;
     });
     await act(async () => {

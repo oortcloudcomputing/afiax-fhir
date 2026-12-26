@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // The pharmacy workspace's Today view: the open pharmacy queue grouped into one card per patient
 // visit (a prescription with three medicines is three queue Tasks but one patient at the counter),

@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 import { KenyaIcd11System, KenyaShaInterventionSystem } from '@medplum/core';
 import type { ChargeItem, Claim, Condition, Coverage, Encounter, Invoice, Patient } from '@medplum/fhirtypes';
 import { buildKenyaShaClaim, buildKenyaShaCoverage, getVisitClaims, getVisitInvoices } from './kenya-billing';

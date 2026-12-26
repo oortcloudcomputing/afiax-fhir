@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // Dispensing by prescription code (ADR-016 step 2): a patient brings a printed prescription, or
 // shows its QR code. The pharmacist types or scans the code, sees what was prescribed, what is left

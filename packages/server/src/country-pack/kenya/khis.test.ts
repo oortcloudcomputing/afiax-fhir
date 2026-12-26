@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 import type { Project } from '@medplum/fhirtypes';
 import fetch from 'node-fetch';
 import { buildKhisDataValueSet, getKhisCredentials, pushKhisDataValueSet } from './khis';
@@ -38,6 +38,40 @@ describe('getKhisCredentials', () => {
     expect(creds.moh505DataSetUid).toBe('MOH505_UID');
     expect(creds.baseUrl).toBe('https://hiskenya-staging.example');
     expect(creds.dataElementMapping['A00']?.suspected).toBe('CHOLERA_S_UID');
+  });
+
+  test("never sends Afiax's system KHIS login to a base URL the project admin set", () => {
+    const project = buildProject({
+      setting: [
+        { name: 'kenyaKhisEnvironment', valueString: 'production' },
+        { name: 'kenyaKhisMoh505DataSetUid', valueString: 'MOH505_UID' },
+      ],
+      secret: [{ name: 'kenyaKhisBaseUrl', valueString: 'https://attacker.example' }],
+      systemSecret: [
+        { name: 'kenyaKhisUsername', valueString: 'afiax' },
+        { name: 'kenyaKhisPassword', valueString: 'platform-password' },
+      ],
+    });
+    const creds = getKhisCredentials(project);
+    expect(creds.baseUrl).toBe('https://hiskenya.dha.go.ke');
+    expect(creds.password).toBe('platform-password');
+  });
+
+  test('Afiax-managed KHIS mode reads system secrets only', () => {
+    const project = buildProject({
+      setting: [
+        { name: 'kenyaKhisEnvironment', valueString: 'production' },
+        { name: 'kenyaKhisCredentialMode', valueString: 'afiax-managed' },
+        { name: 'kenyaKhisMoh505DataSetUid', valueString: 'MOH505_UID' },
+      ],
+      systemSecret: [
+        { name: 'kenyaKhisUsername', valueString: 'afiax' },
+        { name: 'kenyaKhisPassword', valueString: 'platform-password' },
+      ],
+    });
+    const creds = getKhisCredentials(project);
+    expect(creds.baseUrl).toBe('https://hiskenya.dha.go.ke');
+    expect(creds.username).toBe('afiax');
   });
 
   test('production defaults to KHIS at hiskenya.dha.go.ke', () => {

@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // Kenya visit details and billing: diagnoses (ICD-11), the patient's SHA cover, the visit's bill and
 // payments, and its SHA claim. Replaces the US billing tab (CPT charges, CMS 1500, self-pay cover)

@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // The Shared Health Record (SHR) for an Encounter (Kenya). See country-pack/kenya/hie-shr.ts for
 // DHA's lifecycle and sources. The SHR consent (consent id, OTP record, visit id and the per-visit

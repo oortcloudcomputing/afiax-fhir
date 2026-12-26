@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 import { KenyaPatientIdentifierSystems } from '@medplum/core';
 import type { Parameters, Patient } from '@medplum/fhirtypes';
 import { MockClient } from '@medplum/mock';

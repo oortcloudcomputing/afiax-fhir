@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // Dispensing a Kenya e-prescription (ADR-016 step 2), on the server so it is checked and atomic:
 // the prescription must be active and within its validity period; the quantity cannot exceed what is

@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // The nurse task list (UX phase 3, after Oracle Health's nurse task list and Epic's Brain): one list
 // of what every patient in the building needs from nursing, each with a due time, overdue first.

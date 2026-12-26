@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // The printed prescription (ADR-016 step 1): one page per visit listing each medicine with its
 // prescription code and a QR code of that code, so any pharmacy can scan or type it. The QR holds

@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 import { KenyaIcd10System, KenyaIcd11System, OperationOutcomeError } from '@medplum/core';
 import type { Claim, Condition, Project } from '@medplum/fhirtypes';
 import { initAppServices, shutdownApp } from '../../app';

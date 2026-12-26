@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // Suggested doses for common medicines on the Kenya Essential Medicines List, so order entry can
 // prefill dose, unit, frequency, route and duration when a medicine is chosen. These are the usual

@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // Kenya encounter billing: turns an encounter's billable ChargeItems (raised by CPOE orders,
 // orders.ts) into a FHIR Invoice, the patient's bill (ADR-009 §6 "Billing"). The Invoice is the

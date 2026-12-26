@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // The Kenya patient list: one row per patient with photo, identifiers, where they are in today's
 // visit, safety alerts (allergies, unresolved serious alerts, not DHA verified) and what is new for

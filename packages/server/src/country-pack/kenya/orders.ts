@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // Kenya computerised provider order entry (DHA FUNC-CPOE-001): one call places an order in an
 // active encounter, checks its code against KNHTS, routes it to the department queue (a FHIR Task

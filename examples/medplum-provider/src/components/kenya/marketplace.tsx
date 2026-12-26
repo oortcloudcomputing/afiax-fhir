@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 // Shared by the marketplace pages (ADR-018 §B): the afiax-services /directory API, the card patients
 // see, the licensing body badge and star ratings.
 import { Avatar, Badge, Card, Group, Image, Stack, Text, Tooltip } from '@mantine/core';

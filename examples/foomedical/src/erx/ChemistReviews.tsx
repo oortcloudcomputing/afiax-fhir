@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // A chemist's written reviews (ADR-016 §3b; decision 2026-11-23): shown at once as "Verified
 // patient", never with a name. Anyone can report one; three reports hide it until Afiax checks.

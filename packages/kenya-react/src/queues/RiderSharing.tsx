@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // While a rider is out with a delivery (ADR-016 §3b; decision 2026-11-23), the phone's position goes
 // to the patient's map every 20 seconds, only while this screen is open and only for this delivery.

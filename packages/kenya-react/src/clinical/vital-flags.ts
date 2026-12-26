@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // Colour flags for vital signs on screen: normal, abnormal (amber) or critical (red).
 // Adults follow NEWS2 (Royal College of Physicians, 2017): a parameter scoring 1-2 is abnormal and

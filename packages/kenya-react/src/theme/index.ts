@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Oortcloud Computing
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 import type { MantineThemeOverride } from '@mantine/core';
 import { createTheme, mergeThemeOverrides } from '@mantine/core';
 import { AFIAX_MANTINE_THEME, AFIAX_TOKENS, DESIGN_SYSTEM_VERSION } from './precision.generated';

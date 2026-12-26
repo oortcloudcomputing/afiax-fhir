@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // Maps that sit inside a scrolling page (every map in My Afiax): on a phone, one finger scrolls the
 // page and two fingers move the map, with a short hint; on a computer, the mouse wheel scrolls the

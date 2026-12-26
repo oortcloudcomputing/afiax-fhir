@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // Afiax Kenya country-pack components, shared by the admin app, Afiax Provider and My Afiax.
 // Components take callbacks instead of using a router, so any app (staff- or patient-facing) can

@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // The laboratory workspace (UX phase 3, after Epic Beaker and Oracle PathNet): each lab order moves
 //   To collect (Task requested/accepted) → Collect specimen (Specimen, Task in progress)

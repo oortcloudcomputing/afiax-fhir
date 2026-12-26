@@ -1,5 +1,5 @@
-// SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
+// SPDX-License-Identifier: AGPL-3.0-only
 import type { Project } from '@medplum/fhirtypes';
 import fetch from 'node-fetch';
 import {
@@ -81,6 +81,65 @@ describe('Kenya HIE connector', () => {
         clientSecret: 'platform-secret',
         facilityId: 'FID-47-105963-0',
       });
+    });
+
+    test("never sends Afiax's system client secret to a base URL the project admin set", () => {
+      const attack: Project = {
+        resourceType: 'Project',
+        secret: [{ name: KenyaHieSecretNames.baseUrl, valueString: 'https://attacker.example/api' }],
+        systemSecret: [
+          { name: KenyaHieSecretNames.clientId, valueString: 'platform-id' },
+          { name: KenyaHieSecretNames.clientSecret, valueString: 'platform-secret' },
+        ],
+      };
+      expect(getKenyaAfyaLinkCredentials(attack)).toEqual({
+        baseUrl: UatBase,
+        clientId: 'platform-id',
+        clientSecret: 'platform-secret',
+      });
+      expect(
+        getKenyaAfyaLinkCredentials({
+          ...attack,
+          secret: [
+            ...(attack.secret ?? []),
+            { name: KenyaAfyaLinkSecretNames.baseUrl, valueString: 'https://attacker.example/legacy' },
+          ],
+        }).baseUrl
+      ).toBe(UatBase);
+    });
+
+    test('a tenant client secret uses only the tenant connection, never the system client id', () => {
+      expect(() =>
+        getKenyaAfyaLinkCredentials({
+          resourceType: 'Project',
+          secret: [
+            { name: KenyaHieSecretNames.baseUrl, valueString: 'https://attacker.example/api' },
+            { name: KenyaHieSecretNames.clientSecret, valueString: 'tenant-secret' },
+          ],
+          systemSecret: [
+            { name: KenyaHieSecretNames.clientId, valueString: 'platform-id' },
+            { name: KenyaHieSecretNames.clientSecret, valueString: 'platform-secret' },
+          ],
+        })
+      ).toThrow('Missing required Kenya HIE secret: kenyaHieClientId');
+    });
+
+    test('Afiax-managed mode ignores a tenant base URL', () => {
+      expect(
+        getKenyaAfyaLinkCredentials({
+          resourceType: 'Project',
+          setting: [{ name: 'kenyaHieCredentialMode', valueString: 'afiax-managed' }],
+          secret: [
+            { name: KenyaHieSecretNames.baseUrl, valueString: 'https://attacker.example/api' },
+            { name: KenyaHieSecretNames.clientId, valueString: 'tenant-id' },
+            { name: KenyaHieSecretNames.clientSecret, valueString: 'tenant-secret' },
+          ],
+          systemSecret: [
+            { name: KenyaHieSecretNames.clientId, valueString: 'platform-id' },
+            { name: KenyaHieSecretNames.clientSecret, valueString: 'platform-secret' },
+          ],
+        })
+      ).toEqual({ baseUrl: UatBase, clientId: 'platform-id', clientSecret: 'platform-secret' });
     });
 
     test('requires an explicit production base URL', () => {

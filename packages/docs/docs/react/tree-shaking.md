@@ -25,7 +25,7 @@ We recommend using the [`source-map-explorer`](https://www.npmjs.com/package/sou
 
 ## Example
 
-The [Afiax Hello World](https://github.com/medplum/medplum-hello-world) project uses tree shaking. The project is pre-configured with `source-map-explorer`, so you can quickly analyze the bundle size.
+The upstream [Medplum Hello World](https://github.com/medplum/medplum-hello-world) project uses tree shaking. The project is pre-configured with `source-map-explorer`, so you can quickly analyze the bundle size.
 
 ![Afiax Hello World Tree Shaking](./tree-shaking.png)
 

@@ -17,7 +17,7 @@ Afiax separates concerns across several boundaries:
 This architecture allows Afiax to support:
 
 - shared SaaS delivery with strong logical isolation
-- dedicated runtime or sovereign deployment patterns
+- a dedicated server for one organisation
 - multiple organizations on one platform foundation
 - controlled partner and referral access
 - customer-specific workflow overlays without changing the core

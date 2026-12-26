@@ -4,15 +4,11 @@ sidebar_position: 1
 
 # Afiax Provider
 
-Afiax Provider is the provider-facing application pattern for clinical users and operations teams. In this section,
-you can learn about the core workflows a provider workspace should support on top of Afiax FHIR.
+Afiax Provider is the app that clinicians, nurses, pharmacists and front-desk staff use in Afiax Clinical Suite. Use this section to learn how it works, before you add to it or build your own version.
 
 ![Afiax Provider screenshot](/img/provider/medplum-provider-app-cover-image.webp)
 
-Afiax Provider is built on Afiax FHIR and follows the same provider-workspace pattern as the upstream Medplum Provider
-reference application. Depending on your organization’s needs, you can use it as a system of record, as a starting
-point for a custom provider workspace, or as an implementation reference for a broader electronic health record
-deployment.
+Its code is in the `examples/medplum-provider` folder of the [Afiax FHIR repository](https://github.com/oortcloudcomputing/afiax-fhir). To see it with made-up patients, open the [public demo](https://www.afiax.africa/demo/).
 
 ## Registering & Signing In
 

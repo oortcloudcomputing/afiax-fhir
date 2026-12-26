@@ -1,0 +1,67 @@
+---
+sidebar_position: 6
+description: Add a page that shows a patient's next clinic visit, and a test for it.
+---
+
+import CodeBlock from '@theme/CodeBlock';
+import page from '!!raw-loader!@site/static/samples/my-afiax/VisitsPage.tsx';
+import pageTest from '!!raw-loader!@site/static/samples/my-afiax/VisitsPage.test.tsx';
+
+# Add a page
+
+People miss clinic days because the date is on a card at home. In this guide, you add a page that shows a patient's next visit and their past ones. You can build any page the same way.
+
+![The clinic visits page, with one visit coming up and one in the past](/img/my-afiax/visits.webp)
+
+## Create the page
+
+Create `src/pages/VisitsPage.tsx`:
+
+<CodeBlock language="tsx" title="src/pages/VisitsPage.tsx">{page}</CodeBlock>
+
+It asks for the patient's appointments, earliest first, and splits them into two lists.
+
+## Add it to the app
+
+1. In `src/Router.tsx`, import the page, and add its address next to `get-care`:
+
+   ```tsx
+   import { VisitsPage } from './pages/VisitsPage';
+
+   <Route path="visits" element={<VisitsPage />} />;
+   ```
+
+2. In `src/components/Header.tsx`, add it to the menu:
+
+   ```ts
+   const navigation = [
+     // Keep the links that are already here
+     { name: 'Visits', href: '/visits' },
+   ];
+   ```
+
+3. Run `npm run dev:offline`, and then click **Visits**. You see two diabetes clinic visits for Achieng.
+
+## Test it
+
+Create `src/pages/VisitsPage.test.tsx`. It uses the same made-up patient, so it needs no server:
+
+<CodeBlock language="tsx" title="src/pages/VisitsPage.test.tsx">{pageTest}</CodeBlock>
+
+Run it:
+
+```bash
+npx jest src/pages/VisitsPage.test.tsx
+```
+
+## Take it further
+
+- **Antenatal care:** add a `code` to the search to show only one kind of visit.
+- **Travel:** show the distance and directions to the clinic.
+- **Reminders:** send an SMS the day before. Do this from a server, not from the app. See [Subscriptions](/docs/subscriptions) and [Bots](/docs/bots).
+
+Keep the words on an SMS private. "You have a visit tomorrow at 9:00" is enough. Don't name the clinic or the condition, because families often share a phone.
+
+## What's next
+
+[Take M-Pesa payments](./take-payments.mdx).

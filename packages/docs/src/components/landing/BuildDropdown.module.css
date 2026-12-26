@@ -13,26 +13,30 @@
   text-decoration: none;
   align-items: center;
   border: none;
-  border-radius: 2.5rem;
+  border-radius: 0;
   text-align: center;
   justify-content: center;
   cursor: pointer;
   background-color: white;
   color: var(--oc-gray-8);
   font-weight: 500;
-  box-shadow: 0px 8px 16px rgba(var(--oc-violet-1-rgb), 0.5), 0px -1px 16px rgba(var(--oc-violet-1-rgb), 0.75);
+  box-shadow:
+    0px 8px 16px rgba(var(--brand-1-rgb), 0.5),
+    0px -1px 16px rgba(var(--brand-1-rgb), 0.75);
 }
 
 .dropdownTrigger:hover,
 .dropdownTriggerActive {
   background-color: white;
-  color: var(--oc-grape-8);
+  color: var(--ifm-color-primary);
 }
 
 [data-theme='dark'] .dropdownTrigger {
-  background-color: #1B1B1D;
+  background-color: #1b1b1d;
   color: var(--oc-gray-2);
-  box-shadow: 0px 8px 16px rgba(var(--oc-grape-8-rgb), 0.25), 0px -1px 16px rgba(var(--oc-grape-8-rgb), 0.5);
+  box-shadow:
+    0px 8px 16px rgba(var(--brand-8-rgb), 0.25),
+    0px -1px 16px rgba(var(--brand-8-rgb), 0.5);
 }
 
 .dropdownMenu {
@@ -42,8 +46,10 @@
   width: 400px;
   background-color: #ffffff;
   border: 1px solid var(--oc-gray-1);
-  border-radius: 1rem;
-  box-shadow: 0px 3px 9px rgba(0, 0, 0, 0.08), 0px 0.7px 1.4625px rgba(0, 0, 0, 0.015);
+  border-radius: 0;
+  box-shadow:
+    0px 3px 9px rgba(0, 0, 0, 0.08),
+    0px 0.7px 1.4625px rgba(0, 0, 0, 0.015);
   padding: 0.5rem;
   z-index: 1000;
   box-sizing: border-box;
@@ -55,7 +61,10 @@
   transform: translateY(-4px);
   visibility: hidden;
   pointer-events: none;
-  transition: opacity 250ms cubic-bezier(0.4, 0, 0.2, 1), transform 250ms cubic-bezier(0.4, 0, 0.2, 1), visibility 250ms cubic-bezier(0.4, 0, 0.2, 1);
+  transition:
+    opacity 250ms cubic-bezier(0.4, 0, 0.2, 1),
+    transform 250ms cubic-bezier(0.4, 0, 0.2, 1),
+    visibility 250ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .dropdownMenuOpen {
@@ -68,8 +77,9 @@
 [data-theme='dark'] .dropdownMenu {
   background-color: #1a1a1a;
   border: 1px solid rgba(var(--oc-gray-8-rgb), 0.5);
-  box-shadow: 0px 3px 9px rgba(0, 0, 0, 0.08), 0px 0.7px 1.4625px rgba(0, 0, 0, 0.015);
-
+  box-shadow:
+    0px 3px 9px rgba(0, 0, 0, 0.08),
+    0px 0.7px 1.4625px rgba(0, 0, 0, 0.015);
 }
 
 .divider {
@@ -98,7 +108,7 @@
 }
 
 .dropdownItem {
-  border-radius: 0.5rem;
+  border-radius: 0;
   text-decoration: none !important;
   color: inherit;
   cursor: pointer;
@@ -111,7 +121,7 @@
 }
 
 .dropdownItem:hover .itemHeader {
-  color: var(--oc-grape-8);
+  color: var(--ifm-color-primary);
 }
 
 [data-theme='dark'] .dropdownItem:hover {
@@ -119,11 +129,11 @@
 }
 
 [data-theme='dark'] .dropdownItem:hover .itemHeader {
-  color: var(--oc-grape-8);
+  color: var(--ifm-color-primary);
 }
 
 .copyItem {
-  border-radius: 0.25rem;
+  border-radius: 0;
   gap: 0.25rem;
 }
 
@@ -185,18 +195,20 @@
   padding: 0.375rem 2rem 0.375rem 0.5rem;
   background: white;
   border: 1px solid var(--oc-gray-3);
-  border-radius: 0.25rem;
+  border-radius: 0;
   font-size: 0.75rem;
   font-family: var(--ifm-font-family-monospace);
   color: var(--oc-gray-8);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  transition: color 150ms ease, border-color 150ms ease;
+  transition:
+    color 150ms ease,
+    border-color 150ms ease;
 }
 
 [data-theme='dark'] .copyInput {
-  background: #1B1B1D;
+  background: #1b1b1d;
   border-color: var(--oc-gray-7);
   color: var(--oc-gray-2);
 }
@@ -215,12 +227,12 @@
 }
 
 .copyContainer:hover .copyInput {
-  color: var(--oc-grape-8);
-  border-color: var(--oc-grape-8);
+  color: var(--ifm-color-primary);
+  border-color: var(--brand-8);
 }
 
 .copyContainer:hover .copyIcon {
-  color: var(--oc-grape-8);
+  color: var(--ifm-color-primary);
 }
 
 [data-theme='dark'] .copyIcon {
@@ -228,13 +240,13 @@
 }
 
 [data-theme='dark'] .copyContainer:hover .copyInput {
-  color: var(--oc-grape-5);
-  border-color: var(--oc-grape-5);
-  background-color: #1B1B1D;
+  color: var(--brand-5);
+  border-color: var(--brand-5);
+  background-color: #1b1b1d;
 }
 
 [data-theme='dark'] .copyContainer:hover .copyIcon {
-  color: var(--oc-grape-5);
+  color: var(--brand-5);
 }
 
 .tooltip {
@@ -245,7 +257,7 @@
   background: var(--oc-gray-9);
   color: #ffffff;
   padding: 0.25rem 0.5rem;
-  border-radius: 0.25rem;
+  border-radius: 0;
   font-family: system-ui;
   white-space: nowrap;
   animation: tooltipFadeIn 150ms ease;

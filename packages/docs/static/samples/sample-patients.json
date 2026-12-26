@@ -1,0 +1,390 @@
+{
+  "resourceType": "Bundle",
+  "type": "transaction",
+  "entry": [
+    {
+      "fullUrl": "urn:uuid:62b16f96-dc9d-5e22-9728-e7f0f1b50f13",
+      "resource": {
+        "resourceType": "Organization",
+        "identifier": [
+          {
+            "system": "https://afiax.example/sample",
+            "value": "clinic"
+          }
+        ],
+        "active": true,
+        "name": "Lakeside Clinic",
+        "address": [
+          {
+            "city": "Kisumu",
+            "country": "KE"
+          }
+        ]
+      },
+      "request": {
+        "method": "PUT",
+        "url": "Organization?identifier=https://afiax.example/sample|clinic"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:bc1430ae-ec7c-5086-b95d-f99e470f0153",
+      "resource": {
+        "resourceType": "Patient",
+        "identifier": [
+          {
+            "system": "https://afiax.example/sample",
+            "value": "wanjiku"
+          }
+        ],
+        "active": true,
+        "name": [
+          {
+            "given": [
+              "Wanjiku"
+            ],
+            "family": "Kamau"
+          }
+        ],
+        "gender": "female",
+        "birthDate": "1988-03-14",
+        "telecom": [
+          {
+            "system": "phone",
+            "value": "+254700000001"
+          }
+        ],
+        "address": [
+          {
+            "city": "Kisumu",
+            "country": "KE"
+          }
+        ],
+        "managingOrganization": {
+          "reference": "urn:uuid:62b16f96-dc9d-5e22-9728-e7f0f1b50f13",
+          "display": "Lakeside Clinic"
+        }
+      },
+      "request": {
+        "method": "PUT",
+        "url": "Patient?identifier=https://afiax.example/sample|wanjiku"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:77a4f3e8-1d3b-58f7-b2c1-7cff17cb5e56",
+      "resource": {
+        "resourceType": "Patient",
+        "identifier": [
+          {
+            "system": "https://afiax.example/sample",
+            "value": "baraka"
+          }
+        ],
+        "active": true,
+        "name": [
+          {
+            "given": [
+              "Baraka"
+            ],
+            "family": "Otieno"
+          }
+        ],
+        "gender": "male",
+        "birthDate": "2024-02-02",
+        "telecom": [
+          {
+            "system": "phone",
+            "value": "+254700000002"
+          }
+        ],
+        "address": [
+          {
+            "city": "Kisumu",
+            "country": "KE"
+          }
+        ],
+        "managingOrganization": {
+          "reference": "urn:uuid:62b16f96-dc9d-5e22-9728-e7f0f1b50f13",
+          "display": "Lakeside Clinic"
+        }
+      },
+      "request": {
+        "method": "PUT",
+        "url": "Patient?identifier=https://afiax.example/sample|baraka"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:9fb588b7-fb70-56cf-8ac4-7548547ad2f2",
+      "resource": {
+        "resourceType": "Observation",
+        "identifier": [
+          {
+            "system": "https://afiax.example/sample",
+            "value": "wanjiku-sugar-1"
+          }
+        ],
+        "status": "final",
+        "subject": {
+          "reference": "urn:uuid:bc1430ae-ec7c-5086-b95d-f99e470f0153",
+          "display": "Wanjiku Kamau"
+        },
+        "effectiveDateTime": "2026-09-03T09:00:00+03:00",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "15074-8",
+              "display": "Glucose [Moles/volume] in Blood"
+            }
+          ],
+          "text": "Blood sugar"
+        },
+        "valueQuantity": {
+          "value": 8.9,
+          "unit": "mmol/L",
+          "system": "http://unitsofmeasure.org",
+          "code": "mmol/L"
+        }
+      },
+      "request": {
+        "method": "PUT",
+        "url": "Observation?identifier=https://afiax.example/sample|wanjiku-sugar-1"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:ace4a6d6-5895-58f8-ad16-2bacdc327ccd",
+      "resource": {
+        "resourceType": "Observation",
+        "identifier": [
+          {
+            "system": "https://afiax.example/sample",
+            "value": "wanjiku-sugar-2"
+          }
+        ],
+        "status": "final",
+        "subject": {
+          "reference": "urn:uuid:bc1430ae-ec7c-5086-b95d-f99e470f0153",
+          "display": "Wanjiku Kamau"
+        },
+        "effectiveDateTime": "2026-10-01T09:00:00+03:00",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "15074-8",
+              "display": "Glucose [Moles/volume] in Blood"
+            }
+          ],
+          "text": "Blood sugar"
+        },
+        "valueQuantity": {
+          "value": 7.8,
+          "unit": "mmol/L",
+          "system": "http://unitsofmeasure.org",
+          "code": "mmol/L"
+        }
+      },
+      "request": {
+        "method": "PUT",
+        "url": "Observation?identifier=https://afiax.example/sample|wanjiku-sugar-2"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:bf0c2e78-4185-51a7-964c-68b17a4bc7ef",
+      "resource": {
+        "resourceType": "Observation",
+        "identifier": [
+          {
+            "system": "https://afiax.example/sample",
+            "value": "wanjiku-sugar-3"
+          }
+        ],
+        "status": "final",
+        "subject": {
+          "reference": "urn:uuid:bc1430ae-ec7c-5086-b95d-f99e470f0153",
+          "display": "Wanjiku Kamau"
+        },
+        "effectiveDateTime": "2026-11-05T09:00:00+03:00",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "15074-8",
+              "display": "Glucose [Moles/volume] in Blood"
+            }
+          ],
+          "text": "Blood sugar"
+        },
+        "valueQuantity": {
+          "value": 6.7,
+          "unit": "mmol/L",
+          "system": "http://unitsofmeasure.org",
+          "code": "mmol/L"
+        }
+      },
+      "request": {
+        "method": "PUT",
+        "url": "Observation?identifier=https://afiax.example/sample|wanjiku-sugar-3"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:45ea2d39-dee1-5b84-97f6-fdc9e748cfa4",
+      "resource": {
+        "resourceType": "Observation",
+        "identifier": [
+          {
+            "system": "https://afiax.example/sample",
+            "value": "wanjiku-bp-1"
+          }
+        ],
+        "status": "final",
+        "subject": {
+          "reference": "urn:uuid:bc1430ae-ec7c-5086-b95d-f99e470f0153",
+          "display": "Wanjiku Kamau"
+        },
+        "effectiveDateTime": "2026-11-05T09:05:00+03:00",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "85354-9"
+            }
+          ],
+          "text": "Blood pressure"
+        },
+        "component": [
+          {
+            "code": {
+              "coding": [
+                {
+                  "system": "http://loinc.org",
+                  "code": "8462-4"
+                }
+              ],
+              "text": "Diastolic"
+            },
+            "valueQuantity": {
+              "value": 82,
+              "unit": "mmHg",
+              "system": "http://unitsofmeasure.org",
+              "code": "mm[Hg]"
+            }
+          },
+          {
+            "code": {
+              "coding": [
+                {
+                  "system": "http://loinc.org",
+                  "code": "8480-6"
+                }
+              ],
+              "text": "Systolic"
+            },
+            "valueQuantity": {
+              "value": 131,
+              "unit": "mmHg",
+              "system": "http://unitsofmeasure.org",
+              "code": "mm[Hg]"
+            }
+          }
+        ]
+      },
+      "request": {
+        "method": "PUT",
+        "url": "Observation?identifier=https://afiax.example/sample|wanjiku-bp-1"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:e9b6da1d-2a5b-54f7-a1d0-6a761cb2696b",
+      "resource": {
+        "resourceType": "MedicationRequest",
+        "identifier": [
+          {
+            "system": "https://afiax.example/sample",
+            "value": "wanjiku-metformin"
+          }
+        ],
+        "status": "active",
+        "intent": "order",
+        "subject": {
+          "reference": "urn:uuid:bc1430ae-ec7c-5086-b95d-f99e470f0153",
+          "display": "Wanjiku Kamau"
+        },
+        "authoredOn": "2026-11-05",
+        "medicationCodeableConcept": {
+          "text": "Metformin 500 mg tablets"
+        },
+        "dosageInstruction": [
+          {
+            "text": "As directed by the clinician"
+          }
+        ]
+      },
+      "request": {
+        "method": "PUT",
+        "url": "MedicationRequest?identifier=https://afiax.example/sample|wanjiku-metformin"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:1725b5d6-801b-5b23-80c7-dacb8bb9e9ba",
+      "resource": {
+        "resourceType": "Immunization",
+        "identifier": [
+          {
+            "system": "https://afiax.example/sample",
+            "value": "baraka-measles"
+          }
+        ],
+        "status": "completed",
+        "patient": {
+          "reference": "urn:uuid:77a4f3e8-1d3b-58f7-b2c1-7cff17cb5e56",
+          "display": "Baraka Otieno"
+        },
+        "occurrenceDateTime": "2024-11-04",
+        "vaccineCode": {
+          "text": "Measles-rubella, first dose"
+        }
+      },
+      "request": {
+        "method": "PUT",
+        "url": "Immunization?identifier=https://afiax.example/sample|baraka-measles"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:9f6bb19b-047d-5937-bdc3-de332bc05552",
+      "resource": {
+        "resourceType": "Observation",
+        "identifier": [
+          {
+            "system": "https://afiax.example/sample",
+            "value": "baraka-weight"
+          }
+        ],
+        "status": "final",
+        "subject": {
+          "reference": "urn:uuid:77a4f3e8-1d3b-58f7-b2c1-7cff17cb5e56",
+          "display": "Baraka Otieno"
+        },
+        "effectiveDateTime": "2026-10-12T10:00:00+03:00",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "29463-7"
+            }
+          ],
+          "text": "Weight"
+        },
+        "valueQuantity": {
+          "value": 12.4,
+          "unit": "kg",
+          "system": "http://unitsofmeasure.org",
+          "code": "kg"
+        }
+      },
+      "request": {
+        "method": "PUT",
+        "url": "Observation?identifier=https://afiax.example/sample|baraka-weight"
+      }
+    }
+  ]
+}

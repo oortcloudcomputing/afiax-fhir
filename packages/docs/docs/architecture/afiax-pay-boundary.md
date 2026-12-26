@@ -4,7 +4,7 @@ sidebar_position: 5
 
 # Afiax FHIR and Afiax Pay Boundary
 
-This page defines how Afiax FHIR integrates with Afiax Pay inside Afiax Enterprise.
+This page defines how Afiax FHIR integrates with Afiax Pay inside Afiax Clinical Suite.
 
 Afiax Pay is the payments and wallet platform in the enterprise architecture.
 
@@ -64,7 +64,7 @@ already runs in this repo.
 
 ## Payment interactions in the platform
 
-Afiax Pay operates as the country-neutral payment rail in Afiax Enterprise.
+Afiax Pay operates as the country-neutral payment rail in Afiax Clinical Suite.
 
 It supports:
 

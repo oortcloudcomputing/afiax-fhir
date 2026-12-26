@@ -164,9 +164,9 @@ curl -X PATCH 'https://api.medplum.com/admin/projects/example-project-id/members
 // start-block prepareJson
 {
   "resourceType": "Patient",
-  "firstName": "Homer",
-  "lastName": "Simpson",
-  "email": "homer@example.com",
+  "firstName": "Baraka",
+  "lastName": "Otieno",
+  "email": "baraka@example.com",
   "sendEmail": false
 }
 // end-block prepareJson
@@ -175,23 +175,23 @@ curl -X PATCH 'https://api.medplum.com/admin/projects/example-project-id/members
 // start-block inviteUserTs
 await medplum.post('/admin/projects/example-project-id/invite', {
   resourceType: 'Patient',
-  firstName: 'Homer',
-  lastName: 'Simpson',
-  email: 'homer@example.com',
+  firstName: 'Baraka',
+  lastName: 'Otieno',
+  email: 'baraka@example.com',
   sendEmail: false,
 });
 // end-block inviteUserTs
 
 /*
 // start-block inviteUserCli
-medplum post 'admin/projects/example-project-id/invite' '{"resourceType":"Patient","firstName":"Homer","lastName":"Simpson","email":"homer@example.com", "sendEmail":"false"}'
+medplum post 'admin/projects/example-project-id/invite' '{"resourceType":"Patient","firstName":"Baraka","lastName":"Otieno","email":"baraka@example.com", "sendEmail":"false"}'
 // end-block inviteUserCli
 
 // start-block inviteUserCurl
 curl 'https://api.medplum.com/admin/projects/example-project-id/invite' \
   -H 'Authorization: Bearer ${accessToken}' \
   -H 'Content-Type: application/json' \
-  --data-raw '{"resourceType":"Patient","firstName":"Homer","lastName":"Simpson","email":"homer@example.com", "sendEmail":"false"}'
+  --data-raw '{"resourceType":"Patient","firstName":"Baraka","lastName":"Otieno","email":"baraka@example.com", "sendEmail":"false"}'
 // end-block inviteUserCurl
 */
 
@@ -199,9 +199,9 @@ curl 'https://api.medplum.com/admin/projects/example-project-id/invite' \
 // start-block prepareJsonAdmin
 {
   "resourceType": "Patient",
-  "firstName": "Homer",
-  "lastName": "Simpson",
-  "email": "homer@example.com",
+  "firstName": "Baraka",
+  "lastName": "Otieno",
+  "email": "baraka@example.com",
   "membership": {
     "admin": true,
   },
@@ -213,9 +213,9 @@ curl 'https://api.medplum.com/admin/projects/example-project-id/invite' \
 // start-block prepareJsonAccessPolicy
 {
   "resourceType": "Patient",
-  "firstName": "Homer",
-  "lastName": "Simpson",
-  "email": "homer@example.com",
+  "firstName": "Baraka",
+  "lastName": "Otieno",
+  "email": "baraka@example.com",
   "membership": {
     "access": [
       {

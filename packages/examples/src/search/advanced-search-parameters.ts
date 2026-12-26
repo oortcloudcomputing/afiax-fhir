@@ -10,17 +10,17 @@ const medplum = new MedplumClient();
 
 // start-block idTs
 await medplum.searchResources('Patient', {
-  _id: 'homer-simpson,marge-simpson,lisa-simpson',
+  _id: 'baraka-otieno,achieng-otieno,neema-otieno',
 });
 // end-block idTs
 
 /*
 // start-block idCli
-medplum get 'Patient?_id=homer-simpson,marge-simpson,lisa-simpson'
+medplum get 'Patient?_id=baraka-otieno,achieng-otieno,neema-otieno'
 // end-block idCli
 
 // start-block idCurl
-curl 'https://api.medplum.com/fhir/R4/Patient?_id=homer-simpson,marge-simpson,lisa-simpson' \
+curl 'https://api.medplum.com/fhir/R4/Patient?_id=baraka-otieno,achieng-otieno,neema-otieno' \
   -H 'authorization: Bearer $ACCESS_TOKEN' \
   -H 'content-type: application/fhir+json' \
 // end-block idCurl
@@ -46,7 +46,7 @@ curl 'https://api.medplum.com/fhir/R4/Communication?&_lastUpdated=gt2023-10-01' 
 
 // start-block summaryTs
 await medplum.searchResources('Patient', {
-  _id: 'homer-simpson',
+  _id: 'baraka-otieno',
   _summary: true,
 });
 
@@ -64,8 +64,8 @@ Example response:
   active: true,
   name: [
     {
-      family: 'Simpson',
-      given: ['Homer', 'Jay'],
+      family: 'Otieno',
+      given: ['Baraka', 'Jay'],
     },
   ],
   gender: 'male',
@@ -93,7 +93,7 @@ Example response:
 
 /*
 // start-block summaryCli
-medplum get 'Patient?_id=homer-simpson&_summary=true'
+medplum get 'Patient?_id=baraka-otieno&_summary=true'
 
 Example response:
 {
@@ -108,8 +108,8 @@ Example response:
   active: true,
   name: [
     {
-      family: 'Simpson',
-      given: ['Homer', 'Jay'],
+      family: 'Otieno',
+      given: ['Baraka', 'Jay'],
     },
   ],
   gender: 'male',
@@ -135,7 +135,7 @@ Example response:
 // end-block summaryCli
 
 // start-block summaryCurl
-curl 'https://api.medplum.com/fhir/R4/Patient?_id=homer-simpson&_summary=true' \
+curl 'https://api.medplum.com/fhir/R4/Patient?_id=baraka-otieno&_summary=true' \
   -H 'authorization: Bearer $ACCESS_TOKEN' \
   -H 'content-type: application/fhir+json' \
 
@@ -152,8 +152,8 @@ Example response:
   active: true,
   name: [
     {
-      family: 'Simpson',
-      given: ['Homer', 'Jay'],
+      family: 'Otieno',
+      given: ['Baraka', 'Jay'],
     },
   ],
   gender: 'male',
@@ -200,7 +200,7 @@ Example Response:
       ],
     },
     subject: {
-      reference: 'Patient/homer-simpson',
+      reference: 'Patient/baraka-otieno',
     },
     performer: [
       {
@@ -221,7 +221,7 @@ Example Response:
       ],
     },
     subject: {
-      reference: 'Patient/marge-simpson',
+      reference: 'Patient/achieng-otieno',
     },
     performer: [
       {
@@ -252,7 +252,7 @@ Example Response:
       ],
     },
     subject: {
-      reference: 'Patient/homer-simpson',
+      reference: 'Patient/baraka-otieno',
     },
     performer: [
       {
@@ -273,7 +273,7 @@ Example Response:
       ],
     },
     subject: {
-      reference: 'Patient/marge-simpson',
+      reference: 'Patient/achieng-otieno',
     },
     performer: [
       {
@@ -304,7 +304,7 @@ Example Response:
       ],
     },
     subject: {
-      reference: 'Patient/homer-simpson',
+      reference: 'Patient/baraka-otieno',
     },
     performer: [
       {
@@ -325,7 +325,7 @@ Example Response:
       ],
     },
     subject: {
-      reference: 'Patient/marge-simpson',
+      reference: 'Patient/achieng-otieno',
     },
     performer: [
       {
@@ -393,17 +393,17 @@ curl 'https://api.medplum.com/fhir/R4/Observation?_profile=https://example.org/S
 
 // start-block compartmentTs
 await medplum.searchResources('Communication', {
-  _compartment: 'Patient/homer-simpson',
+  _compartment: 'Patient/baraka-otieno',
 });
 // end-block compartmentTs
 
 /*
 // start-block compartmentCli
-medplum get 'Communication?_compartment=Patient/homer-simpson'
+medplum get 'Communication?_compartment=Patient/baraka-otieno'
 // end-block compartmentCli
 
 // start-block compartmentCurl
-curl 'https://api.medplum.com/fhir/R4/Communication?_compartment=Patient/homer-simpson' \
+curl 'https://api.medplum.com/fhir/R4/Communication?_compartment=Patient/baraka-otieno' \
   -H 'authorization: Bearer $ACCESS_TOKEN' \
   -H 'content-type: application/fhir+json' \
 // end-block compartmentCurl

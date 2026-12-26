@@ -24,7 +24,7 @@ flowchart TD
    end
    A-->|member| B
    A-->|member| C
-   A-->|subject| D[<table><thead><tr><th>Patient</th></tr></thead><tbody><tr><td>Homer Simpson</td></tr></tbody></table>]
+   A-->|subject| D[<table><thead><tr><th>Patient</th></tr></thead><tbody><tr><td>Baraka Otieno</td></tr></tbody></table>]
 
 ```
 

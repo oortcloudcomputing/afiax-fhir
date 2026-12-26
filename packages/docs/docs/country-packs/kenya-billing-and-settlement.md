@@ -4,11 +4,10 @@ sidebar_position: 4
 
 # Kenya Billing and Settlement
 
-This page defines how the Kenya pack connects SHA reimbursement workflows in Afiax FHIR to Afiax Billing under Afiax
-Enterprise.
+This page defines how the Kenya pack connects SHA reimbursement workflows in Afiax FHIR to Afiax Billing.
 
-It keeps Kenya-specific payer and settlement behavior inside the Kenya pack while the shared billing docs remain
-pan-African and country-neutral.
+It keeps Kenya-specific payer and settlement behavior inside the Kenya pack so the shared billing pages
+apply in every country.
 
 ## System ownership in the Kenya revenue cycle
 

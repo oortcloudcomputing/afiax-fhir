@@ -11,7 +11,7 @@ const eligibilityCheck: CoverageEligibilityRequest =
     purpose: ['validation'],
     created: '2021-01-01T00:00:00.000Z',
     patient: {
-      reference: 'Patient/homer-simpson',
+      reference: 'Patient/baraka-otieno',
     },
     provider: {
       reference: 'Practitioner/dr-alice-smith',
@@ -22,7 +22,7 @@ const eligibilityCheck: CoverageEligibilityRequest =
     insurance: [
       {
         coverage: {
-          reference: 'Coverage/homer-simpson-coverage',
+          reference: 'Coverage/baraka-otieno-coverage',
         },
       },
     ],
@@ -99,7 +99,7 @@ const eligibilityResponse: CoverageEligibilityResponse =
     purpose: ['validation'],
     created: '2021-01-01T00:00:00.000Z',
     patient: {
-      reference: 'Patient/homer-simpson',
+      reference: 'Patient/baraka-otieno',
     },
     request: {
       reference: 'CoverageEligibilityRequest/coverage-validation-request',
@@ -112,7 +112,7 @@ const eligibilityResponse: CoverageEligibilityResponse =
     insurance: [
       {
         coverage: {
-          reference: 'Coverage/homer-simpson-coverage',
+          reference: 'Coverage/baraka-otieno-coverage',
         },
         inforce: true,
         item: [

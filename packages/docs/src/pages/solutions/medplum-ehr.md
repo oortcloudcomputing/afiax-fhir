@@ -1,39 +1,10 @@
-# Afiax EHR Foundation
+---
+title: Start from Afiax Provider
+---
 
-Afiax can power a streamlined provider application for charting, scheduling, orders, communication, and operational
-coordination. The point is not a fixed off-the-shelf screen set, but a reusable clinical foundation that can be
-adapted to different provider models and markets.
+# Start from Afiax Provider
 
-## Core workflow areas
+Afiax Provider is the app that clinicians use in Afiax Clinical Suite. It covers patients, visits, notes, orders and prescriptions, and its code is open for you to build on.
 
-- charting and encounter management
-- scheduling and access coordination
-- orders, diagnostics, and medications
-- task-based operational workflow
-- communications and care coordination
-- billing and payer-facing workflow where needed
-
-## Platform foundation
-
-These experiences sit on top of the same Afiax capabilities described elsewhere in the docs:
-
-- [custom clinical applications](/solutions/custom-ehr)
-- [scheduling](/products/scheduling)
-- [communications](/products/communications)
-- [care plans](/products/careplans)
-- [revenue cycle and payer operations](/products/billing)
-
-## Governance and security
-
-Afiax provider experiences inherit:
-
-- access control and tenant boundaries
-- audit and provenance
-- Bot-driven automation
-- country-pack localization for market-specific workflows
-
-## Related docs
-
-- [Products](/products)
-- [Solution patterns](/solutions)
-- [Architecture](/docs/architecture)
+- [See what it does](/docs/provider)
+- [Build your own app for clinicians](/solutions/custom-ehr)

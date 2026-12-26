@@ -1,0 +1,52 @@
+---
+sidebar_position: 1
+sidebar_label: Start here
+description: My Afiax is a working patient app that you can take, change and launch as your own.
+---
+
+import { Certification } from '@site/src/components/Certification';
+
+# Build on My Afiax
+
+You have an idea for a health app. Maybe it's a diabetes follow-up app for a clinic in Kisumu, an antenatal programme in Turkana, or a members' app for a chain of chemists. Before you can build that idea, you normally spend months on sign-in, patient records, consent, audit and payments.
+
+My Afiax gives you those months back. It's a complete patient app, already working on Afiax. You take the code, add your idea, put your own name on it, and launch.
+
+![The My Afiax home page, greeting a patient by name](/img/my-afiax/home.webp)
+
+## What already works
+
+| A patient can | You don't have to build |
+| --- | --- |
+| Sign in, or sign up if the facility allows it | Accounts, passwords, sessions and password reset |
+| See lab results, medicines, vaccines and vital signs | A health data model, and screens for each kind of record |
+| Record readings at home, such as weight or blood pressure | Forms, units, charts and correct clinical codes |
+| Message the care team | Secure messaging tied to the patient's record |
+| Follow a care plan and answer questionnaires | Tasks, forms and follow-up |
+| Book a visit, where the facility has opened its schedule | Slots and booking |
+| See their cover and payments | Links to insurers and receipts |
+
+Underneath is Afiax FHIR, the same patient record that clinicians use in Afiax Clinical Suite. When a patient adds a reading in your app, their clinician can see it. <Certification />
+
+## What people build with it
+
+- **A long-term condition app.** Add blood sugar or peak flow, and remind people about clinic days. Start with [Add a health measure](./add-a-measure.md).
+- **A maternal health programme.** Add a page for antenatal visits, in the languages that mothers speak. Start with [Add a page](./add-a-page.mdx) and [Make it yours](./make-it-yours.mdx).
+- **An app for your own clinic or hospital group.** Change the name, logo and colours, and let patients pay by M-Pesa. Start with [Take M-Pesa payments](./take-payments.mdx).
+- **A patient app for a facility that already has an EHR.** Keep their system, and [connect it to Afiax](/docs/connect).
+
+## Follow the guides in order
+
+1. [Run My Afiax on your computer](./run-it.md). You can work with no internet and no account.
+2. [Find your way around the code](./how-it-works.md).
+3. [Make it yours](./make-it-yours.mdx): name, colours and Kiswahili.
+4. [Add a health measure](./add-a-measure.md): blood sugar, in one file.
+5. [Add a page](./add-a-page.mdx): clinic visits, with a test.
+6. [Take M-Pesa payments](./take-payments.mdx).
+7. [Test it and go live](./go-live.mdx).
+
+You need to know some React and TypeScript. You don't need to know FHIR, because the guides explain each part when you reach it.
+
+## What it costs
+
+A free project is enough to build and test with made-up patients. You pay when a facility goes live with real ones. See [Plans](/docs/afiax-cloud/plans-and-onboarding).

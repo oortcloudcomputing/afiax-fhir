@@ -58,7 +58,7 @@
 
 .link:hover,
 .bottomLink:hover {
-  color: var(--oc-grape-6);
+  color: var(--brand-6);
   text-decoration: none;
 }
 

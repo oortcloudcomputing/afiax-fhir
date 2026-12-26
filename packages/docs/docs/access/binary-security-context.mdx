@@ -35,7 +35,7 @@ Binary resources **cannot** use compartment-based access controls. They require 
   "id": "example-binary",
   "contentType": "application/pdf",
   "securityContext": {
-    "reference": "Patient/homer-simpson"
+    "reference": "Patient/baraka-otieno"
   }
 }
 ```
@@ -72,7 +72,7 @@ Most developers create Binary resources by uploading raw binary content via HTTP
 curl -X POST \
   -H "Authorization: Bearer YOUR_TOKEN" \
   -H "Content-Type: application/pdf" \
-  -H "X-Security-Context: Patient/homer-simpson" \
+  -H "X-Security-Context: Patient/baraka-otieno" \
   --data-binary "@patient-report.pdf" \
   https://fhir.afiax.africa/fhir/R4/Binary
 ```
@@ -213,7 +213,7 @@ For DiagnosticReports with Binary attachments:
 {
   "resourceType": "DiagnosticReport",
   "subject": {
-    "reference": "Patient/homer-simpson"
+    "reference": "Patient/baraka-otieno"
   },
   "presentedForm": [
     {
@@ -232,7 +232,7 @@ Ensure the Binary has matching securityContext:
   "id": "report-binary-id",
   "contentType": "application/pdf",
   "securityContext": {
-    "reference": "Patient/homer-simpson"
+    "reference": "Patient/baraka-otieno"
   }
 }
 ```

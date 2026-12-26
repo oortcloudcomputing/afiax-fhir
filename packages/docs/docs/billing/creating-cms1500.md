@@ -5,7 +5,7 @@ sidebar_position: 4
 # Afiax Billing Settlement Exports
 
 Afiax Billing settlement exports package the reimbursement state from Afiax FHIR into the finance and settlement flows
-used by Afiax Enterprise.
+used by Afiax Clinical Suite.
 
 This export path is driven by canonical FHIR resources, country-pack reimbursement workflows, and the Afiax Billing
 integration layer.
@@ -22,7 +22,7 @@ integration layer.
 
 ## Export flow
 
-Settlement exports in Afiax Enterprise follow this flow:
+Settlement exports in Afiax Clinical Suite follow this flow:
 
 1. Afiax FHIR records the billable care event and reimbursement context.
 2. Country packs execute any claim submission or reimbursement exchange that belongs to the market workflow.

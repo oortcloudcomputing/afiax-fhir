@@ -734,8 +734,8 @@ response = {
             id: 'example-patient-id-1',
             name: [
               {
-                given: ['Bart'],
-                family: 'Simpson',
+                given: ['Juma'],
+                family: 'Otieno',
               },
             ],
           },
@@ -746,8 +746,8 @@ response = {
             id: 'example-patient-id-2',
             name: [
               {
-                given: ['Homer'],
-                family: 'Simpson',
+                given: ['Baraka'],
+                family: 'Otieno',
               },
             ],
           },

@@ -5,8 +5,8 @@ import type { Config } from '@docusaurus/types';
 import { themes as prismThemes } from 'prism-react-renderer';
 
 const config: Config = {
-  title: 'Afiax FHIR',
-  tagline: 'Managed, Kenya-hosted clinical platform by Oortcloud',
+  title: 'Afiax Developers',
+  tagline: 'Build your medical app. The hard part is done.',
   url: 'https://www.fhirdocs.afiax.africa',
   baseUrl: '/',
   trailingSlash: false,
@@ -82,45 +82,20 @@ const config: Config = {
         height: 44,
       },
       items: [
+        { to: '/docs/my-afiax', label: 'Build on My Afiax', position: 'left' },
+        { to: '/docs/connect', label: 'Connect an EHR', position: 'left' },
+        { to: '/docs/tutorials', label: 'Tutorials', position: 'left' },
+        { to: '/docs/products', label: 'Products', position: 'left' },
+        { to: '/docs/api', label: 'API', position: 'left' },
         {
-          type: 'doc',
-          docId: 'architecture/index',
-          label: 'Architecture',
-          position: 'left',
-        },
-        {
-          type: 'doc',
-          docId: 'country-packs/index',
-          label: 'Country Packs',
-          position: 'left',
-        },
-        {
-          type: 'doc',
-          docId: 'products/index',
-          position: 'left',
-          label: 'Products',
-        },
-        {
-          type: 'doc',
-          docId: 'afiax-cloud/index',
-          position: 'left',
-          label: 'Afiax Cloud',
-        },
-        {
-          type: 'doc',
-          docId: 'home',
-          position: 'left',
-          label: 'Docs',
-        },
-        {
-          to: 'https://app.afiax.africa/signin',
-          label: 'Sign In',
+          to: 'https://account.oortcloudcomputing.co.ke/portal',
+          label: 'My account',
           position: 'right',
           className: 'button button--outline button--primary navbar-btn navbar-btn-outlined',
         },
         {
-          to: 'https://www.afiax.africa',
-          label: 'Visit Afiax',
+          to: 'https://account.oortcloudcomputing.co.ke/signup?for=me&uses=developer',
+          label: 'Create a free project',
           position: 'right',
           className: 'button button--primary navbar-btn navbar-btn-filled',
         },
@@ -129,74 +104,33 @@ const config: Config = {
     footer: {
       links: [
         {
-          title: 'Developers',
+          title: 'Build',
           items: [
-            {
-              label: 'Architecture',
-              to: '/docs/architecture',
-            },
-            {
-              label: 'Enterprise platform',
-              to: '/docs/architecture/enterprise-platform',
-            },
-            {
-              label: 'Canonical model',
-              to: '/docs/architecture/canonical-model',
-            },
-            {
-              label: 'Country packs',
-              to: '/docs/country-packs',
-            },
+            { label: 'Build on My Afiax', to: '/docs/my-afiax' },
+            { label: 'Connect an EHR', to: '/docs/connect' },
+            { label: 'Quickstart', to: '/docs/quickstart' },
+            { label: 'Tutorials', to: '/docs/tutorials' },
+            { label: 'API reference', to: '/docs/api' },
           ],
         },
         {
-          title: 'Platform',
+          title: 'What you build on',
           items: [
-            {
-              label: 'Kenya reference pack',
-              to: '/docs/country-packs/kenya',
-            },
-            {
-              label: 'Country pack SDK',
-              to: '/docs/country-packs/sdk',
-            },
-            {
-              label: 'Platform foundation',
-              to: '/docs/architecture/platform-foundation',
-            },
-            {
-              label: 'Bots',
-              to: '/docs/bots',
-            },
-            {
-              label: 'Afiax Cloud',
-              to: '/docs/afiax-cloud',
-            },
-            {
-              label: 'Products',
-              to: '/docs/products',
-            },
+            { label: 'Products', to: '/docs/products' },
+            { label: 'Kenya pack', to: '/docs/country-packs/kenya' },
+            { label: 'Afiax Cloud', to: '/docs/afiax-cloud' },
+            { label: 'Plans', to: '/docs/afiax-cloud/plans-and-onboarding' },
+            { label: 'Security', to: '/security' },
           ],
         },
         {
           title: 'Company',
           items: [
-            {
-              label: 'Website',
-              to: 'https://www.afiax.africa',
-            },
-            {
-              label: 'GitHub',
-              to: 'https://github.com/oortcloudcomputing/afiax-fhir',
-            },
-            {
-              label: 'Contact',
-              to: 'mailto:info@afiax.africa',
-            },
-            {
-              label: 'Contributing',
-              to: '/docs/contributing',
-            },
+            { label: 'Afiax', to: 'https://www.afiax.africa' },
+            { label: 'Oortcloud Developers', to: 'https://developers.oortcloudcomputing.co.ke' },
+            { label: 'GitHub', to: 'https://github.com/oortcloudcomputing/afiax-fhir' },
+            { label: 'Contribute', to: '/docs/contributing' },
+            { label: 'Contact', to: '/contact' },
           ],
         },
       ],

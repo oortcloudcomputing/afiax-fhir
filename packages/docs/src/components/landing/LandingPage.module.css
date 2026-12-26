@@ -80,17 +80,6 @@
 
 .heroImageContainer {
   position: relative;
-  overflow: hidden;
-  background-color: var(--oc-orange-1);
-  border: 1px solid rgba(var(--oc-orange-0-rgb), 0.25);
-  border-radius: 4px;
-  aspect-ratio: 16 / 8;
-
-}
-
-[data-theme='dark'] .heroImageContainer {
-  background-color: var(--oc-gray-9);
-  border: 1px solid rgba(var(--oc-gray-7-rgb), 0.25);
 }
 
 .heroImage {
@@ -102,7 +91,7 @@
   height: auto;
   border-top-left-radius: 16px;
   border-top-right-radius: 16px;
-  box-shadow: 0px 8px 40px rgba(var(--oc-orange-3-rgb), 0.75);
+  box-shadow: 0px 8px 40px rgba(var(--brand-3-rgb), 0.75);
 }
 
 [data-theme='dark'] .heroImage {
@@ -149,7 +138,7 @@
   text-decoration: none;
   align-items: center;
   border: none;
-  border-radius: 2.5rem;
+  border-radius: 0;
   text-align: center;
   justify-content: center;
   cursor: pointer;
@@ -161,17 +150,17 @@
 }
 
 .purpleButton {
-  background-color: var(--oc-grape-8);
+  background-color: var(--brand-8);
   color: #fff;
 }
 
 .purpleButton:hover {
-  background-color: var(--oc-grape-9);
+  background-color: var(--brand-9);
 }
 
 .ctaBanner {
   position: relative;
-  background-color: var(--oc-grape-0);
+  background-color: var(--brand-0);
   width: 100%;
   padding: 6rem 0 4rem 0;
   margin-top: 10rem;
@@ -184,7 +173,7 @@
   left: 0;
   right: 0;
   height: 120px;
-  background: linear-gradient(to bottom, transparent, var(--oc-grape-0));
+  background: linear-gradient(to bottom, transparent, var(--brand-0));
   pointer-events: none;
 }
 
@@ -241,23 +230,27 @@
 .ctaWhiteButton {
   background-color: white;
   color: var(--oc-gray-8);
-  box-shadow: 0px 8px 16px rgba(var(--oc-violet-1-rgb), 0.5), 0px -1px 16px rgba(var(--oc-violet-1-rgb), 0.75);
+  box-shadow:
+    0px 8px 16px rgba(var(--brand-1-rgb), 0.5),
+    0px -1px 16px rgba(var(--brand-1-rgb), 0.75);
 }
 
 .ctaWhiteButton:hover {
   background-color: white;
-  color: var(--oc-grape-8);
+  color: var(--ifm-color-primary);
 }
 
 [data-theme='dark'] .ctaWhiteButton {
-  background-color: #1B1B1D;
+  background-color: #1b1b1d;
   color: var(--oc-gray-2);
-  box-shadow: 0px 8px 16px rgba(var(--oc-grape-8-rgb), 0.25), 0px -1px 16px rgba(var(--oc-grape-8-rgb), 0.5);
+  box-shadow:
+    0px 8px 16px rgba(var(--brand-8-rgb), 0.25),
+    0px -1px 16px rgba(var(--brand-8-rgb), 0.5);
 }
 
 [data-theme='dark'] .ctaWhiteButton:hover {
-  background-color: #1B1B1D;
-  color: var(--oc-grape-5);
+  background-color: #1b1b1d;
+  color: var(--brand-5);
 }
 
 .masonryGrid {
@@ -301,4 +294,3 @@
     column-count: 1;
   }
 }
-

@@ -16,8 +16,8 @@
 }
 
 .toggleButton:hover {
-  border-color: var(--oc-grape-8);
-  color: var(--oc-grape-8);
+  border-color: var(--brand-8);
+  color: var(--ifm-color-primary);
 }
 
 [data-theme='dark'] .toggleButton {
@@ -25,8 +25,8 @@
 }
 
 [data-theme='dark'] .toggleButton:hover {
-  border-color: var(--oc-grape-5);
-  color: var(--oc-grape-5);
+  border-color: var(--brand-5);
+  color: var(--brand-5);
 }
 
 .toggleIcon {

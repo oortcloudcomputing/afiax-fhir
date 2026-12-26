@@ -4,9 +4,9 @@
   padding-right: 0.75rem;
   padding-left: 1rem;
   grid-column-gap: 0.5rem;
-  background-color: #eddeff;
+  background-color: var(--brand-1);
   transition: all 200ms ease;
-  color: var(--oc-grape-8);
+  color: var(--ifm-color-primary);
   font-size: 1rem;
   line-height: 2rem;
   text-decoration: none;
@@ -15,17 +15,17 @@
   border-style: none;
   border-width: 1px;
   border-color: #000;
-  border-radius: 2.5rem;
+  border-radius: 0;
   text-align: center;
 }
 
 .cardButton:hover {
-  background-color: #ebe6fe;
-  color: var(--oc-grape-8);
+  background-color: var(--brand-1);
+  color: var(--ifm-color-primary);
   cursor: pointer;
   text-decoration: none;
 }
 
 [data-theme='dark'] .cardButton {
-  background: #19122c;
+  background: var(--ifm-color-emphasis-200);
 }

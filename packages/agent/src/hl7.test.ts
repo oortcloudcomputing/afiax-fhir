@@ -61,7 +61,7 @@ describe('HL7', () => {
     endpoint = await medplum.createResource<Endpoint>({
       resourceType: 'Endpoint',
       status: 'active',
-      address: 'mllp://0.0.0.0:57000',
+      address: 'mllp://0.0.0.0:21000',
       connectionType: { code: ContentType.HL7_V2 },
       payloadType: [{ coding: [{ code: ContentType.HL7_V2 }] }],
     });
@@ -136,7 +136,7 @@ describe('HL7', () => {
 
     const client = new Hl7Client({
       host: 'localhost',
-      port: 57000,
+      port: 21000,
     });
 
     const response = await client.sendAndWait(
@@ -220,7 +220,7 @@ describe('HL7', () => {
 
     const client = new Hl7Client({
       host: 'localhost',
-      port: 57000,
+      port: 21000,
     });
 
     await client.send(
@@ -307,7 +307,7 @@ describe('HL7', () => {
 
     const client = new Hl7Client({
       host: 'localhost',
-      port: 57000,
+      port: 21000,
     });
 
     await client.send(
@@ -394,7 +394,7 @@ describe('HL7', () => {
 
     const client = new Hl7Client({
       host: 'localhost',
-      port: 57000,
+      port: 21000,
     });
 
     const response = await client.sendAndWait(
@@ -464,7 +464,7 @@ describe('HL7', () => {
     const enhancedEndpoint = await medplum.createResource<Endpoint>({
       ...endpoint,
       id: undefined,
-      address: 'mllp://0.0.0.0:57010?enhanced=true&messagesPerMin=60',
+      address: 'mllp://0.0.0.0:21010?enhanced=true&messagesPerMin=60',
     });
 
     const agent = await medplum.createResource<Agent>({
@@ -485,7 +485,7 @@ describe('HL7', () => {
 
     const client = new Hl7Client({
       host: 'localhost',
-      port: 57010,
+      port: 21010,
     });
 
     const startTime = Date.now();
@@ -545,7 +545,7 @@ describe('HL7', () => {
     const enhancedEndpoint = await medplum.createResource<Endpoint>({
       ...endpoint,
       id: undefined,
-      address: 'mllp://0.0.0.0:57010?enhanced=true&messagesPerMin=twenty',
+      address: 'mllp://0.0.0.0:21010?enhanced=true&messagesPerMin=twenty',
     });
 
     const agent = await medplum.createResource<Agent>({
@@ -615,7 +615,7 @@ describe('HL7', () => {
         conn.send(message.buildAck());
       });
     });
-    await hl7Server.start(57001);
+    await hl7Server.start(21001);
 
     // Start the app
     const app = new App(medplum, agent.id, LogLevel.INFO);
@@ -641,7 +641,7 @@ describe('HL7', () => {
             'PID|||PATID1234^5^M11||JONES^WILLIAM^A^III||19610615|M-\r' +
             'NK1|1|JONES^BARBARA^K|SPO|||||20011105\r' +
             'PV1|1|I|2000^2012^01||||004777^LEBAUER^SIDNEY^J.|||SUR||-||1|A0-',
-          remote: 'mllp://localhost:57001',
+          remote: 'mllp://localhost:21001',
         })
       )
     );
@@ -705,7 +705,7 @@ describe('HL7', () => {
         conn.send(message.buildAck());
       });
     });
-    await hl7Server.start(57001);
+    await hl7Server.start(21001);
 
     // Start the app
     const app = new App(medplum, agent.id, LogLevel.INFO);
@@ -731,7 +731,7 @@ describe('HL7', () => {
             'PID|||PATID1234^5^M11||JONES^WILLIAM^A^III||19610615|M-\r' +
             'NK1|1|JONES^BARBARA^K|SPO|||||20011105\r' +
             'PV1|1|I|2000^2012^01||||004777^LEBAUER^SIDNEY^J.|||SUR||-||1|A0-',
-          remote: 'mllp://localhost:57001',
+          remote: 'mllp://localhost:21001',
           contentType: ContentType.HL7_V2,
         } satisfies AgentTransmitRequest)
       )
@@ -744,10 +744,10 @@ describe('HL7', () => {
     expect(hl7Messages.length).toBe(1);
 
     // Run GC manually
-    app.hl7Clients.get('mllp://localhost:57001')?.runClientGc();
+    app.hl7Clients.get('mllp://localhost:21001')?.runClientGc();
 
     // Make sure we are not keeping clients around yet
-    expect(app.hl7Clients.get('mllp://localhost:57001')?.size()).toStrictEqual(0);
+    expect(app.hl7Clients.get('mllp://localhost:21001')?.size()).toStrictEqual(0);
 
     wsClient.send(
       Buffer.from(
@@ -758,7 +758,7 @@ describe('HL7', () => {
             'PID|||PATID1234^5^M11||JONES^WILLIAM^A^III||19610615|M-\r' +
             'NK1|1|JONES^BARBARA^K|SPO|||||20011105\r' +
             'PV1|1|I|2000^2012^01||||004777^LEBAUER^SIDNEY^J.|||SUR||-||1|A0-',
-          remote: 'mllp://localhost:57001',
+          remote: 'mllp://localhost:21001',
           contentType: ContentType.HL7_V2,
         } satisfies AgentTransmitRequest)
       )
@@ -772,9 +772,9 @@ describe('HL7', () => {
     expect(hl7Messages.length).toBe(2);
 
     // Run GC manually
-    app.hl7Clients.get('mllp://localhost:57001')?.runClientGc();
+    app.hl7Clients.get('mllp://localhost:21001')?.runClientGc();
 
-    expect(app.hl7Clients.get('mllp://localhost:57001')?.size()).toStrictEqual(0);
+    expect(app.hl7Clients.get('mllp://localhost:21001')?.size()).toStrictEqual(0);
 
     // Update config and make agent reload config
     const updatedAgent1 = await medplum.updateResource({
@@ -808,7 +808,7 @@ describe('HL7', () => {
             'PID|||PATID1234^5^M11||JONES^WILLIAM^A^III||19610615|M-\r' +
             'NK1|1|JONES^BARBARA^K|SPO|||||20011105\r' +
             'PV1|1|I|2000^2012^01||||004777^LEBAUER^SIDNEY^J.|||SUR||-||1|A0-',
-          remote: 'mllp://localhost:57001',
+          remote: 'mllp://localhost:21001',
           contentType: ContentType.HL7_V2,
         } satisfies AgentTransmitRequest)
       )
@@ -820,10 +820,10 @@ describe('HL7', () => {
     }
 
     expect(hl7Messages.length).toBe(3);
-    expect(app.hl7Clients.get('mllp://localhost:57001')?.size()).toStrictEqual(1);
+    expect(app.hl7Clients.get('mllp://localhost:21001')?.size()).toStrictEqual(1);
 
     // Capture the socket from the kept-alive client
-    const pool = app.hl7Clients.get('mllp://localhost:57001');
+    const pool = app.hl7Clients.get('mllp://localhost:21001');
     expect(pool).toBeDefined();
     const clientsBeforeReload = pool?.getClients();
     expect(clientsBeforeReload).toBeDefined();
@@ -843,7 +843,7 @@ describe('HL7', () => {
             'PID|||PATID1234^5^M11||JONES^WILLIAM^A^III||19610615|M-\r' +
             'NK1|1|JONES^BARBARA^K|SPO|||||20011105\r' +
             'PV1|1|I|2000^2012^01||||004777^LEBAUER^SIDNEY^J.|||SUR||-||1|A0-',
-          remote: 'mllp://localhost:57001',
+          remote: 'mllp://localhost:21001',
           contentType: ContentType.HL7_V2,
         } satisfies AgentTransmitRequest)
       )
@@ -855,7 +855,7 @@ describe('HL7', () => {
     }
 
     expect(hl7Messages.length).toBe(4);
-    expect(app.hl7Clients.get('mllp://localhost:57001')?.size()).toStrictEqual(1);
+    expect(app.hl7Clients.get('mllp://localhost:21001')?.size()).toStrictEqual(1);
 
     // Set the config back to keepAlive !== true
     const updatedAgent2 = await medplum.updateResource({
@@ -892,7 +892,7 @@ describe('HL7', () => {
             'PID|||PATID1234^5^M11||JONES^WILLIAM^A^III||19610615|M-\r' +
             'NK1|1|JONES^BARBARA^K|SPO|||||20011105\r' +
             'PV1|1|I|2000^2012^01||||004777^LEBAUER^SIDNEY^J.|||SUR||-||1|A0-',
-          remote: 'mllp://localhost:57001',
+          remote: 'mllp://localhost:21001',
           contentType: ContentType.HL7_V2,
         } satisfies AgentTransmitRequest)
       )
@@ -906,9 +906,9 @@ describe('HL7', () => {
     expect(hl7Messages.length).toBe(5);
 
     // Run GC manually
-    app.hl7Clients.get('mllp://localhost:57001')?.runClientGc();
+    app.hl7Clients.get('mllp://localhost:21001')?.runClientGc();
 
-    expect(app.hl7Clients.get('mllp://localhost:57001')?.size()).toStrictEqual(0);
+    expect(app.hl7Clients.get('mllp://localhost:21001')?.size()).toStrictEqual(0);
 
     wsClient.send(
       Buffer.from(
@@ -919,7 +919,7 @@ describe('HL7', () => {
             'PID|||PATID1234^5^M11||JONES^WILLIAM^A^III||19610615|M-\r' +
             'NK1|1|JONES^BARBARA^K|SPO|||||20011105\r' +
             'PV1|1|I|2000^2012^01||||004777^LEBAUER^SIDNEY^J.|||SUR||-||1|A0-',
-          remote: 'mllp://localhost:57001',
+          remote: 'mllp://localhost:21001',
           contentType: ContentType.HL7_V2,
         } satisfies AgentTransmitRequest)
       )
@@ -933,9 +933,9 @@ describe('HL7', () => {
     expect(hl7Messages.length).toBe(6);
 
     // Run GC manually
-    app.hl7Clients.get('mllp://localhost:57001')?.runClientGc();
+    app.hl7Clients.get('mllp://localhost:21001')?.runClientGc();
 
-    expect(app.hl7Clients.get('mllp://localhost:57001')?.size()).toStrictEqual(0);
+    expect(app.hl7Clients.get('mllp://localhost:21001')?.size()).toStrictEqual(0);
 
     // Shutdown everything
     await hl7Server.stop();
@@ -1002,7 +1002,7 @@ describe('HL7', () => {
         conn.socket.destroy();
       });
     });
-    await hl7Server.start(57001);
+    await hl7Server.start(21001);
 
     // Start the app
     const app = new App(medplum, agent.id, LogLevel.INFO);
@@ -1028,7 +1028,7 @@ describe('HL7', () => {
             'PID|||PATID1234^5^M11||JONES^WILLIAM^A^III||19610615|M-\r' +
             'NK1|1|JONES^BARBARA^K|SPO|||||20011105\r' +
             'PV1|1|I|2000^2012^01||||004777^LEBAUER^SIDNEY^J.|||SUR||-||1|A0-',
-          remote: 'mllp://localhost:57001',
+          remote: 'mllp://localhost:21001',
           contentType: ContentType.HL7_V2,
         } satisfies AgentTransmitRequest)
       )
@@ -1039,20 +1039,20 @@ describe('HL7', () => {
       await sleep(20);
     }
     expect(hl7Messages.length).toBe(1);
-    expect(app.hl7Clients.get('mllp://localhost:57001')?.size()).toStrictEqual(1);
+    expect(app.hl7Clients.get('mllp://localhost:21001')?.size()).toStrictEqual(1);
 
     // After stopping the server (and therefore closing the connection),
     // We should no longer have an open client to the given server
     await hl7Server.stop();
-    while (app.hl7Clients.get('mllp://localhost:57001')?.size() !== 0) {
+    while (app.hl7Clients.get('mllp://localhost:21001')?.size() !== 0) {
       await sleep(20);
     }
-    expect(app.hl7Clients.get('mllp://localhost:57001')?.size()).toStrictEqual(0);
+    expect(app.hl7Clients.get('mllp://localhost:21001')?.size()).toStrictEqual(0);
 
     await app.stop();
 
     expect(console.log).toHaveBeenCalledWith(
-      expect.stringContaining("Persistent connection to remote 'mllp://localhost:57001' closed")
+      expect.stringContaining("Persistent connection to remote 'mllp://localhost:21001' closed")
     );
 
     console.log = originalConsoleLog;
@@ -1123,7 +1123,7 @@ describe('HL7', () => {
         });
       }
     });
-    await hl7Server.start(57001);
+    await hl7Server.start(21001);
 
     // Start the app
     const app = new App(medplum, agent.id, LogLevel.INFO);
@@ -1149,7 +1149,7 @@ describe('HL7', () => {
             'PID|||PATID1234^5^M11||JONES^WILLIAM^A^III||19610615|M-\r' +
             'NK1|1|JONES^BARBARA^K|SPO|||||20011105\r' +
             'PV1|1|I|2000^2012^01||||004777^LEBAUER^SIDNEY^J.|||SUR||-||1|A0-',
-          remote: 'mllp://localhost:57001',
+          remote: 'mllp://localhost:21001',
         })
       )
     );
@@ -1159,10 +1159,10 @@ describe('HL7', () => {
       await sleep(20);
     }
     expect(hl7Messages.length).toBe(1);
-    expect(app.hl7Clients.get('mllp://localhost:57001')?.size()).toStrictEqual(1);
+    expect(app.hl7Clients.get('mllp://localhost:21001')?.size()).toStrictEqual(1);
 
     // An error happened
-    const hl7ClientPool = app.hl7Clients.get('mllp://localhost:57001');
+    const hl7ClientPool = app.hl7Clients.get('mllp://localhost:21001');
     expect(hl7ClientPool).toBeDefined();
     const clients = hl7ClientPool?.getClients();
     expect(clients).toBeDefined();
@@ -1175,14 +1175,14 @@ describe('HL7', () => {
 
     // We should no longer have an open client to the given server
     // Since an error has occurred
-    while (app.hl7Clients.get('mllp://localhost:57001')?.size() !== 0) {
+    while (app.hl7Clients.get('mllp://localhost:21001')?.size() !== 0) {
       await sleep(20);
     }
-    expect(app.hl7Clients.get('mllp://localhost:57001')?.size()).toStrictEqual(0);
+    expect(app.hl7Clients.get('mllp://localhost:21001')?.size()).toStrictEqual(0);
 
     expect(console.log).toHaveBeenCalledWith(
       expect.stringContaining(
-        `Persistent connection to remote 'mllp://localhost:57001' encountered error: 'Something bad happened' - Closing connection...`
+        `Persistent connection to remote 'mllp://localhost:21001' encountered error: 'Something bad happened' - Closing connection...`
       )
     );
 
@@ -1199,7 +1199,7 @@ describe('HL7', () => {
             'PID|||PATID1234^5^M11||JONES^WILLIAM^A^III||19610615|M-\r' +
             'NK1|1|JONES^BARBARA^K|SPO|||||20011105\r' +
             'PV1|1|I|2000^2012^01||||004777^LEBAUER^SIDNEY^J.|||SUR||-||1|A0-',
-          remote: 'mllp://localhost:57001',
+          remote: 'mllp://localhost:21001',
         })
       )
     );
@@ -1212,7 +1212,7 @@ describe('HL7', () => {
     }
 
     expect(hl7Messages.length).toBe(2);
-    expect(app.hl7Clients.get('mllp://localhost:57001')?.size()).toStrictEqual(1);
+    expect(app.hl7Clients.get('mllp://localhost:21001')?.size()).toStrictEqual(1);
 
     await hl7Server.stop();
     await app.stop();
@@ -1261,7 +1261,7 @@ describe('HL7', () => {
         });
       });
     });
-    await hl7Server.start(57002);
+    await hl7Server.start(21002);
 
     const app = new App(medplum, agent.id, LogLevel.INFO);
     await app.start();
@@ -1285,7 +1285,7 @@ describe('HL7', () => {
                 body:
                   `MSH|^~\\&|ADT1|MCM|LABADT|MCM|198808181126|SECURITY|ADT^A01|MSG${i.toString().padStart(5, '0')}|P|2.2\r` +
                   'PID|||PATID1234^5^M11||JONES^WILLIAM^A^III||19610615|M-',
-                remote: 'mllp://localhost:57002',
+                remote: 'mllp://localhost:21002',
                 contentType: ContentType.HL7_V2,
               } satisfies AgentTransmitRequest)
             )
@@ -1302,7 +1302,7 @@ describe('HL7', () => {
     }
 
     // Pool should have exactly 5 clients
-    expect(app.hl7Clients.get('mllp://localhost:57002')?.size()).toStrictEqual(5);
+    expect(app.hl7Clients.get('mllp://localhost:21002')?.size()).toStrictEqual(5);
 
     // Send one more message - should wait since we're at limit
     wsClient.send(
@@ -1312,7 +1312,7 @@ describe('HL7', () => {
           body:
             'MSH|^~\\&|ADT1|MCM|LABADT|MCM|198808181126|SECURITY|ADT^A01|MSG00010|P|2.2\r' +
             'PID|||PATID1234^5^M11||JONES^WILLIAM^A^III||19610615|M-',
-          remote: 'mllp://localhost:57002',
+          remote: 'mllp://localhost:21002',
           contentType: ContentType.HL7_V2,
         } satisfies AgentTransmitRequest)
       )
@@ -1322,7 +1322,7 @@ describe('HL7', () => {
     await sleep(50);
 
     // Should still be at 5 clients, not 6
-    expect(app.hl7Clients.get('mllp://localhost:57002')?.size()).toStrictEqual(5);
+    expect(app.hl7Clients.get('mllp://localhost:21002')?.size()).toStrictEqual(5);
 
     // Release one message
     releaseMessages[0]();
@@ -1334,7 +1334,7 @@ describe('HL7', () => {
     }
 
     // Still should have at most 5 clients at any time
-    expect(app.hl7Clients.get('mllp://localhost:57002')?.size()).toBeLessThanOrEqual(5);
+    expect(app.hl7Clients.get('mllp://localhost:21002')?.size()).toBeLessThanOrEqual(5);
 
     // Release remaining messages
     for (let i = 1; i < releaseMessages.length; i++) {
@@ -1343,13 +1343,13 @@ describe('HL7', () => {
 
     // Run GC manually
     // This test sends a few messages very quickly and so its likely these clients are clearing out messages for a few ms
-    while (app.hl7Clients.get('mllp://localhost:57002')?.size()) {
+    while (app.hl7Clients.get('mllp://localhost:21002')?.size()) {
       await sleep(20);
-      app.hl7Clients.get('mllp://localhost:57002')?.runClientGc();
+      app.hl7Clients.get('mllp://localhost:21002')?.runClientGc();
     }
 
     // Should have no clients left in pool after all messages released
-    expect(app.hl7Clients.get('mllp://localhost:57002')?.size()).toStrictEqual(0);
+    expect(app.hl7Clients.get('mllp://localhost:21002')?.size()).toStrictEqual(0);
 
     await hl7Server.stop();
     await app.stop();
@@ -1396,7 +1396,7 @@ describe('HL7', () => {
         });
       });
     });
-    await hl7Server.start(57003);
+    await hl7Server.start(21003);
 
     const app = new App(medplum, agent.id, LogLevel.INFO);
     await app.start();
@@ -1417,7 +1417,7 @@ describe('HL7', () => {
             body:
               `MSH|^~\\&|ADT1|MCM|LABADT|MCM|198808181126|SECURITY|ADT^A01|MSG${i.toString().padStart(5, '0')}|P|2.2\r` +
               'PID|||PATID1234^5^M11||JONES^WILLIAM^A^III||19610615|M-',
-            remote: 'mllp://localhost:57003',
+            remote: 'mllp://localhost:21003',
             contentType: ContentType.HL7_V2,
           } satisfies AgentTransmitRequest)
         )
@@ -1430,7 +1430,7 @@ describe('HL7', () => {
     }
 
     // Pool should have exactly 1 client (default for keepAlive)
-    expect(app.hl7Clients.get('mllp://localhost:57003')?.size()).toStrictEqual(1);
+    expect(app.hl7Clients.get('mllp://localhost:21003')?.size()).toStrictEqual(1);
 
     // Second and third messages should be waiting
     expect(releaseMessages.length).toStrictEqual(3);
@@ -1444,7 +1444,7 @@ describe('HL7', () => {
     }
 
     // Should still be 1 client (reused in keepAlive mode)
-    expect(app.hl7Clients.get('mllp://localhost:57003')?.size()).toStrictEqual(1);
+    expect(app.hl7Clients.get('mllp://localhost:21003')?.size()).toStrictEqual(1);
 
     // Release second message
     releaseMessages[1]();
@@ -1455,7 +1455,7 @@ describe('HL7', () => {
     }
 
     // Should still be 1 client
-    expect(app.hl7Clients.get('mllp://localhost:57003')?.size()).toStrictEqual(1);
+    expect(app.hl7Clients.get('mllp://localhost:21003')?.size()).toStrictEqual(1);
 
     // Release third message
     releaseMessages[2]();
@@ -1463,7 +1463,7 @@ describe('HL7', () => {
     await sleep(50);
 
     // Should still be 1 client
-    expect(app.hl7Clients.get('mllp://localhost:57003')?.size()).toStrictEqual(1);
+    expect(app.hl7Clients.get('mllp://localhost:21003')?.size()).toStrictEqual(1);
 
     await app.stop();
     await hl7Server.stop({ forceDrainTimeoutMs: 100 });
@@ -1513,7 +1513,7 @@ describe('HL7', () => {
         });
       });
     });
-    await hl7Server.start(57004);
+    await hl7Server.start(21004);
 
     const app = new App(medplum, agent.id, LogLevel.INFO);
     await app.start();
@@ -1534,7 +1534,7 @@ describe('HL7', () => {
             body:
               `MSH|^~\\&|ADT1|MCM|LABADT|MCM|198808181126|SECURITY|ADT^A01|MSG${i.toString().padStart(5, '0')}|P|2.2\r` +
               'PID|||PATID1234^5^M11||JONES^WILLIAM^A^III||19610615|M-',
-            remote: 'mllp://localhost:57004',
+            remote: 'mllp://localhost:21004',
             contentType: ContentType.HL7_V2,
           } satisfies AgentTransmitRequest)
         )
@@ -1547,7 +1547,7 @@ describe('HL7', () => {
     }
 
     // Pool should have exactly 3 clients (our custom limit)
-    expect(app.hl7Clients.get('mllp://localhost:57004')?.size()).toStrictEqual(3);
+    expect(app.hl7Clients.get('mllp://localhost:21004')?.size()).toStrictEqual(3);
 
     await sleep(50);
     expect(releaseMessages.length).toStrictEqual(5);
@@ -1572,13 +1572,13 @@ describe('HL7', () => {
 
     // Run GC manually
     // We do it in a loop until all clients are idle and get cleaned up
-    while (app.hl7Clients.get('mllp://localhost:57004')?.size()) {
+    while (app.hl7Clients.get('mllp://localhost:21004')?.size()) {
       await sleep(20);
-      app.hl7Clients.get('mllp://localhost:57004')?.runClientGc();
+      app.hl7Clients.get('mllp://localhost:21004')?.runClientGc();
     }
 
     // Pool should have exactly 0 clients after all messages complete
-    expect(app.hl7Clients.get('mllp://localhost:57004')?.size()).toStrictEqual(0);
+    expect(app.hl7Clients.get('mllp://localhost:21004')?.size()).toStrictEqual(0);
 
     await app.stop();
     await hl7Server.stop({ forceDrainTimeoutMs: 100 });
@@ -1630,7 +1630,7 @@ describe('HL7', () => {
         });
       });
     });
-    await hl7Server.start(57005);
+    await hl7Server.start(21005);
 
     const app = new App(medplum, agent.id, LogLevel.INFO);
     await app.start();
@@ -1651,7 +1651,7 @@ describe('HL7', () => {
             body:
               `MSH|^~\\&|ADT1|MCM|LABADT|MCM|198808181126|SECURITY|ADT^A01|MSG${i.toString().padStart(5, '0')}|P|2.2\r` +
               'PID|||PATID1234^5^M11||JONES^WILLIAM^A^III||19610615|M-',
-            remote: 'mllp://localhost:57005',
+            remote: 'mllp://localhost:21005',
             contentType: ContentType.HL7_V2,
           } satisfies AgentTransmitRequest)
         )
@@ -1664,7 +1664,7 @@ describe('HL7', () => {
     }
 
     // Pool should have exactly 5 clients (our custom limit for keepAlive)
-    expect(app.hl7Clients.get('mllp://localhost:57005')?.size()).toStrictEqual(6);
+    expect(app.hl7Clients.get('mllp://localhost:21005')?.size()).toStrictEqual(6);
 
     // Should not have received more than 5 messages yet
     await sleep(50);
@@ -1682,7 +1682,7 @@ describe('HL7', () => {
     }
 
     // Should still have 5 clients max (reused in keepAlive)
-    expect(app.hl7Clients.get('mllp://localhost:57005')?.size()).toStrictEqual(6);
+    expect(app.hl7Clients.get('mllp://localhost:21005')?.size()).toStrictEqual(6);
 
     // All 8 messages should now be processed
     expect(releaseMessages.length).toStrictEqual(9);
@@ -1695,7 +1695,7 @@ describe('HL7', () => {
     await sleep(50);
 
     // Should still have 5 clients max
-    expect(app.hl7Clients.get('mllp://localhost:57005')?.size()).toStrictEqual(6);
+    expect(app.hl7Clients.get('mllp://localhost:21005')?.size()).toStrictEqual(6);
 
     await app.stop();
     await hl7Server.stop({ forceDrainTimeoutMs: 100 });
@@ -1751,7 +1751,7 @@ describe('HL7', () => {
         conn.send(message.buildAck());
       });
     });
-    await hl7Server.start(57006);
+    await hl7Server.start(21006);
 
     const app = new App(medplum, agent.id, LogLevel.INFO);
     await app.start();
@@ -1771,7 +1771,7 @@ describe('HL7', () => {
           body:
             'MSH|^~\\&|ADT1|MCM|LABADT|MCM|198808181126|SECURITY|ADT^A01|MSG00001|P|2.2\r' +
             'PID|||PATID1234^5^M11||JONES^WILLIAM^A^III||19610615|M-',
-          remote: 'mllp://localhost:57006',
+          remote: 'mllp://localhost:21006',
           contentType: ContentType.HL7_V2,
         } satisfies AgentTransmitRequest)
       )
@@ -1783,7 +1783,7 @@ describe('HL7', () => {
     }
 
     // Pool should exist with maxClients = 2
-    const pool = app.hl7Clients.get('mllp://localhost:57006');
+    const pool = app.hl7Clients.get('mllp://localhost:21006');
     expect(pool).toBeDefined();
     expect(pool?.getMaxClients()).toStrictEqual(2);
 
@@ -1810,7 +1810,7 @@ describe('HL7', () => {
     }
 
     // Pool should still exist since keepAlive didn't change
-    const poolAfterReload = app.hl7Clients.get('mllp://localhost:57006');
+    const poolAfterReload = app.hl7Clients.get('mllp://localhost:21006');
     expect(poolAfterReload).toBeDefined();
     // Verify maxClients was updated to 5
     expect(poolAfterReload?.getMaxClients()).toStrictEqual(5);
@@ -1897,7 +1897,7 @@ describe('HL7', () => {
       const endpoint = await medplum.createResource<Endpoint>({
         resourceType: 'Endpoint',
         status: 'active',
-        address: 'mllp://0.0.0.0:57100?assignSeqNo=true',
+        address: 'mllp://0.0.0.0:21100?assignSeqNo=true',
         connectionType: { code: ContentType.HL7_V2 },
         payloadType: [{ coding: [{ code: ContentType.HL7_V2 }] }],
       });
@@ -1920,7 +1920,7 @@ describe('HL7', () => {
 
       const client = new Hl7Client({
         host: 'localhost',
-        port: 57100,
+        port: 21100,
       });
 
       // Send multiple messages in sequence
@@ -2008,7 +2008,7 @@ describe('HL7', () => {
       const endpoint = await medplum.createResource<Endpoint>({
         resourceType: 'Endpoint',
         status: 'active',
-        address: 'mllp://0.0.0.0:57101?assignSeqNo=true',
+        address: 'mllp://0.0.0.0:21101?assignSeqNo=true',
         connectionType: { code: ContentType.HL7_V2 },
         payloadType: [{ coding: [{ code: ContentType.HL7_V2 }] }],
       });
@@ -2036,7 +2036,7 @@ describe('HL7', () => {
 
       const client = new Hl7Client({
         host: 'localhost',
-        port: 57101,
+        port: 21101,
       });
 
       // Send 3 messages before reload
@@ -2163,7 +2163,7 @@ describe('HL7', () => {
       const endpoint = await medplum.createResource<Endpoint>({
         resourceType: 'Endpoint',
         status: 'active',
-        address: 'mllp://0.0.0.0:57102?assignSeqNo=true',
+        address: 'mllp://0.0.0.0:21102?assignSeqNo=true',
         connectionType: { code: ContentType.HL7_V2 },
         payloadType: [{ coding: [{ code: ContentType.HL7_V2 }] }],
       });
@@ -2191,7 +2191,7 @@ describe('HL7', () => {
 
       const client = new Hl7Client({
         host: 'localhost',
-        port: 57102,
+        port: 21102,
       });
 
       // Send 3 messages before reload
@@ -2333,7 +2333,7 @@ describe('HL7', () => {
       const endpoint = await medplum.createResource<Endpoint>({
         resourceType: 'Endpoint',
         status: 'active',
-        address: 'mllp://localhost:57090',
+        address: 'mllp://localhost:21090',
         connectionType: { code: ContentType.HL7_V2 },
         payloadType: [{ coding: [{ code: ContentType.HL7_V2 }] }],
       });
@@ -2368,7 +2368,7 @@ describe('HL7', () => {
 
       const client = new Hl7Client({
         host: 'localhost',
-        port: 57090,
+        port: 21090,
       });
 
       // Disable ACKs temporarily so we can check pending state
@@ -2516,7 +2516,7 @@ describe('HL7', () => {
       const endpoint = await medplum.createResource<Endpoint>({
         resourceType: 'Endpoint',
         status: 'active',
-        address: 'mllp://localhost:57091',
+        address: 'mllp://localhost:21091',
         connectionType: { code: ContentType.HL7_V2 },
         payloadType: [{ coding: [{ code: ContentType.HL7_V2 }] }],
       });
@@ -2576,7 +2576,7 @@ describe('HL7', () => {
       const endpoint2 = await medplum.createResource<Endpoint>({
         resourceType: 'Endpoint',
         status: 'active',
-        address: 'mllp://localhost:57092',
+        address: 'mllp://localhost:21092',
         connectionType: { code: ContentType.HL7_V2 },
         payloadType: [{ coding: [{ code: ContentType.HL7_V2 }] }],
       });
@@ -2669,7 +2669,7 @@ describe('HL7', () => {
       const endpoint3 = await medplum.createResource<Endpoint>({
         resourceType: 'Endpoint',
         status: 'active',
-        address: 'mllp://localhost:57093',
+        address: 'mllp://localhost:21093',
         connectionType: { code: ContentType.HL7_V2 },
         payloadType: [{ coding: [{ code: ContentType.HL7_V2 }] }],
       });
@@ -2792,7 +2792,7 @@ describe('AgentHl7Channel application-level ACK gating', () => {
   }
 
   test('NE with enhanced mode drops application ACKs', () => {
-    const channel = createTestChannel('mllp://localhost:57100?enhanced=true&appLevelAck=NE');
+    const channel = createTestChannel('mllp://localhost:21100?enhanced=true&appLevelAck=NE');
     const sendMock = attachMockConnection(channel);
 
     channel.sendToRemote(createTransmitResponse('AA'));
@@ -2801,7 +2801,7 @@ describe('AgentHl7Channel application-level ACK gating', () => {
   });
 
   test('NE with original mode still forwards ACKs', () => {
-    const channel = createTestChannel('mllp://localhost:57101?enhanced=false&appLevelAck=NE');
+    const channel = createTestChannel('mllp://localhost:21101?enhanced=false&appLevelAck=NE');
     const sendMock = attachMockConnection(channel);
 
     channel.sendToRemote(createTransmitResponse('AA'));
@@ -2810,7 +2810,7 @@ describe('AgentHl7Channel application-level ACK gating', () => {
   });
 
   test('aaMode drops all application ACKs (AA)', () => {
-    const channel = createTestChannel('mllp://localhost:57104?enhanced=aa');
+    const channel = createTestChannel('mllp://localhost:21104?enhanced=aa');
     const sendMock = attachMockConnection(channel);
 
     channel.sendToRemote(createTransmitResponse('AA'));
@@ -2818,7 +2818,7 @@ describe('AgentHl7Channel application-level ACK gating', () => {
   });
 
   test('aaMode drops all application ACKs (AE)', () => {
-    const channel = createTestChannel('mllp://localhost:57105?enhanced=aa');
+    const channel = createTestChannel('mllp://localhost:21105?enhanced=aa');
     const sendMock = attachMockConnection(channel);
 
     channel.sendToRemote(createTransmitResponse('AE'));
@@ -2826,7 +2826,7 @@ describe('AgentHl7Channel application-level ACK gating', () => {
   });
 
   test('aaMode drops all application ACKs (AR)', () => {
-    const channel = createTestChannel('mllp://localhost:57106?enhanced=aa');
+    const channel = createTestChannel('mllp://localhost:21106?enhanced=aa');
     const sendMock = attachMockConnection(channel);
 
     channel.sendToRemote(createTransmitResponse('AR'));
@@ -2834,7 +2834,7 @@ describe('AgentHl7Channel application-level ACK gating', () => {
   });
 
   test('ER with enhanced mode drops AA acknowledgements', () => {
-    const channel = createTestChannel('mllp://localhost:57102?enhanced=true&appLevelAck=ER');
+    const channel = createTestChannel('mllp://localhost:21102?enhanced=true&appLevelAck=ER');
     const sendMock = attachMockConnection(channel);
 
     channel.sendToRemote(createTransmitResponse('AA'));
@@ -2843,7 +2843,7 @@ describe('AgentHl7Channel application-level ACK gating', () => {
   });
 
   test('ER with enhanced mode forwards AE and AR acknowledgements', () => {
-    const channel = createTestChannel('mllp://localhost:57103?enhanced=true&appLevelAck=ER');
+    const channel = createTestChannel('mllp://localhost:21103?enhanced=true&appLevelAck=ER');
     const sendMock = attachMockConnection(channel);
 
     channel.sendToRemote(createTransmitResponse('AE'));
@@ -3059,7 +3059,7 @@ describe('AgentHl7ChannelConnection enhanced ACK logging', () => {
   }
 
   test('logs Commit ACK (CA) when enhanced ACK with CA is sent', async () => {
-    const { channel, channelLog } = createTestChannelWithMockLogger('mllp://localhost:57200?enhanced=true');
+    const { channel, channelLog } = createTestChannelWithMockLogger('mllp://localhost:21200?enhanced=true');
     const mockConnection = createMockHl7Connection();
 
     // Create the channel connection which sets up the event listener
@@ -3077,7 +3077,7 @@ describe('AgentHl7ChannelConnection enhanced ACK logging', () => {
   });
 
   test('logs Immediate ACK (AA) when enhanced ACK with AA is sent', async () => {
-    const { channel, channelLog } = createTestChannelWithMockLogger('mllp://localhost:57201?enhanced=aa');
+    const { channel, channelLog } = createTestChannelWithMockLogger('mllp://localhost:21201?enhanced=aa');
     const mockConnection = createMockHl7Connection();
 
     // Create the channel connection which sets up the event listener
@@ -3095,7 +3095,7 @@ describe('AgentHl7ChannelConnection enhanced ACK logging', () => {
   });
 
   test('logs "not provided" when message control ID is missing', async () => {
-    const { channel, channelLog } = createTestChannelWithMockLogger('mllp://localhost:57202?enhanced=true');
+    const { channel, channelLog } = createTestChannelWithMockLogger('mllp://localhost:21202?enhanced=true');
     const mockConnection = createMockHl7Connection();
 
     // Create the channel connection which sets up the event listener

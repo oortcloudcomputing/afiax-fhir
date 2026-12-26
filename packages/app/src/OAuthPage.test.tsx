@@ -99,7 +99,7 @@ describe('OAuthPage', () => {
     await setup('/oauth?client_id=123');
     await waitFor(() => expect(medplum.get).toHaveBeenCalledWith('/auth/clientinfo/123'));
     expect(screen.getByText(`Sign in to ${getAppName()}`)).toBeInTheDocument();
-    expect(screen.getByText(`${getAppName()} Logo`)).toBeInTheDocument();
+    expect(screen.getByTitle(`${getAppName()} Logo`)).toBeInTheDocument();
   });
 
   test('Fetch logo and render default welcome string', async () => {

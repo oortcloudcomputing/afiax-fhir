@@ -6,17 +6,17 @@ const medplum = new MedplumClient();
 
 // start-block simpleChainedSearchTs
 await medplum.searchResources('Observation', {
-  'patient.name': 'homer',
+  'patient.name': 'baraka',
 });
 // end-block simpleChainedSearchTs
 
 /*
 // start-block simpleChainedSearchCli
-medplum get 'Observation?patient.name=homer'
+medplum get 'Observation?patient.name=baraka'
 // end-block simpleChainedSearchCli
 
 // start-block simpleChainedSearchCurl
-curl 'https://api.medplum.com/fhir/R4/Observation?patient.name=homer' \
+curl 'https://api.medplum.com/fhir/R4/Observation?patient.name=baraka' \
   -H 'authorization: Bearer $ACCESS_TOKEN' \
   -H 'content-type: application/fhir+json' \
 // end-block simpleChainedSearchCurl
@@ -24,17 +24,17 @@ curl 'https://api.medplum.com/fhir/R4/Observation?patient.name=homer' \
 
 // start-block chainedSearchTs
 await medplum.searchResources('Observation', {
-  'subject:Patient.name': 'homer',
+  'subject:Patient.name': 'baraka',
 });
 // end-block chainedSearchTs
 
 /*
 // start-block chainedSearchCli
-medplum get 'Observation?subject:Patient.name=homer'
+medplum get 'Observation?subject:Patient.name=baraka'
 // end-block chainedSearchCli
 
 // start-block chainedSearchCurl
-curl 'https://api.medplum.com/fhir/R4/Observation?subject:Patient.name=homer' \
+curl 'https://api.medplum.com/fhir/R4/Observation?subject:Patient.name=baraka' \
   -H 'authorization: Bearer $ACCESS_TOKEN' \
   -H 'content-type: application/fhir+json' \
 // end-block chainedSearchCurl

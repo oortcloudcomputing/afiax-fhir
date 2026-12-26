@@ -109,12 +109,12 @@ The [`QuestionnaireResponse`](/docs/api/fhir/resources/questionnaireresponse) re
 | **Element**     | **Description**                                                                                                  | **Code System** | **Example**                                             |
 | --------------- | ---------------------------------------------------------------------------------------------------------------- | --------------- | ------------------------------------------------------- |
 | `questionnaire` | The canonical URL of the `Questionnaire` that is being answered by this response.                                |                 | http://example.org/Questionnaires/example-questionnaire |
-| `source`        | The individual who provided the answers on this response.                                                        |                 | Patient/homer-simpson                                   |
-| `subject`       | Who/what the answers from the response apply to, but not necessarily who actually answered the questions.        |                 | Patient/maggie-simpson                                  |
+| `source`        | The individual who provided the answers on this response.                                                        |                 | Patient/baraka-otieno                                   |
+| `subject`       | Who/what the answers from the response apply to, but not necessarily who actually answered the questions.        |                 | Patient/maggie-otieno                                  |
 | `item`          | The responses to the questions.                                                                                  |                 | [See below](#answering-the-questions)                   |
 | `author`        | The individual who received and recorded the responses, but not necessarily who actually answered the questions. |                 | Practitioner/receptionist                               |
 | `authored`      | The date that the answers were gathered.                                                                         | dateTime        | 2023-11-18                                              |
-| `encounter`     | A reference to the `Encounter` that the response is a part of.                                                   |                 | Encounter/maggie-simpson-physical                       |
+| `encounter`     | A reference to the `Encounter` that the response is a part of.                                                   |                 | Encounter/maggie-otieno-physical                       |
 
 ### Answering the Questions
 

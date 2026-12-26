@@ -1,0 +1,35 @@
+---
+sidebar_position: 2
+---
+
+import { Certification } from '@site/src/components/Certification';
+
+# Afiax Clinical Suite
+
+A patient walks into a clinic. The front desk registers her and checks her SHA cover. A nurse takes her vital signs. The clinician sees her history, orders a malaria test and gets the result. The pharmacy dispenses, the cashier takes M-Pesa, and the claim goes to SHA.
+
+In many facilities, that's four systems and a stack of paper. In Afiax Clinical Suite, it's one record. <Certification />
+
+## What's included
+
+| Part | What it does | Build with it |
+| --- | --- | --- |
+| **Afiax EHR** | Registration, triage, consultations, ICD-11 diagnoses, lab and radiology orders, prescribing and video visits | [Charting](/docs/charting), [Medicines](/docs/medications), [Lab](/docs/integration/laboratory) |
+| **My Afiax** | Patients see their record, book visits and message their care team | [Build on My Afiax](/docs/my-afiax) |
+| **Billing and SHA claims** | Bills from the visit, receipts for cash, M-Pesa and card, eligibility, pre-authorisation and claims | [Kenya billing](/docs/country-packs/kenya-billing-and-settlement), [Payments](/docs/integration/afiax-pay) |
+| **Pharmacy** | Sales, dispensing, batches, expiry dates and stock | [Billing contract](/docs/architecture/afiax-billing-contract) |
+
+Facilities can also buy these parts one at a time. See [Plans](/docs/afiax-cloud/plans-and-onboarding).
+
+## Made for how Kenya works
+
+- **SHA.** Claims come from what the clinician recorded, so nobody types a visit twice.
+- **ICD-11.** Each diagnosis is checked against the national terminology service (KNHTS) when it's saved.
+- **MOH reports.** Notifiable diseases are flagged automatically, and the weekly surveillance report comes from the record.
+- **National registries.** Patients, facilities and practitioners are checked against the national registries.
+
+The [Kenya pack](/docs/country-packs/kenya) holds all of this, so your app gets it too.
+
+## What this means for your app
+
+The clinician and the patient look at the same record. A reading that a patient adds in your app is there when the clinician opens the chart, and a result from the lab is there when the patient opens your app. You don't copy data between systems.

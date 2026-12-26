@@ -17,6 +17,13 @@ Delivered by the [Kenya country pack](/docs/country-packs/kenya) and included in
 | **KMPDC, NCK, PPB** | Practitioner registration checks | Implemented, through the HIE | [Kenya reference pack](/docs/country-packs/kenya) |
 | **MOH 705/711** monthly reports | Monthly facility reporting | Planned | |
 
+## Other EHRs
+
+| System | Docs |
+| --- | --- |
+| **KenyaEMR** (TaifaCare) and other OpenMRS systems | [Connect KenyaEMR](/docs/connect/kenyaemr) |
+| Systems with a FHIR API, HL7 v2 or file exports | [Connect any other EHR](/docs/connect/other-ehrs) |
+
 ## Afiax products
 
 Afiax FHIR is the clinical record that the other Afiax products connect to.

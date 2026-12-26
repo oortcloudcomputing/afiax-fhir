@@ -99,7 +99,7 @@ If the patient confirms they have no known allergies, either any allergies in ge
     ],
   },
   asserter : {
-    reference : 'Patient/homer-simpson',
+    reference : 'Patient/baraka-otieno',
   },
 };
 ```

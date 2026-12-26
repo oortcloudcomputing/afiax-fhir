@@ -14,7 +14,7 @@ const patient = await medplum.graphql(`
         gender: "male"
         name: [
             {
-                given: "Homer"
+                given: "Baraka"
             }
           ]
          }
@@ -39,7 +39,7 @@ const response: any =
       PatientCreate: {
         id: 'example-id',
         name: {
-          given: 'Homer',
+          given: 'Baraka',
         },
         gender: 'male',
       },
@@ -60,7 +60,7 @@ console.log(response);
         gender: "male"
         name: [
             {
-                given: "Homer"
+                given: "Baraka"
             }
           ]
          }
@@ -87,7 +87,7 @@ const patientAlias = await medplum.graphql(`
         gender: "male"
         name: [
             {
-                given: "Homer"
+                given: "Baraka"
             }
           ]
          }
@@ -112,7 +112,7 @@ const responseAliased: any =
       newPatient: {
         id: 'example-id',
         name: {
-          given: 'Homer',
+          given: 'Baraka',
         },
         gender: 'male',
       },
@@ -133,7 +133,7 @@ console.log(responseAliased);
         gender: "male"
         name: [
             {
-                given: "Homer"
+                given: "Baraka"
             }
           ]
          }
@@ -239,7 +239,7 @@ const updateResponse: any =
       PatientUpdate: {
         id: 'example-id',
         name: {
-          given: 'Homer',
+          given: 'Baraka',
         },
         gender: 'male',
       },

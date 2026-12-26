@@ -433,8 +433,8 @@ For example, here's how the Patient resource would look:
   },
   "name": [
     {
-      "given": ["Homer"],
-      "family": "Simpson"
+      "given": ["Baraka"],
+      "family": "Otieno"
     }
   ]
 }

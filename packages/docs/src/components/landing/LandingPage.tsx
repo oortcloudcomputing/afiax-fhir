@@ -3,39 +3,38 @@
 import Link from '@docusaurus/Link';
 import {
   IconBuildingHospital,
-  IconDatabaseHeart,
-  IconHierarchy3,
-  IconMap2,
-  IconNetwork,
-  IconReceipt,
-  IconRoute,
-  IconRosetteDiscountCheck,
-  IconShieldLock,
+  IconCash,
+  IconDeviceMobile,
+  IconFileInvoice,
+  IconHeartbeat,
+  IconLanguage,
+  IconLock,
+  IconPlugConnected,
   IconStethoscope,
-  IconTopologyStar3,
+  IconUserHeart,
+  IconWifiOff,
+  IconWoman,
 } from '@tabler/icons-react';
 import Layout from '@theme/Layout';
 import type { JSX } from 'react';
 import { useEffect } from 'react';
-import { Card } from '../Card';
+import { Certification, foundation } from '../Certification';
 import { Feature, FeatureGrid } from './FeatureGrid';
 import styles from './LandingPage.module.css';
 import { Section } from './Section';
 import { SectionHeader } from './SectionHeader';
 
+const signUp = 'https://account.oortcloudcomputing.co.ke/signup?for=me&uses=developer';
+
 export function LandingPage(): JSX.Element {
   useEffect(() => {
     const navbar = document.querySelector<HTMLElement>('.navbar');
     if (!navbar) {
-      return;
+      return undefined;
     }
 
     function onScroll(): void {
-      if (window.scrollY === 0) {
-        navbar.classList.remove('onScroll');
-      } else {
-        navbar.classList.add('onScroll');
-      }
+      navbar?.classList.toggle('onScroll', window.scrollY !== 0);
     }
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
@@ -44,137 +43,130 @@ export function LandingPage(): JSX.Element {
 
   return (
     <div className="page">
-      <Layout>
+      <Layout description="Build medical apps on a certified foundation: patient records, SHA claims, M-Pesa, sign-in and audit are already done.">
         <div className={styles.landingContent}>
-          <div className={styles.heroSection}>
-            <div className={styles.heroContent}>
-              <h1 className={styles.heroTitle}>Build health apps for Africa on a hosted FHIR API.</h1>
+          <div className={styles.heroSplit}>
+            <div>
+              <h1 className={styles.heroTitle}>Build your medical app. The hard part is done.</h1>
               <p className={styles.heroText}>
-                Create a free project, get an API key, and call a FHIR R4 API that Oortcloud runs for you.
-                <br />
-                When you&apos;re ready for real patients, move to a production project hosted in Kenya.
+                Afiax gives you a {foundation} with everything in the box: patient records, sign-in, SHA claims, M-Pesa
+                and a working patient app. Start from there, and spend your time on your idea.
               </p>
               <div className={styles.heroButtons}>
-                <Link to="https://account.oortcloudcomputing.co.ke/signup?for=me&uses=developer" className={styles.purpleButton}>
-                  Create a Free Project
+                <Link to="/docs/my-afiax" className={styles.purpleButton}>
+                  Build on My Afiax
                 </Link>
-                <Link to="/docs/quickstart" className={styles.ctaWhiteButton}>
-                  Read the Quickstart
+                <Link to={signUp} className={styles.ctaWhiteButton}>
+                  Create a free project
                 </Link>
               </div>
             </div>
-            <div className={styles.heroImageContainer}>
-              <Card>
-                <h3>Afiax platform scope</h3>
-                <p>
-                  <strong>Core:</strong> Afiax FHIR services, policies, subscriptions, Bots, and internal operations.
-                </p>
-                <p>
-                  <strong>Digital services:</strong> provider workflows, patient engagement, analytics, telemedicine,
-                  and partner APIs built on the same core.
-                </p>
-                <p>
-                  <strong>Localization:</strong> country packs and tenant overlays carry national rules, deployment
-                  choices, and customer-specific workflow constraints.
-                </p>
-              </Card>
-            </div>
+            <Link to="/docs/my-afiax">
+              <img
+                src="/img/my-afiax/sugar.webp"
+                alt="My Afiax, the patient app that you can build on, showing a blood sugar chart"
+                width="1200"
+                height="760"
+              />
+            </Link>
           </div>
           <SectionHeader>
-            <h2>Architected for sovereign, federated healthcare delivery</h2>
+            <h2>What you no longer have to build</h2>
             <p>
-              Afiax is designed so clinical data, digital services, and national interoperability can evolve together
-              without forcing country-specific logic into the core platform.
-            </p>
-          </SectionHeader>
-          <Section>
-            <FeatureGrid columns={3} variant="ecosystem">
-              <Feature title="FHIR-native clinical core" icon={<IconDatabaseHeart />}>
-                Clinical source-of-truth data lives in canonical FHIR resources, not in national submission payloads.
-              </Feature>
-              <Feature title="Country packs" icon={<IconMap2 />}>
-                National registries, terminology, payer workflows, and exchange connectors are packaged as modular
-                overlays.
-              </Feature>
-              <Feature title="Digital service layers" icon={<IconStethoscope />}>
-                Provider workflows, patient engagement, telemedicine, and partner-facing services can share the same
-                canonical platform.
-              </Feature>
-              <Feature title="Sovereign deployment" icon={<IconShieldLock />}>
-                Identifiable clinical data can remain in-country while non-sovereign tooling is isolated by policy.
-              </Feature>
-              <Feature title="Workflow orchestration" icon={<IconRoute />}>
-                Bots and FHIR operations coordinate auditable automation without pushing national API logic into the UI.
-              </Feature>
-              <Feature title="Tenant isolation" icon={<IconHierarchy3 />}>
-                Each customer can inherit the shared platform while keeping tenant-specific workflow, secrets, and
-                policies separate.
-              </Feature>
-            </FeatureGrid>
-          </Section>
-          <SectionHeader>
-            <h2>The broader Afiax platform reaches beyond one country pack</h2>
-            <p>
-              The business and technical platform includes clinical systems, remote care, analytics, and developer
-              infrastructure, with country packs localizing that platform for each market.
-            </p>
-          </SectionHeader>
-          <Section>
-            <FeatureGrid columns={3} variant="complexity">
-              <Feature title="Clinical interoperability spine" icon={<IconRoute />}>
-                Build identity, encounters, referrals, documents, and coverage workflows on top of a shared data model.
-              </Feature>
-              <Feature title="Telemedicine and digital access" icon={<IconNetwork />}>
-                Support virtual care, patient engagement, and remote-care experiences without fragmenting the data layer.
-              </Feature>
-              <Feature title="Analytics and AI" icon={<IconTopologyStar3 />}>
-                Add dashboards, predictive services, and operational insight on top of normalized clinical data.
-              </Feature>
-              <Feature title="Developer platform" icon={<IconRosetteDiscountCheck />}>
-                Expose APIs, Bots, and reusable contracts so partners and internal teams can extend the platform safely.
-              </Feature>
-              <Feature title="SaaS, PaaS, and sovereign delivery" icon={<IconReceipt />}>
-                Operate the same platform as shared SaaS, dedicated runtimes, or managed in-country infrastructure.
-              </Feature>
-              <Feature title="Federated growth path" icon={<IconBuildingHospital />}>
-                Scale across providers, counties, payers, and future markets without forking the architecture.
-              </Feature>
-            </FeatureGrid>
-          </Section>
-          <SectionHeader>
-            <h2>Kenya is the first country pack, not the platform boundary</h2>
-            <p>
-              Kenya is the first reference implementation used to validate the country-pack SDK and localization model.
+              Health apps stall on the same things every time. We&apos;ve built them, we run them, and we keep them up
+              to date.
             </p>
           </SectionHeader>
           <Section>
             <FeatureGrid columns={3}>
-              <Feature title="Country-pack SDK" icon={<IconMap2 />}>
-                Profiles, terminology, mappings, connectors, Bots, and compliance artifacts define the localization contract.
+              <Feature title="Patient records" icon={<IconHeartbeat />}>
+                Visits, diagnoses, results, medicines and vaccines, on the FHIR standard and coded in ICD-11.
               </Feature>
-              <Feature title="Kenya reference pack" icon={<IconRoute />}>
-                Kenya implements registries, eligibility, SHR publishing, and claims behind generic internal operations.
+              <Feature title="Sign-in and permissions" icon={<IconLock />}>
+                Accounts for patients and staff, access rules on every request, and a full audit trail.
               </Feature>
-              <Feature title="Expansion path" icon={<IconNetwork />}>
-                Future markets should inherit the same core model, SDK contracts, and tenant architecture instead of
-                redefining the platform.
+              <Feature title="SHA claims" icon={<IconFileInvoice />}>
+                Eligibility, pre-authorisation and claims, built from what the clinician already recorded.
+              </Feature>
+              <Feature title="M-Pesa" icon={<IconCash />}>
+                Prompt a patient&apos;s phone, confirm the payment, and record it against the visit.
+              </Feature>
+              <Feature title="A patient app" icon={<IconDeviceMobile />}>
+                My Afiax is yours to copy and change. Add your page, your language and your logo.
+              </Feature>
+              <Feature title="Hosting in Kenya" icon={<IconBuildingHospital />}>
+                Servers, backups, updates and security, with patient data kept in the country.
+              </Feature>
+            </FeatureGrid>
+          </Section>
+          <SectionHeader>
+            <h2>Start from an idea like yours</h2>
+          </SectionHeader>
+          <Section>
+            <FeatureGrid columns={3}>
+              <Feature
+                title="Diabetes and blood pressure"
+                icon={<IconUserHeart />}
+                linkText="Add a health measure"
+                linkRef="/docs/my-afiax/add-a-measure"
+              >
+                Patients record readings at home, and their clinician sees the trend before the next clinic day.
+              </Feature>
+              <Feature
+                title="Mothers and babies"
+                icon={<IconWoman />}
+                linkText="Add a page"
+                linkRef="/docs/my-afiax/add-a-page"
+              >
+                Antenatal visits and vaccine dates, on the phone that the family already has.
+              </Feature>
+              <Feature
+                title="Your own clinic’s app"
+                icon={<IconStethoscope />}
+                linkText="Take M-Pesa payments"
+                linkRef="/docs/my-afiax/take-payments"
+              >
+                Your name and colours, with booking, results and payment in one place.
+              </Feature>
+              <Feature
+                title="A facility on KenyaEMR"
+                icon={<IconPlugConnected />}
+                linkText="Connect an EHR"
+                linkRef="/docs/connect"
+              >
+                The facility keeps the system that it knows. You add the patient app.
+              </Feature>
+              <Feature
+                title="Care in Kiswahili"
+                icon={<IconLanguage />}
+                linkText="Make it yours"
+                linkRef="/docs/my-afiax/make-it-yours"
+              >
+                Speak to patients in the language that they use at home.
+              </Feature>
+              <Feature
+                title="Work without internet"
+                icon={<IconWifiOff />}
+                linkText="Run it on your computer"
+                linkRef="/docs/my-afiax/run-it"
+              >
+                Build and test on your laptop with a made-up patient, even when the power goes.
               </Feature>
             </FeatureGrid>
           </Section>
         </div>
         <div className={styles.ctaBanner}>
           <div className={`${styles.landingContent} ${styles.ctaBannerInner}`}>
-            <h2>Start with the platform architecture, then localize through country packs</h2>
+            <h2>Free to build. You pay when a facility goes live.</h2>
             <p className={styles.ctaBannerDescription}>
-              Use the architecture docs to define Afiax FHIR and its role in Afiax Enterprise, then open the
-              country-pack section when you are ready to localize Kenya or the next market.
+              <Certification /> Your app starts from there.
             </p>
             <div className={styles.heroButtons}>
-              <Link to="/docs/architecture" className={styles.ctaWhiteButton}>
-                Read the Architecture
+              <Link to={signUp} className={styles.purpleButton}>
+                Create a free project
               </Link>
-              <Link to="/docs/country-packs" className={styles.purpleButton}>
-                Open Country Packs
+              <Link to="/docs/quickstart" className={styles.ctaWhiteButton}>
+                Read the quickstart
               </Link>
             </div>
           </div>

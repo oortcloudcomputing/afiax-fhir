@@ -61,7 +61,7 @@ The sidebar also contains links to administrative pages, including:
 - [Project Admin page](https://app.afiax.africa/admin/project)
 - [Access Policies](/docs/access/access-policies)
 - [Subscriptions](/docs/subscriptions)
-- [Batch Upload Tool](/docs/tutorials/importing-sample-data#batch-upload-tool)
+- [Batch Upload Tool](/docs/tutorials/importing-sample-data)
 - [Security Settings](https://app.afiax.africa/security)
 
 ## Quick Search Bar

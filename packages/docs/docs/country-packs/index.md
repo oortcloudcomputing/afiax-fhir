@@ -2,26 +2,12 @@
 sidebar_position: 1
 ---
 
-# Country Packs
+# Kenya and other countries
 
-A country pack is the unit of country-specific behavior in Afiax FHIR.
+Your app gets Kenya's rules without you writing them. SHA claims, ICD-11 codes checked with the national terminology service, disease reports and national registries are all in the **Kenya pack**, which is on for every Kenyan facility.
 
-Use a country pack when a workflow depends on national registries, payer rules, terminology bindings, or compliance
-requirements that should not leak into the shared core.
-
-This page is the public developer-facing overview. It explains how country packs fit into the product, how they are
-activated, and how an engineer should read the rest of the pack documentation.
-
-## Design goal
-
-Country packs exist to preserve the layering of the platform:
-
-- Afiax FHIR core behavior stays generic
-- the canonical FHIR model stays pan-African and country-neutral
-- regulator and payer integrations sit behind explicit internal operations
-- tenant-specific behavior stays separate from country behavior
-
-This is the main reason the Kenya work in this repo is implemented as a pack and not as direct Afiax FHIR core branching.
+- **Building for Kenya?** Read [what the Kenya pack does](./kenya.md), and [how claims work](./kenya-billing-and-settlement.md). You can skip the rest of this page.
+- **Building for Uganda, Tanzania, Rwanda, Nigeria or somewhere else?** Your app, your pages and your patient records work the same way. The national connections don't exist yet. The rest of this page, and the [country pack guide](./sdk.md), explain how to add them. [Talk to us](mailto:info@afiax.africa) before you start, because someone may be working on the same country.
 
 ## What belongs in a country pack
 
@@ -151,7 +137,7 @@ It is the reference implementation for:
 - connector normalization
 - bot handoff after asynchronous payer workflows
 
-It is not the definition of the whole platform. Shared docs remain pan-African in scope.
+Other countries can follow the same pattern.
 
 ## Related docs
 

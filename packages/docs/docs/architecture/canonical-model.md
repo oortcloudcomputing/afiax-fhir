@@ -18,7 +18,7 @@ program, it should not define the core model.
 
 ## What the canonical model is for
 
-The canonical model gives Afiax Enterprise one stable clinical and reimbursement ledger even when:
+The canonical model gives Afiax Clinical Suite one stable clinical and reimbursement ledger even when:
 
 - country packs differ
 - deployment models differ

@@ -294,3 +294,26 @@
     column-count: 1;
   }
 }
+
+/* Text beside a picture of the product */
+.heroSplit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 3rem;
+  align-items: center;
+  padding: 9rem 0 4rem;
+}
+
+.heroSplit img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--ifm-color-emphasis-300);
+}
+
+@media screen and (max-width: 996px) {
+  .heroSplit {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 7rem 0 2rem;
+  }
+}

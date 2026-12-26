@@ -1,0 +1,61 @@
+---
+sidebar_position: 8
+description: What to check, what to sign, and who to talk to before real patients use your app.
+---
+
+import { Certification } from '@site/src/components/Certification';
+
+# Test it and go live
+
+Your app works. This page covers what's left before real patients use it.
+
+## Test it the way patients will use it
+
+- **On a cheap phone.** Try a low-cost Android phone with a small screen, not only your laptop.
+- **On a slow line.** In Chrome DevTools, open **Network** and choose **3G**.
+- **With the line dropping.** Turn off the internet while you save a reading. The patient must be able to tell whether it saved.
+- **With real people.** Watch three patients and one health worker use it. Say nothing while they do.
+- **On a shared phone.** Sign out, and then check that nothing about the patient is left on the screen.
+
+Then run the checks:
+
+```bash
+npx tsc --noEmit
+npx jest
+npm run build
+```
+
+`npm run build` puts the finished app in `dist`. Offline mode and the made-up patient aren't included.
+
+## Know what you're responsible for
+
+| Afiax takes care of | You take care of |
+| --- | --- |
+| Servers, backups, updates and security of the patient record | Your app's code, and any server of your own |
+| Keeping identifiable health data in Kenya | Not copying it anywhere else, including analytics and error-tracking tools |
+| Access rules and an audit trail for every request | Asking only for the records that your app needs |
+| Connections to SHA and national systems, for facilities that use them | Clear consent wording that patients understand |
+
+**Certification.** <Certification /> That covers Afiax. It doesn't automatically cover an app that you build on it. Kenya's Digital Health Agency certifies digital health solutions, including e-health and telemedicine platforms, so ask the agency whether yours needs its own certificate. Starting on Afiax means that the record underneath has already been through it.
+
+**Data protection.** Your organisation may need to register with the Office of the Data Protection Commissioner, and to do a data protection impact assessment. Ask a lawyer who knows the Data Protection Act, 2019.
+
+## Know the licence
+
+My Afiax is open source. Some files use the Apache 2.0 licence, and others use AGPL 3.0. The first lines of each file say which. If you run a changed version for other people, AGPL 3.0 means that you must offer them your source code. If that doesn't suit your business, [talk to us](mailto:info@afiax.africa) before you launch.
+
+## Go live
+
+1. Find your first facility. It must use Afiax, or have [connected its EHR](/docs/connect).
+2. Email [support@afiax.africa](mailto:support@afiax.africa) with what your app does, which records it reads and writes, and the facility that will use it.
+3. We review the app and the access it needs, and then set up production access for that facility.
+4. Add your app's web address. Afiax accepts browsers only from addresses that it knows.
+5. Build the app with the production settings:
+
+   ```bash
+   MEDPLUM_BASE_URL=https://fhir.afiax.africa/ MEDPLUM_PROJECT_ID=YOUR_FACILITY_PROJECT_ID npm run build
+   ```
+
+6. Put the `dist` folder on any web host. It holds no patient data. To run it on Oortcloud, see [Deploy an app](https://developers.oortcloudcomputing.co.ke/tutorials/deploy-app/).
+
+Start with one facility and a small group of patients. Fix what they find, and then grow.

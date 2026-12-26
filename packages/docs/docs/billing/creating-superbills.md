@@ -12,7 +12,7 @@ Billing.
 
 ## Statement and reconciliation capabilities
 
-Afiax Enterprise supports:
+Afiax Clinical Suite supports:
 
 - patient-facing billing statements
 - receivable review and outstanding balance tracking

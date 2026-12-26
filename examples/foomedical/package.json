@@ -6,6 +6,8 @@
     "build": "tsc && vite build",
     "coverage": "jest --coverage",
     "dev": "vite",
+    "dev:demo": "vite --mode demo --open \"/signin?demo=patient\"",
+    "dev:offline": "vite --open /offline.html",
     "lint": "eslint . --ext .js,.jsx,.ts,.tsx --fix src",
     "preview": "vite preview",
     "test": "jest"

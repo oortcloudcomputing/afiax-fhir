@@ -6,7 +6,7 @@ import { MedplumProvider } from '@medplum/react-hooks';
 import crypto from 'crypto';
 import type { JSX } from 'react';
 import { TextEncoder } from 'util';
-import { act, fireEvent, render, screen } from '../test-utils/render';
+import { act, fireEvent, render, screen, waitFor } from '../test-utils/render';
 import type { AfiaxIamMethod } from './AfiaxIam';
 import {
   AFIAX_IAM_END_SESSION_KEY,
@@ -69,7 +69,8 @@ describe('Afiax IAM', () => {
     await act(async () => {
       fireEvent.click(await screen.findByText('Sign in with Afiax IAM'));
     });
-    expect(assign).toHaveBeenCalledTimes(1);
+    // The redirect waits for the browser to hash the PKCE code, which takes longer on a busy machine
+    await waitFor(() => expect(assign).toHaveBeenCalledTimes(1));
     const url = new URL(assign.mock.calls[0][0]);
     expect(url.origin + url.pathname).toBe('https://iam.example.com/oauth/v2/authorize');
     const state = JSON.parse(url.searchParams.get('state') as string);
@@ -89,7 +90,7 @@ describe('Afiax IAM', () => {
     await act(async () => {
       await screen.findByText('Sign in with Afiax IAM');
     });
-    expect(replace).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
     expect(assign).not.toHaveBeenCalled();
   });
 

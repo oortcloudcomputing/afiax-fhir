@@ -1223,7 +1223,7 @@ describe('App', () => {
         conn.send(message.buildAck());
       });
     });
-    await hl7Server.start(57099);
+    await hl7Server.start(22099);
 
     // At this point, we expect the websocket to be connected
     expect(state.mySocket).toBeDefined();
@@ -1241,7 +1241,7 @@ describe('App', () => {
             'PID|||PATID1234^5^M11||JONES^WILLIAM^A^III||19610615|M-\r' +
             'NK1|1|JONES^BARBARA^K|SPO|||||20011105\r' +
             'PV1|1|I|2000^2012^01||||004777^LEBAUER^SIDNEY^J.|||SUR||-||1|A0-',
-          remote: 'mllp://localhost:57099',
+          remote: 'mllp://localhost:22099',
         } satisfies AgentTransmitRequest)
       )
     );
@@ -1269,7 +1269,7 @@ describe('App', () => {
             'PID|||PATID1234^5^M11||JONES^WILLIAM^A^III||19610615|M-\r' +
             'NK1|1|JONES^BARBARA^K|SPO|||||20011105\r' +
             'PV1|1|I|2000^2012^01||||004777^LEBAUER^SIDNEY^J.|||SUR||-||1|A0-',
-          remote: 'mllp://localhost:57099',
+          remote: 'mllp://localhost:22099',
         } satisfies AgentTransmitRequest)
       )
     );
@@ -1348,7 +1348,7 @@ describe('App', () => {
         conn.send(message.buildAck());
       });
     });
-    await hl7Server.start(57099);
+    await hl7Server.start(22099);
 
     // At this point, we expect the websocket to be connected
     expect(state.mySocket).toBeDefined();
@@ -1363,7 +1363,7 @@ describe('App', () => {
             'PID|||PATID1234^5^M11||JONES^WILLIAM^A^III||19610615|M-\r' +
             'NK1|1|JONES^BARBARA^K|SPO|||||20011105\r' +
             'PV1|1|I|2000^2012^01||||004777^LEBAUER^SIDNEY^J.|||SUR||-||1|A0-',
-          remote: 'mllp://localhost:57099',
+          remote: 'mllp://localhost:22099',
           callback: getReferenceString(agent) + '-' + randomUUID(),
         })
       )
@@ -3390,14 +3390,14 @@ describe('App', () => {
         conn.send(message.buildAck());
       });
     });
-    await hl7Server1.start(57100);
+    await hl7Server1.start(22100);
 
     const hl7Server2 = new Hl7Server((conn) => {
       conn.addEventListener('message', ({ message }) => {
         conn.send(message.buildAck());
       });
     });
-    await hl7Server2.start(57101);
+    await hl7Server2.start(22101);
 
     // Wait for servers to start listening
     while (!hl7Server1.server?.listening || !hl7Server2.server?.listening) {
@@ -3417,7 +3417,7 @@ describe('App', () => {
           type: 'agent:transmit:request',
           contentType: ContentType.HL7_V2,
           body: hl7MessageBody,
-          remote: 'mllp://localhost:57100',
+          remote: 'mllp://localhost:22100',
           callback: getReferenceString(agent) + '-' + randomUUID(),
         } satisfies AgentTransmitRequest)
       )
@@ -3429,7 +3429,7 @@ describe('App', () => {
           type: 'agent:transmit:request',
           contentType: ContentType.HL7_V2,
           body: hl7MessageBody,
-          remote: 'mllp://localhost:57101',
+          remote: 'mllp://localhost:22101',
           callback: getReferenceString(agent) + '-' + randomUUID(),
         } satisfies AgentTransmitRequest)
       )
@@ -3513,7 +3513,7 @@ describe('App', () => {
           conn.send(message.buildAck());
         });
       });
-      await hl7Server.start(58100);
+      await hl7Server.start(22600);
 
       // Send a message
       const hl7MessageBody =
@@ -3525,7 +3525,7 @@ describe('App', () => {
         Buffer.from(
           JSON.stringify({
             type: 'agent:transmit:request',
-            remote: `mllp://localhost:58100`,
+            remote: `mllp://localhost:22600`,
             contentType: ContentType.HL7_V2,
             body: hl7MessageBody,
             callback: 'my-callback-id',
@@ -3538,7 +3538,7 @@ describe('App', () => {
         await sleep(100);
       }
 
-      const pool = app.hl7Clients.get('mllp://localhost:58100') as Hl7ClientPool;
+      const pool = app.hl7Clients.get('mllp://localhost:22600') as Hl7ClientPool;
 
       // Run client GC manually
       pool.runClientGc();
@@ -3602,7 +3602,7 @@ describe('App', () => {
           conn.send(message.buildAck());
         });
       });
-      await hl7Server.start(58101);
+      await hl7Server.start(22601);
 
       // Send a message
       const hl7MessageBody =
@@ -3614,7 +3614,7 @@ describe('App', () => {
         Buffer.from(
           JSON.stringify({
             type: 'agent:transmit:request',
-            remote: `mllp://localhost:58101`,
+            remote: `mllp://localhost:22601`,
             contentType: ContentType.HL7_V2,
             body: hl7MessageBody,
             callback: 'my-callback-id',
@@ -3629,7 +3629,7 @@ describe('App', () => {
 
       // Pool should be in the hl7Clients map and should have stats tracking
       expect(app.hl7Clients.size).toBe(1);
-      const pool = app.hl7Clients.get('mllp://localhost:58101');
+      const pool = app.hl7Clients.get('mllp://localhost:22601');
       expect(pool).toBeDefined();
       expect(pool?.isTrackingStats()).toBe(true);
       const client = pool?.getClients()[0];
@@ -3699,14 +3699,14 @@ describe('App', () => {
           conn.send(message.buildAck());
         });
       });
-      await hl7Server1.start(58102);
+      await hl7Server1.start(22602);
 
       const hl7Server2 = new Hl7Server((conn) => {
         conn.addEventListener('message', ({ message }) => {
           conn.send(message.buildAck());
         });
       });
-      await hl7Server2.start(58103);
+      await hl7Server2.start(22603);
 
       // Wait for servers to start listening
       while (!hl7Server1.server?.listening || !hl7Server2.server?.listening) {
@@ -3723,7 +3723,7 @@ describe('App', () => {
         Buffer.from(
           JSON.stringify({
             type: 'agent:transmit:request',
-            remote: `mllp://localhost:58102`,
+            remote: `mllp://localhost:22602`,
             contentType: ContentType.HL7_V2,
             body: hl7MessageBody,
             callback: 'callback-1',
@@ -3735,7 +3735,7 @@ describe('App', () => {
         Buffer.from(
           JSON.stringify({
             type: 'agent:transmit:request',
-            remote: `mllp://localhost:58103`,
+            remote: `mllp://localhost:22603`,
             contentType: ContentType.HL7_V2,
             body: hl7MessageBody,
             callback: 'callback-2',
@@ -3750,8 +3750,8 @@ describe('App', () => {
 
       // Should have 2 pools with stats tracking enabled
       expect(app.hl7Clients.size).toBe(2);
-      const pool1 = app.hl7Clients.get('mllp://localhost:58102');
-      const pool2 = app.hl7Clients.get('mllp://localhost:58103');
+      const pool1 = app.hl7Clients.get('mllp://localhost:22602');
+      const pool2 = app.hl7Clients.get('mllp://localhost:22603');
       expect(pool1?.isTrackingStats()).toBe(true);
       expect(pool2?.isTrackingStats()).toBe(true);
 
@@ -3841,7 +3841,7 @@ describe('App', () => {
           conn.send(message.buildAck());
         });
       });
-      await hl7Server.start(58104);
+      await hl7Server.start(22604);
 
       // Send a message
       const hl7MessageBody =
@@ -3853,7 +3853,7 @@ describe('App', () => {
         Buffer.from(
           JSON.stringify({
             type: 'agent:transmit:request',
-            remote: `mllp://localhost:58104`,
+            remote: `mllp://localhost:22604`,
             contentType: ContentType.HL7_V2,
             body: hl7MessageBody,
             callback: 'my-callback-id',
@@ -3868,7 +3868,7 @@ describe('App', () => {
 
       // Pool should have stats tracking enabled
       expect(app.hl7Clients.size).toBe(1);
-      const pool = app.hl7Clients.get('mllp://localhost:58104');
+      const pool = app.hl7Clients.get('mllp://localhost:22604');
       expect(pool?.isTrackingStats()).toBe(true);
 
       // Update agent to disable logStatsFreqSecs
@@ -3893,7 +3893,7 @@ describe('App', () => {
 
       // Pool should still exist but stats tracking should be disabled
       expect(app.hl7Clients.size).toBe(1);
-      const poolAfterReload = app.hl7Clients.get('mllp://localhost:58104');
+      const poolAfterReload = app.hl7Clients.get('mllp://localhost:22604');
       expect(poolAfterReload?.isTrackingStats()).toBe(false);
 
       await app.stop();
@@ -3952,7 +3952,7 @@ describe('App', () => {
           conn.send(message.buildAck());
         });
       });
-      await hl7Server.start(58105);
+      await hl7Server.start(22605);
 
       // Send a message
       const hl7MessageBody =
@@ -3964,7 +3964,7 @@ describe('App', () => {
         Buffer.from(
           JSON.stringify({
             type: 'agent:transmit:request',
-            remote: `mllp://localhost:58105`,
+            remote: `mllp://localhost:22605`,
             contentType: ContentType.HL7_V2,
             body: hl7MessageBody,
             callback: 'my-callback-id',
@@ -3979,7 +3979,7 @@ describe('App', () => {
 
       // Pool should exist but not have stats tracking enabled
       expect(app.hl7Clients.size).toBe(1);
-      let pool = app.hl7Clients.get('mllp://localhost:58105');
+      let pool = app.hl7Clients.get('mllp://localhost:22605');
       expect(pool?.isTrackingStats()).toBe(false);
 
       // Update agent to enable logStatsFreqSecs
@@ -4007,7 +4007,7 @@ describe('App', () => {
 
       // Pool should now have stats tracking enabled
       expect(app.hl7Clients.size).toBe(1);
-      pool = app.hl7Clients.get('mllp://localhost:58105');
+      pool = app.hl7Clients.get('mllp://localhost:22605');
       expect(pool?.isTrackingStats()).toBe(true);
 
       // Send another message to verify stats tracking works
@@ -4020,7 +4020,7 @@ describe('App', () => {
         Buffer.from(
           JSON.stringify({
             type: 'agent:transmit:request',
-            remote: `mllp://localhost:58105`,
+            remote: `mllp://localhost:22605`,
             contentType: ContentType.HL7_V2,
             body: hl7MessageBody2,
             callback: 'my-callback-id-2',
@@ -4096,7 +4096,7 @@ describe('App', () => {
           }, 50);
         });
       });
-      await hl7Server.start(58200);
+      await hl7Server.start(22700);
 
       const hl7MessageBody =
         'MSH|^~\\&|ADT1|MCM|LABADT|MCM|198808181126|SECURITY|ADT^A01|MSG00001|P|2.2\r' +
@@ -4107,7 +4107,7 @@ describe('App', () => {
         Buffer.from(
           JSON.stringify({
             type: 'agent:transmit:request',
-            remote: 'mllp://localhost:58200',
+            remote: 'mllp://localhost:22700',
             contentType: ContentType.HL7_V2,
             body: hl7MessageBody,
             callback: 'test-callback',
@@ -4183,7 +4183,7 @@ describe('App', () => {
           }, 50);
         });
       });
-      await hl7Server.start(58201);
+      await hl7Server.start(22701);
 
       const hl7MessageBody =
         'MSH|^~\\&|ADT1|MCM|LABADT|MCM|198808181126|SECURITY|ADT^A01|MSG00001|P|2.2\r' +
@@ -4194,7 +4194,7 @@ describe('App', () => {
         Buffer.from(
           JSON.stringify({
             type: 'agent:transmit:request',
-            remote: 'mllp://localhost:58201',
+            remote: 'mllp://localhost:22701',
             contentType: ContentType.HL7_V2,
             body: hl7MessageBody,
             callback: 'test-callback',
@@ -4269,7 +4269,7 @@ describe('App', () => {
           }, 50);
         });
       });
-      await hl7Server.start(58202);
+      await hl7Server.start(22702);
 
       const hl7MessageBody =
         'MSH|^~\\&|ADT1|MCM|LABADT|MCM|198808181126|SECURITY|ADT^A01|MSG00001|P|2.2\r' +
@@ -4281,7 +4281,7 @@ describe('App', () => {
         Buffer.from(
           JSON.stringify({
             type: 'agent:transmit:request',
-            remote: 'mllp://localhost:58202?defaultReturnAck=application',
+            remote: 'mllp://localhost:22702?defaultReturnAck=application',
             contentType: ContentType.HL7_V2,
             body: hl7MessageBody,
             callback: 'test-callback',
@@ -4356,7 +4356,7 @@ describe('App', () => {
           }, 50);
         });
       });
-      await hl7Server.start(58203);
+      await hl7Server.start(22703);
 
       const hl7MessageBody =
         'MSH|^~\\&|ADT1|MCM|LABADT|MCM|198808181126|SECURITY|ADT^A01|MSG00001|P|2.2\r' +
@@ -4368,7 +4368,7 @@ describe('App', () => {
         Buffer.from(
           JSON.stringify({
             type: 'agent:transmit:request',
-            remote: 'mllp://localhost:58203?defaultReturnAck=application',
+            remote: 'mllp://localhost:22703?defaultReturnAck=application',
             contentType: ContentType.HL7_V2,
             body: hl7MessageBody,
             callback: 'test-callback',
@@ -4443,7 +4443,7 @@ describe('App', () => {
           }, 50);
         });
       });
-      await hl7Server.start(58204);
+      await hl7Server.start(22704);
 
       const hl7MessageBody =
         'MSH|^~\\&|ADT1|MCM|LABADT|MCM|198808181126|SECURITY|ADT^A01|MSG00001|P|2.2\r' +
@@ -4455,7 +4455,7 @@ describe('App', () => {
         Buffer.from(
           JSON.stringify({
             type: 'agent:transmit:request',
-            remote: 'mllp://localhost:58204?defaultReturnAck=invalid_value',
+            remote: 'mllp://localhost:22704?defaultReturnAck=invalid_value',
             contentType: ContentType.HL7_V2,
             body: hl7MessageBody,
             callback: 'test-callback',
@@ -4535,7 +4535,7 @@ describe('App', () => {
           messageReceived = true;
         });
       });
-      await hl7Server.start(58207);
+      await hl7Server.start(22707);
 
       const hl7MessageBody =
         'MSH|^~\\&|ADT1|MCM|LABADT|MCM|198808181126|SECURITY|ADT^A01|MSG00001|P|2.2\r' +
@@ -4547,7 +4547,7 @@ describe('App', () => {
         Buffer.from(
           JSON.stringify({
             type: 'agent:transmit:request',
-            remote: 'mllp://localhost:58207',
+            remote: 'mllp://localhost:22707',
             contentType: ContentType.HL7_V2,
             body: hl7MessageBody,
             callback: 'test-callback',
@@ -4628,7 +4628,7 @@ describe('App', () => {
           }, 50);
         });
       });
-      await hl7Server.start(58205);
+      await hl7Server.start(22705);
 
       const hl7MessageBody =
         'MSH|^~\\&|ADT1|MCM|LABADT|MCM|198808181126|SECURITY|ADT^A01|MSG00001|P|2.2\r' +
@@ -4640,7 +4640,7 @@ describe('App', () => {
         Buffer.from(
           JSON.stringify({
             type: 'agent:transmit:request',
-            remote: 'mllp://localhost:58205?defaultReturnAck=APPLICATION',
+            remote: 'mllp://localhost:22705?defaultReturnAck=APPLICATION',
             contentType: ContentType.HL7_V2,
             body: hl7MessageBody,
             callback: 'test-callback',
@@ -4714,7 +4714,7 @@ describe('App', () => {
           }, 50);
         });
       });
-      await hl7Server.start(58206);
+      await hl7Server.start(22706);
 
       const hl7MessageBody =
         'MSH|^~\\&|ADT1|MCM|LABADT|MCM|198808181126|SECURITY|ADT^A01|MSG00001|P|2.2\r' +
@@ -4726,7 +4726,7 @@ describe('App', () => {
         Buffer.from(
           JSON.stringify({
             type: 'agent:transmit:request',
-            remote: 'mllp://localhost:58206?defaultReturnAck=FIRST',
+            remote: 'mllp://localhost:22706?defaultReturnAck=FIRST',
             contentType: ContentType.HL7_V2,
             body: hl7MessageBody,
             callback: 'test-callback',

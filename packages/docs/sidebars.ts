@@ -10,6 +10,7 @@ const sidebars: SidebarsConfig = {
       className: 'sidebar-title',
     },
     'home',
+    'quickstart',
     {
       type: 'category',
       label: 'Afiax Cloud',

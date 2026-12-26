@@ -59,7 +59,7 @@ Once you log in, you'll be presented with a greeting, along with a list of all t
 
 Click on the link in the "Welcome" greeting to access the Practitioner profile page.
 
-This page uses Afiax's [`ResourceTable`](https://storybook.medplum.com/?path=/docs/medplum-resourcetable--patient) component to display basic data about the profile resource of the logged-user. You can read more about profile resources [here](/docs/tutorials/register#invite-a-new-user).
+This page uses Afiax's [`ResourceTable`](https://storybook.medplum.com/?path=/docs/medplum-resourcetable--patient) component to display basic data about the profile resource of the logged-user. You can read more about profile resources [here](/docs/app/invite).
 
 ### Patient Profile
 

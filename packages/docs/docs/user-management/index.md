@@ -50,7 +50,7 @@ graph TD
 | Resource                                                        | Description                                                                                                                                                                                                                       | Afiax App                                                                                                              |
 | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | [`User`](/docs/api/fhir/medplum/user)                           | A resource that represents a user identity. Users exist above the Project level and can only be self-updated.                                                                                                                     | None                                                                                                                     |
-| [`Project`](/docs/api/fhir/medplum/project)                     | A [Project](/docs/tutorials/register#afiax-projects) is an isolated set of resources. See the [Projects guide](/docs/access/projects)                                                                                           | [Project Admin](https://app.afiax.africa/admin/project)                                                                   |
+| [`Project`](/docs/api/fhir/medplum/project)                     | A [Project](/docs/tutorials/register#what-a-project-is) is an isolated set of resources. See the [Projects guide](/docs/access/projects)                                                                                           | [Project Admin](https://app.afiax.africa/admin/project)                                                                   |
 | [`ProjectMembership`](/docs/api/fhir/medplum/projectmembership) | A ProjectMembership represents granting a user access to the resources within a Project. Inviting a user to a project, and specifying their `profile` and `accessPolicy` you can determine what set of resources they can access. | [Invite (Admins only)](https://app.afiax.africa/admin/invite), [Users (Admins only)](https://app.afiax.africa/admin/users) |
 
 ### Users
@@ -86,15 +86,8 @@ There are several `ProjectMembership.profile` resources that are related to prog
 
 ## Creating a new Project
 
-### UI
-
-The simplest way to create a project is to visit https://app.afiax.africa/register and fill out the new project registration form.
-
-:::caution Note
-
-When testing in UAT, replace `app.afiax.africa` with `app.uat.afiax.africa`
-
-:::
+For development, [create a free project](/docs/tutorials/register) from your Oortcloud account. For production, Oortcloud
+creates your project during [onboarding](/docs/afiax-cloud/plans-and-onboarding).
 
 ### API
 

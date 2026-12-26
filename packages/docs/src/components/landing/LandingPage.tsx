@@ -48,20 +48,18 @@ export function LandingPage(): JSX.Element {
         <div className={styles.landingContent}>
           <div className={styles.heroSection}>
             <div className={styles.heroContent}>
-              <h1 className={styles.heroTitle}>Build the pan-African healthcare platform without hard-coding one market into the core.</h1>
+              <h1 className={styles.heroTitle}>Build health apps for Africa on a hosted FHIR API.</h1>
               <p className={styles.heroText}>
-                Afiax FHIR is the FHIR-native clinical core for Afiax Enterprise, the broader pan-African digital
-                healthcare platform.
+                Create a free project, get an API key, and call a FHIR R4 API that Oortcloud runs for you.
                 <br />
-                The platform combines clinical interoperability, digital service layers, and modular country packs so
-                national requirements stay local while the broader platform remains reusable.
+                When you&apos;re ready for real patients, move to a production project hosted in Kenya.
               </p>
               <div className={styles.heroButtons}>
-                <Link to="/docs/architecture" className={styles.purpleButton}>
-                  Explore the Architecture
+                <Link to="https://account.oortcloudcomputing.co.ke/signup?for=me&uses=developer" className={styles.purpleButton}>
+                  Create a Free Project
                 </Link>
-                <Link to="/docs/country-packs" className={styles.ctaWhiteButton}>
-                  View Country Packs
+                <Link to="/docs/quickstart" className={styles.ctaWhiteButton}>
+                  Read the Quickstart
                 </Link>
               </div>
             </div>

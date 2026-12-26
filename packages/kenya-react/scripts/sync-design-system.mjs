@@ -10,6 +10,10 @@
 //   cd ../<this repo>/packages/kenya-react && node scripts/sync-design-system.mjs
 //
 // DESIGN_SYSTEM_DIR overrides where the design system clone is.
+
+/* global console */
+/* global process */
+
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -90,7 +94,11 @@ h1.mantine-Title-root {
 writeFileSync(join(pkg, 'src/theme/precision.generated.css'), css);
 
 try {
-  execFileSync('npx', ['prettier', '--write', 'src/theme/precision.generated.ts', 'src/theme/precision.generated.css'], { cwd: pkg, stdio: 'ignore' });
+  execFileSync(
+    'npx',
+    ['prettier', '--write', 'src/theme/precision.generated.ts', 'src/theme/precision.generated.css'],
+    { cwd: pkg, stdio: 'ignore' }
+  );
 } catch {
   console.warn('prettier not run: format the generated files before committing');
 }

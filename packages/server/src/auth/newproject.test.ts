@@ -6,7 +6,7 @@ import { pwnedPassword } from 'hibp';
 import fetch from 'node-fetch';
 import request from 'supertest';
 import { initApp, shutdownApp } from '../app';
-import { loadTestConfig } from '../config/loader';
+import { getConfig, loadTestConfig } from '../config/loader';
 import { setupPwnedPasswordMock, setupRecaptchaMock } from '../test.setup';
 
 jest.mock('hibp');
@@ -25,6 +25,7 @@ describe('New project', () => {
   });
 
   beforeEach(async () => {
+    getConfig().registerEnabled = undefined;
     (fetch as unknown as jest.Mock).mockClear();
     (pwnedPassword as unknown as jest.Mock).mockClear();
     setupPwnedPasswordMock(pwnedPassword as unknown as jest.Mock, 0);
@@ -76,6 +77,31 @@ describe('New project', () => {
       projectName: 'Hamilton Project',
     });
     expect(res6.status).toBe(400);
+  });
+
+  test('Registration disabled: an existing account cannot create a project either', async () => {
+    const email = `alex${randomUUID()}@example.com`;
+    const password = 'password!@#';
+    const res1 = await request(app)
+      .post('/auth/newuser')
+      .type('json')
+      .send({ firstName: 'Alexander', lastName: 'Hamilton', email, password, recaptchaToken: 'xyz' });
+    expect(res1.status).toBe(200);
+
+    getConfig().registerEnabled = false;
+
+    const res2 = await request(app)
+      .post('/auth/login')
+      .type('json')
+      .send({ email, password, projectId: 'new', codeChallenge: 'xyz', codeChallengeMethod: 'plain' });
+    expect(res2.status).toBe(200);
+
+    const res3 = await request(app)
+      .post('/auth/newproject')
+      .type('json')
+      .send({ login: res2.body.login, projectName: 'Hamilton Project' });
+    expect(res3.status).toBe(400);
+    expect(res3.body.issue[0].details.text).toBe('Registration is disabled');
   });
 
   test('Success with country pack', async () => {

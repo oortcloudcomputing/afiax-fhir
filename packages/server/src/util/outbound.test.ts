@@ -10,7 +10,14 @@ import fetch from 'node-fetch';
 import { clearKenyaHieTokenCache, getAfyaLinkToken, getKenyaAfyaLinkCredentials } from '../country-pack/kenya/afyalink';
 import { getKhisConnection, pushKhisTrackerEvent } from '../country-pack/kenya/khis';
 import { checkKenyaShaClaimStatus, getKenyaShaClaimsCredentials } from '../country-pack/kenya/sha';
-import { assertCustomerUrl, isPublicIpAddress, outboundOptions, publicLookup, trimTrailingSlashes } from './outbound';
+import {
+  assertCustomerUrl,
+  customerDownloadOptions,
+  isPublicIpAddress,
+  outboundOptions,
+  publicLookup,
+  trimTrailingSlashes,
+} from './outbound';
 
 jest.mock('dns', () => {
   const actual = jest.requireActual('dns');
@@ -209,6 +216,18 @@ describe('Outbound addresses', () => {
       resolvesTo('127.0.0.1');
       const baseUrl = `https://rebind.example:${port}`;
       await expect(fetch(baseUrl, outboundOptions({ baseUrl }))).rejects.toThrow('Connection address not allowed');
+      expect(connections).toBe(0);
+    });
+
+    test('a download is refused before connecting, also after a redirect', async () => {
+      resolvesTo('127.0.0.1');
+      const url = `https://files.example:${port}/x`;
+      await expect(fetch(url, customerDownloadOptions(url))).rejects.toThrow('Connection address not allowed');
+
+      const { agent } = customerDownloadOptions('https://files.example/x');
+      const pick = agent as (hop: URL) => unknown;
+      expect(pick(new URL('https://cdn.example/x'))).toBeDefined();
+      expect(() => pick(new URL(`http://127.0.0.1:${port}/`))).toThrow('Connection address not allowed');
       expect(connections).toBe(0);
     });
 

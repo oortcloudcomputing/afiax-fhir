@@ -33,7 +33,7 @@ import type { Redis } from 'ioredis';
 import fetch from 'node-fetch';
 import { createHmac, randomUUID } from 'node:crypto';
 import { initAppServices, shutdownApp } from '../app';
-import { loadTestConfig } from '../config/loader';
+import { getConfig, loadTestConfig } from '../config/loader';
 import type { MedplumServerConfig } from '../config/types';
 import { tryGetRequestContext } from '../context';
 import type { SystemRepository } from '../fhir/repo';
@@ -211,6 +211,76 @@ describe('Subscription Worker', () => {
         })
       );
     }));
+
+  describe('Subscription addresses', () => {
+    const internal = 'http://afiax-services.afiax-services.svc.cluster.local:3000/fhir/events/';
+
+    afterEach(() => {
+      getConfig().internalSubscriptionUrls = undefined;
+    });
+
+    async function send(endpoint: string): Promise<{ subscription: Subscription }> {
+      const queue = getSubscriptionQueue() as any;
+      const subscription = await repo.createResource<Subscription>({
+        resourceType: 'Subscription',
+        reason: 'test',
+        status: 'active',
+        criteria: 'Patient',
+        channel: { type: 'rest-hook', endpoint },
+      });
+      queue.add.mockClear();
+      await repo.createResource<Patient>({ resourceType: 'Patient' });
+      const data = queue.add.mock.calls
+        .map((call: any) => call[1] as SubscriptionJobData)
+        .find((d: SubscriptionJobData) => d.subscriptionId === subscription.id);
+      (fetch as unknown as jest.Mock).mockClear();
+      (fetch as unknown as jest.Mock).mockImplementation(() => ({ status: 200 }));
+      await execSubscriptionJob({ id: 1, data, attemptsMade: 1 } as unknown as Job);
+      await repo.deleteResource('Subscription', subscription.id);
+      return { subscription };
+    }
+
+    test.each([
+      'http://169.254.169.254/latest/meta-data',
+      'https://10.43.0.1/',
+      'http://example.com/hook',
+      `${internal}clinic/invoice`,
+    ])('Refuses %s and records why', (endpoint) =>
+      withTestContext(async () => {
+        const { subscription } = await send(endpoint);
+        expect(fetch).not.toHaveBeenCalled();
+        const events = await repo.searchResources<AuditEvent>({
+          resourceType: 'AuditEvent',
+          filters: [{ code: 'entity', operator: Operator.EQUALS, value: getReferenceString(subscription) as string }],
+        });
+        expect(events[0]?.outcomeDesc).toContain('Connection address not allowed');
+      })
+    );
+
+    test("Calls Afiax's own internal address when the setting allows it", () =>
+      withTestContext(async () => {
+        getConfig().internalSubscriptionUrls = `http://other.svc:1/x, ${internal}`;
+        const endpoint = `${internal}clinic/invoice`;
+        await send(endpoint);
+        expect(fetch).toHaveBeenCalledWith(endpoint, expect.objectContaining({ method: 'POST', redirect: 'error' }));
+      }));
+
+    test.each([
+      'http://afiax-services.afiax-services.svc.cluster.local:3000/admin',
+      `${internal}../../admin`,
+      `${internal}%2e%2e/%2e%2e/admin`,
+      'http://afiax-services.afiax-services.svc.cluster.local:3000/fhir/events-other/x',
+      'http://afiax-services.afiax-services.svc.cluster.local:8200/fhir/events/x',
+      'http://user:pass@afiax-services.afiax-services.svc.cluster.local:3000/fhir/events/x',
+      'http://afiax-services.afiax-services.svc.cluster.local.evil.example:3000/fhir/events/x',
+    ])('The setting does not allow %s', (endpoint) =>
+      withTestContext(async () => {
+        getConfig().internalSubscriptionUrls = internal;
+        await send(endpoint);
+        expect(fetch).not.toHaveBeenCalled();
+      })
+    );
+  });
 
   test('Send subscription with custom headers', () =>
     withTestContext(

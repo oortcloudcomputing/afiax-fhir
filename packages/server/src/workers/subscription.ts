@@ -15,6 +15,7 @@ import {
   isNotFound,
   isString,
   matchesSearchRequest,
+  normalizeErrorString,
   normalizeOperationOutcome,
   parseSearchRequest,
   resourceMatchesSubscriptionCriteria,
@@ -39,6 +40,7 @@ import { Queue, Worker } from 'bullmq';
 import fetch from 'node-fetch';
 import { createHmac } from 'node:crypto';
 import { executeBot } from '../bots/execute';
+import { getConfig } from '../config/loader';
 import { getRequestContext, runInAsyncContext, tryGetRequestContext, tryRunInRequestContext } from '../context';
 import { buildAccessPolicy } from '../fhir/accesspolicy';
 import { isPreCommitSubscription } from '../fhir/precommit';
@@ -54,6 +56,7 @@ import { getCacheRedis } from '../redis';
 import type { SubEventsOptions } from '../subscriptions/websockets';
 import { parseTraceparent } from '../traceparent';
 import { AuditEventOutcome, createSubscriptionAuditEvent } from '../util/auditevent';
+import { subscriptionOptions } from '../util/outbound';
 import type { WorkerInitializer, WorkerInitializerOptions } from './utils';
 import {
   addVerboseQueueLogging,
@@ -656,10 +659,37 @@ async function sendRestHook(
   } else {
     systemRepo = getGlobalSystemRepo(); // SHARDING is global correct if no project?
   }
+
+  let addressOptions: ReturnType<typeof subscriptionOptions>;
+  try {
+    addressOptions = subscriptionOptions(url, getConfig().internalSubscriptionUrls);
+  } catch (err) {
+    // Trying again cannot help, so the job ends here
+    log.warn('Subscription address not allowed', {
+      subscription: subscription.id,
+      project: subscription.meta?.project,
+    });
+    await createSubscriptionAuditEvent(
+      systemRepo,
+      resource,
+      requestTime,
+      AuditEventOutcome.MinorFailure,
+      normalizeErrorString(err),
+      subscription
+    );
+    return;
+  }
+
   try {
     log.info('Sending rest hook to: ' + url);
     log.debug('Rest hook headers: ' + JSON.stringify(headers, undefined, 2));
-    const response = await fetch(url, { method: 'POST', headers, body, timeout: REQUEST_TIMEOUT });
+    const response = await fetch(url, {
+      ...addressOptions,
+      method: 'POST',
+      headers,
+      body,
+      timeout: REQUEST_TIMEOUT,
+    });
     fetchEndTime = Date.now();
     log.info('Received rest hook status: ' + response.status);
     const success = isJobSuccessful(subscription, response.status);

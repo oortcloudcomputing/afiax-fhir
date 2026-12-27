@@ -73,6 +73,11 @@ export interface MedplumServerConfig {
   logAuditEvents?: boolean;
   saveAuditEvents?: boolean;
   registerEnabled?: boolean;
+  /**
+   * Internal addresses that rest-hook subscriptions may call, separated by commas. Every other
+   * subscription must use a public https address. Include the path, to allow no more than needed.
+   */
+  internalSubscriptionUrls?: string;
   bcryptHashSalt: number;
   introspectionEnabled?: boolean;
   keepAliveTimeout?: number;

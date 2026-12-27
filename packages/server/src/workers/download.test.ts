@@ -73,6 +73,7 @@ describe('Download Worker', () => {
         await execDownloadJob(job);
 
         expect(fetch).toHaveBeenCalledWith(url, {
+          agent: expect.any(Function),
           headers: {
             'x-trace-id': '00-12345678901234567890123456789012-3456789012345678-01',
             traceparent: '00-12345678901234567890123456789012-3456789012345678-01',
@@ -85,6 +86,26 @@ describe('Download Worker', () => {
       },
       { traceId: '00-12345678901234567890123456789012-3456789012345678-01' }
     ));
+
+  test.each(['https://169.254.169.254/latest/meta-data', 'https://10.0.0.1/file'])('Does not download from %s', (url) =>
+    withTestContext(async () => {
+      const queue = getDownloadQueue() as any;
+      queue.add.mockClear();
+      const media = await repo.createResource<Media>({
+        resourceType: 'Media',
+        status: 'completed',
+        content: { contentType: ContentType.TEXT, url },
+      });
+      expect(queue.add).toHaveBeenCalled();
+      (fetch as unknown as jest.Mock).mockClear();
+
+      // Ends without an error, so the job is not tried again
+      await execDownloadJob({ id: 1, data: queue.add.mock.calls[0][1] } as unknown as Job);
+
+      expect(fetch).not.toHaveBeenCalled();
+      expect((await repo.readResource<Media>('Media', media.id)).content?.url).toBe(url);
+    })
+  );
 
   test('Ignore media missing URL', () =>
     withTestContext(async () => {

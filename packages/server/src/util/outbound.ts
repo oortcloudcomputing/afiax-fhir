@@ -8,8 +8,9 @@ import { BlockList, isIP } from 'net';
 import type { RequestInit } from 'node-fetch';
 
 /*
- * Requests to addresses that a customer chose. A project admin can set the base URL of their own HIE, SHA
- * or KHIS connection, so without these checks they could point the server at Afiax's internal network.
+ * Requests to addresses that a customer chose: the base URL of their own HIE, SHA or KHIS connection, a
+ * subscription endpoint, or a file to download. Without these checks, they could point the server at
+ * Afiax's internal network.
  *
  * The IP address is checked at connection time, on the address the socket will use, so a name that
  * resolves to a public address once and to a private one the next time is refused as well.
@@ -140,8 +141,71 @@ export function outboundOptions(connection: OutboundConnection): Pick<RequestIni
   if (connection.afiaxAddress) {
     return {};
   }
-  assertCustomerUrl(connection.baseUrl);
+  return customerUrlOptions(connection.baseUrl);
+}
+
+/**
+ * Returns the extra fetch options for a request to a customer's URL. Redirects are refused.
+ * @param url - The URL.
+ * @returns The options to add to the fetch call.
+ * @throws If the address is not allowed.
+ */
+export function customerUrlOptions(url: string): Pick<RequestInit, 'agent' | 'redirect'> {
+  assertCustomerUrl(url);
   return { agent: customerAgent, redirect: 'error' };
+}
+
+/**
+ * Returns the extra fetch options for a download from a customer's URL. File hosts often redirect,
+ * so redirects are followed, and every address on the way is checked.
+ * @param url - The URL.
+ * @returns The options to add to the fetch call.
+ * @throws If the address is not allowed.
+ */
+export function customerDownloadOptions(url: string): Pick<RequestInit, 'agent'> {
+  assertCustomerUrl(url);
+  return {
+    // node-fetch calls this for the first request and again for each redirect
+    agent: (hop) => {
+      assertCustomerUrl(hop.href);
+      return customerAgent;
+    },
+  };
+}
+
+/**
+ * Returns the extra fetch options for a rest-hook subscription.
+ * @param url - The subscription endpoint.
+ * @param internalUrls - Afiax's own internal endpoints, from the `internalSubscriptionUrls` setting.
+ * @returns The options to add to the fetch call.
+ * @throws If the address is neither public nor one of Afiax's own.
+ */
+export function subscriptionOptions(
+  url: string,
+  internalUrls: string | undefined
+): Pick<RequestInit, 'agent' | 'redirect'> {
+  return isInternalSubscriptionUrl(url, internalUrls) ? { redirect: 'error' } : customerUrlOptions(url);
+}
+
+function isInternalSubscriptionUrl(value: string, internalUrls: string | undefined): boolean {
+  if (!internalUrls || !URL.canParse(value)) {
+    return false;
+  }
+  const url = new URL(value);
+  return internalUrls.split(',').some((entry) => {
+    const allowed = entry.trim();
+    if (!URL.canParse(allowed)) {
+      return false;
+    }
+    const { origin, pathname } = new URL(allowed);
+    // Compared as parsed URLs, so ".." and look-alike host names do not match
+    return (
+      url.origin === origin &&
+      !url.username &&
+      !url.password &&
+      url.pathname.startsWith(pathname.endsWith('/') ? pathname : pathname + '/')
+    );
+  });
 }
 
 /**

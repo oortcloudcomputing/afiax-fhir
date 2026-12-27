@@ -55,6 +55,73 @@ describe('Change Password', () => {
     expect(res2.status).toBe(200);
   });
 
+  test('Signs out other sessions and keeps this one', async () => {
+    const email = `abigail${randomUUID()}@example.com`;
+    const password = 'password!@#';
+    const { accessToken } = await withTestContext(() =>
+      registerNew({ firstName: 'Abigail', lastName: 'Adams', projectName: 'Abigail Project', email, password })
+    );
+
+    const login = await request(app)
+      .post('/auth/login')
+      .type('json')
+      .send({ email, password, scope: 'openid offline', codeChallenge: 'xyz', codeChallengeMethod: 'plain' });
+    const other = await request(app)
+      .post('/oauth2/token')
+      .type('form')
+      .send({ grant_type: 'authorization_code', code: login.body.code, code_verifier: 'xyz' });
+    expect(other.status).toBe(200);
+
+    const status = async (token: string): Promise<number> =>
+      (
+        await request(app)
+          .get('/auth/me')
+          .set('Authorization', 'Bearer ' + token)
+      ).status;
+    expect(await status(other.body.access_token)).toBe(200);
+
+    const res = await request(app)
+      .post('/auth/changepassword')
+      .set('Authorization', 'Bearer ' + accessToken)
+      .send({ oldPassword: password, newPassword: 'password!@#123' });
+    expect(res.status).toBe(200);
+
+    expect(await status(accessToken)).toBe(200);
+    expect(await status(other.body.access_token)).toBe(401);
+    const refresh = await request(app)
+      .post('/oauth2/token')
+      .type('form')
+      .send({ grant_type: 'refresh_token', refresh_token: other.body.refresh_token });
+    expect(refresh.status).toBe(400);
+  });
+
+  test('Only an access token gives access', async () => {
+    const email = `martha${randomUUID()}@example.com`;
+    const password = 'password!@#';
+    await withTestContext(() =>
+      registerNew({ firstName: 'Martha', lastName: 'Adams', projectName: 'Martha Project', email, password })
+    );
+    const login = await request(app)
+      .post('/auth/login')
+      .type('json')
+      .send({ email, password, scope: 'openid offline', codeChallenge: 'xyz', codeChallengeMethod: 'plain' });
+    const tokens = await request(app)
+      .post('/oauth2/token')
+      .type('form')
+      .send({ grant_type: 'authorization_code', code: login.body.code, code_verifier: 'xyz' });
+    for (const [name, status] of [
+      ['access_token', 200],
+      ['id_token', 401],
+      ['refresh_token', 401],
+    ] as const) {
+      expect(tokens.body[name]).toBeDefined();
+      const res = await request(app)
+        .get('/fhir/R4/Patient')
+        .set('Authorization', 'Bearer ' + tokens.body[name]);
+      expect([name, res.status]).toEqual([name, status]);
+    }
+  });
+
   test('Missing old password', async () => {
     const { accessToken } = await withTestContext(() =>
       registerNew({

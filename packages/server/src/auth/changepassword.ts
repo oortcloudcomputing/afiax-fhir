@@ -9,6 +9,7 @@ import { pwnedPassword } from 'hibp';
 import { getAuthenticatedContext } from '../context';
 import { sendOutcome } from '../fhir/outcomes';
 import type { SystemRepository } from '../fhir/repo';
+import { revokeUserLogins } from '../oauth/utils';
 import { makeValidationMiddleware } from '../util/validator';
 import { bcryptHashPassword } from './utils';
 
@@ -27,6 +28,9 @@ export async function changePasswordHandler(req: Request, res: Response): Promis
     oldPassword: req.body.oldPassword,
     newPassword: req.body.newPassword,
   });
+
+  // Sign out every other device, and keep the user signed in here
+  await revokeUserLogins(ctx.systemRepo, user, ctx.login.id);
 
   sendOutcome(res, allOk);
 }

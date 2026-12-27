@@ -39,6 +39,31 @@ describe('Project $init', () => {
     setupRecaptchaMock(fetch as unknown as jest.Mock, true);
   });
 
+  test('Registration disabled: only a super admin can create a project', async () => {
+    const [userToken, superAdminToken] = [await initTestAuth(), await initTestAuth({ superAdmin: true })];
+    config.registerEnabled = false;
+    try {
+      const init = (token: string): request.Test =>
+        request(app)
+          .post(`/fhir/R4/Project/$init`)
+          .set('Authorization', 'Bearer ' + token)
+          .set('Content-Type', ContentType.FHIR_JSON)
+          .send({
+            resourceType: 'Parameters',
+            parameter: [{ name: 'name', valueString: 'Test Init Project ' + randomUUID() }],
+          });
+
+      const refused = await init(userToken);
+      expect(refused.status).toBe(400);
+      expect(refused.body.issue[0].details.text).toBe('Registration is disabled');
+
+      const allowed = await init(superAdminToken);
+      expect(allowed.status).toBe(201);
+    } finally {
+      config.registerEnabled = undefined;
+    }
+  });
+
   test('Success', async () => {
     const superAdminAccessToken = await initTestAuth({ superAdmin: true });
 

@@ -10,6 +10,7 @@ import {
 import type { Bundle, ClaimResponse, Project } from '@medplum/fhirtypes';
 import { SignJWT } from 'jose';
 import fetch from 'node-fetch';
+import { outboundOptions, trimTrailingSlashes } from '../../util/outbound';
 
 const KenyaShaClaimsBaseUrl = {
   uat: 'https://qa-mis.apeiro-digital.com',
@@ -21,6 +22,8 @@ export const KenyaShaBundleIdIdentifierSystem = 'https://afiax.africa/kenya/iden
 
 export interface KenyaShaClaimsCredentials {
   readonly baseUrl: string;
+  /** True only when Afiax chose `baseUrl`; otherwise requests to it are limited to the public internet. */
+  readonly afiaxAddress?: boolean;
   readonly accessKey: string;
   readonly secretKey: string;
   readonly callbackUrl?: string;
@@ -97,7 +100,7 @@ export function getKenyaShaClaimsBaseUrl(
   const source = getKenyaShaSecretSource(project, credentialMode);
   const explicitBaseUrl = getSourceSecret(project, KenyaShaClaimsSecretNames.baseUrl, source);
   if (explicitBaseUrl) {
-    return explicitBaseUrl.replace(/\/+$/, '');
+    return trimTrailingSlashes(explicitBaseUrl);
   }
 
   return KenyaShaClaimsBaseUrl[environment];
@@ -118,6 +121,7 @@ export function getKenyaShaClaimsCredentials(project: Project): KenyaShaClaimsCr
   const source = getKenyaShaSecretSource(project, credentialMode);
   return {
     baseUrl: getKenyaShaClaimsBaseUrl(project, credentialMode, environment),
+    ...(source === 'system' ? { afiaxAddress: true } : {}),
     accessKey: requireSourceSecret(project, KenyaShaClaimsSecretNames.accessKey, source, credentialMode),
     secretKey: requireSourceSecret(project, KenyaShaClaimsSecretNames.secretKey, source, credentialMode),
     callbackUrl: getSourceSecret(project, KenyaShaClaimsSecretNames.callbackUrl, source),
@@ -275,6 +279,7 @@ export async function submitKenyaShaClaimBundle(
   }
 
   const response = await fetch(submissionEndpoint, {
+    ...outboundOptions(credentials),
     method: 'POST',
     headers,
     body: JSON.stringify(bundle),
@@ -303,6 +308,7 @@ export async function checkKenyaShaClaimStatus(
   const token = await getKenyaShaClaimsToken(credentials);
 
   const response = await fetch(statusEndpoint, {
+    ...outboundOptions(credentials),
     method: 'GET',
     headers: {
       Authorization: `Bearer ${token}`,

@@ -23,6 +23,7 @@ import { PLACEHOLDER_SHARD_ID } from '../fhir/sharding';
 import { getLogger, globalLogger } from '../logger';
 import { getBinaryStorage } from '../storage/loader';
 import { parseTraceparent } from '../traceparent';
+import { customerDownloadOptions } from '../util/outbound';
 import type { WorkerInitializer, WorkerInitializerOptions } from './utils';
 import { getBullmqRedisConnectionOptions, getWorkerBullmqConfig, queueRegistry } from './utils';
 
@@ -249,6 +250,15 @@ export async function execDownloadJob<T extends Resource = Resource>(job: Job<Do
     return;
   }
 
+  let addressOptions: ReturnType<typeof customerDownloadOptions>;
+  try {
+    addressOptions = customerDownloadOptions(url);
+  } catch {
+    // Trying again cannot help, so the job ends here
+    log.warn('Download address not allowed', { project: projectId, resource: getReferenceString(resource) });
+    return;
+  }
+
   const headers: HeadersInit = {};
   const traceId = job.data.traceId;
   if (traceId) {
@@ -263,6 +273,7 @@ export async function execDownloadJob<T extends Resource = Resource>(job: Job<Do
   try {
     log.info('Requesting content at: ' + url);
     const response = await fetch(url, {
+      ...addressOptions,
       headers,
     });
 

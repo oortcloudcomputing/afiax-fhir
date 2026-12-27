@@ -82,6 +82,11 @@ interface ProjectInitParameters {
  */
 export async function projectInitHandler(req: FhirRequest): Promise<FhirResponse> {
   const ctx = getAuthenticatedContext();
+  if (getConfig().registerEnabled === false && !ctx.project.superAdmin) {
+    // With registration off, only Afiax can set up projects
+    return [badRequest('Registration is disabled')];
+  }
+
   const login = ctx.login;
 
   const params = parseInputParameters<ProjectInitParameters>(projectInitOperation, req);

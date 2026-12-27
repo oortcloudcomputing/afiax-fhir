@@ -4,6 +4,7 @@ import { badRequest, createReference, getCountryPackCatalogEntry } from '@medplu
 import type { Login, ProjectMembership, Reference, User } from '@medplum/fhirtypes';
 import type { Request, Response } from 'express';
 import { body } from 'express-validator';
+import { getConfig } from '../config/loader';
 import { createProject } from '../fhir/operations/projectinit';
 import { sendOutcome } from '../fhir/outcomes';
 import { getGlobalSystemRepo } from '../fhir/repo';
@@ -32,6 +33,13 @@ export const newProjectValidator = makeValidationMiddleware([
  * @param res - The HTTP response.
  */
 export async function newProjectHandler(req: Request, res: Response): Promise<void> {
+  if (getConfig().registerEnabled === false) {
+    // Explicitly check for "false" because the config value may be undefined.
+    // Existing accounts can reach this step with projectId "new", so closing /auth/newuser is not enough.
+    sendOutcome(res, badRequest('Registration is disabled'));
+    return;
+  }
+
   const systemRepo = getGlobalSystemRepo();
   const login = await systemRepo.readResource<Login>('Login', req.body.login);
 

@@ -10,6 +10,7 @@ import { getClientRedirectUris, getStandardClientByRedirectUri } from './clients
 
 /**
  * HTTP POST handler for /oauth2/register endpoint.
+ * Anyone can call it, so it never returns the client secret (GHSA-ch8p-j6cm-r7w5).
  * @param req - The request object
  * @param res - The response object
  */
@@ -34,7 +35,6 @@ export const registerHandler = async (req: Request, res: Response): Promise<void
 
   res.status(201).json({
     client_id: standardClient.id,
-    client_secret: standardClient.secret,
     client_id_issued_at: Math.floor(Date.now() / 1000),
     redirect_uris: getClientRedirectUris(standardClient),
   });

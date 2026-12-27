@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
 // SPDX-License-Identifier: Apache-2.0
+import type { WithId } from '@medplum/core';
 import { allOk, badRequest } from '@medplum/core';
 import type { User, UserSecurityRequest } from '@medplum/fhirtypes';
 import type { Request, Response } from 'express';
@@ -7,7 +8,7 @@ import { body } from 'express-validator';
 import { pwnedPassword } from 'hibp';
 import { sendOutcome } from '../fhir/outcomes';
 import { getGlobalSystemRepo } from '../fhir/repo';
-import { timingSafeEqualStr } from '../oauth/utils';
+import { revokeUserLogins, timingSafeEqualStr } from '../oauth/utils';
 import { makeValidationMiddleware } from '../util/validator';
 import { bcryptHashPassword } from './utils';
 
@@ -50,8 +51,9 @@ export async function setPasswordHandler(req: Request, res: Response): Promise<v
   sendOutcome(res, allOk);
 }
 
-export async function setPassword(user: User, password: string): Promise<void> {
+export async function setPassword(user: WithId<User>, password: string): Promise<void> {
   const passwordHash = await bcryptHashPassword(password);
   const systemRepo = getGlobalSystemRepo();
   await systemRepo.updateResource<User>({ ...user, passwordHash });
+  await revokeUserLogins(systemRepo, user);
 }

@@ -5,6 +5,7 @@ import {
   badRequest,
   ContentType,
   createReference,
+  DEFAULT_MAX_SEARCH_COUNT,
   forbidden,
   getDateProperty,
   getReferenceString,
@@ -643,6 +644,33 @@ export async function getAuthTokens(
   };
 }
 
+/**
+ * Signs a user out everywhere, for example because their password changed.
+ * @param systemRepo - The system repository.
+ * @param user - The user.
+ * @param exceptLoginId - Optional ID of a login to keep, such as the one the user is working in.
+ */
+export async function revokeUserLogins(
+  systemRepo: SystemRepository,
+  user: WithId<User>,
+  exceptLoginId?: string
+): Promise<void> {
+  // Sorting by _lastUpdated uses a cursor, so logins that move to the end when revoked do not make it skip others
+  await systemRepo.processAllResources<Login>(
+    {
+      resourceType: 'Login',
+      filters: [{ code: 'user', operator: Operator.EQUALS, value: getReferenceString(user) }],
+      sortRules: [{ code: '_lastUpdated' }],
+      count: DEFAULT_MAX_SEARCH_COUNT,
+    },
+    async (login) => {
+      if (!login.revoked && login.id !== exceptLoginId) {
+        await systemRepo.patchResource<Login>('Login', login.id, [{ op: 'add', path: '/revoked', value: true }]);
+      }
+    }
+  );
+}
+
 export async function revokeLogin(systemRepo: SystemRepository, login: Login): Promise<void> {
   await systemRepo.updateResource<Login>({
     ...login,
@@ -954,7 +982,12 @@ export async function getLoginForAccessToken(
     return undefined;
   }
 
+  // The signature only proves that this server made the token, not that it is an access token. Only refresh
+  // tokens carry a refresh secret, and only ID tokens carry the time of sign-in (see getAuthTokens).
   const claims = verifyResult.payload as MedplumAccessTokenClaims;
+  if ('refresh_secret' in claims || 'auth_time' in claims) {
+    return undefined;
+  }
 
   let login = undefined;
   try {

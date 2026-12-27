@@ -103,12 +103,9 @@ describe('Set Password', () => {
     });
     expect(res5.status).toBe(400);
 
+    // Sessions from before the reset are signed out
     const userInfoRes2 = await request(app).get('/oauth2/userinfo').set('Authorization', `Bearer ${res.accessToken}`);
-    expect(userInfoRes2.status).toBe(200);
-    expect(userInfoRes2.body).toMatchObject({
-      email,
-      email_verified: true,
-    });
+    expect(userInfoRes2.status).toBe(401);
   });
 
   test('UserSecurityRequest', async () => {

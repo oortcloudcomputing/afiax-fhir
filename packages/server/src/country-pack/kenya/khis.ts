@@ -10,6 +10,7 @@ import {
 } from '@medplum/core';
 import type { Project } from '@medplum/fhirtypes';
 import fetch from 'node-fetch';
+import { outboundOptions, trimTrailingSlashes } from '../../util/outbound';
 
 export interface KhisCredentials extends KhisConnection {
   readonly moh505DataSetUid: string;
@@ -77,6 +78,8 @@ function getProjectSecretValue(project: Project, name: string, source: 'tenant' 
 /** KHIS (DHIS2) API connection details. */
 export interface KhisConnection {
   readonly baseUrl: string;
+  /** True only when Afiax chose `baseUrl`; otherwise requests to it are limited to the public internet. */
+  readonly afiaxAddress?: boolean;
   readonly username: string;
   readonly password: string;
 }
@@ -109,7 +112,12 @@ export function getKhisConnection(project: Project): KhisConnection {
       `KHIS base URL not configured for ${envKey}. There is no public KHIS test instance; set ${KenyaKhisSecretNames.baseUrl} to the KHIS staging URL issued by DHA.`
     );
   }
-  return { baseUrl: baseUrl.replace(/\/+$/, ''), username, password };
+  return {
+    baseUrl: trimTrailingSlashes(baseUrl),
+    ...(source === 'system' ? { afiaxAddress: true } : {}),
+    username,
+    password,
+  };
 }
 
 export function getKhisCredentials(project: Project): KhisCredentials {
@@ -176,6 +184,7 @@ export async function pushKhisDataValueSet(
   let response: Awaited<ReturnType<typeof fetch>>;
   try {
     response = await fetch(url, {
+      ...outboundOptions(credentials),
       method: 'POST',
       headers: {
         Authorization: authHeader,
@@ -248,6 +257,7 @@ export async function pushKhisTrackerEvent(
   let response: Awaited<ReturnType<typeof fetch>>;
   try {
     response = await fetch(url, {
+      ...outboundOptions(connection),
       method: 'POST',
       headers: { Authorization: authHeader, 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ events: [event] }),

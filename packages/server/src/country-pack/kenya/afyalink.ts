@@ -25,6 +25,7 @@ import {
 import type { Project } from '@medplum/fhirtypes';
 import fetch from 'node-fetch';
 import { randomUUID } from 'node:crypto';
+import { outboundOptions, trimTrailingSlashes } from '../../util/outbound';
 
 export const KenyaHieSecretNames = {
   baseUrl: 'kenyaHieBaseUrl',
@@ -59,6 +60,8 @@ export const KenyaHieDefaultBaseUrls: Record<KenyaHieEnvironment, string | undef
 
 export interface KenyaAfyaLinkCredentials {
   readonly baseUrl: string;
+  /** True only when Afiax chose `baseUrl`; otherwise requests to it are limited to the public internet. */
+  readonly afiaxAddress?: boolean;
   readonly clientId: string;
   readonly clientSecret: string;
   /** Facility Registry (FR) code sent as X-Facility-Id, for multi-facility tokens. */
@@ -259,13 +262,13 @@ function requireSourceSecret(
 function getKenyaHieBaseUrl(project: Project, source: KenyaHieSecretSource, environment: KenyaHieEnvironment): string {
   const explicitBaseUrl = getSourceSecret(project, [KenyaHieSecretNames.baseUrl], source);
   if (explicitBaseUrl) {
-    return explicitBaseUrl.replace(/\/+$/, '');
+    return trimTrailingSlashes(explicitBaseUrl);
   }
 
   // The legacy override pointed at the retired AfyaLink host; use it only if it names the middleware.
   const legacyBaseUrl = getSourceSecret(project, [KenyaAfyaLinkSecretNames.baseUrl], source);
   if (legacyBaseUrl && !/^https:\/\/uat\.dha\.go\.ke\/?$/.test(legacyBaseUrl)) {
-    return legacyBaseUrl.replace(/\/+$/, '');
+    return trimTrailingSlashes(legacyBaseUrl);
   }
 
   const defaultBaseUrl = KenyaHieDefaultBaseUrls[environment];
@@ -286,6 +289,7 @@ export function getKenyaAfyaLinkCredentials(project: Project): KenyaAfyaLinkCred
   const agentId = getKenyaHieAgentId(project);
   return {
     baseUrl: getKenyaHieBaseUrl(project, source, environment),
+    ...(source === 'system' ? { afiaxAddress: true } : {}),
     clientId: requireSourceSecret(
       project,
       [KenyaHieSecretNames.clientId, KenyaAfyaLinkSecretNames.consumerKey],
@@ -332,6 +336,7 @@ export async function getAfyaLinkToken(
   }
 
   const response = await fetch(`${credentials.baseUrl}/tenants/token`, {
+    ...outboundOptions(credentials),
     method: 'POST',
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded',
@@ -468,6 +473,7 @@ export async function requestKenyaHie(
 
   const query = options?.params ? `?${new URLSearchParams(options.params).toString()}` : '';
   const response = await fetch(`${credentials.baseUrl}${path}${query}`, {
+    ...outboundOptions(credentials),
     method,
     headers,
     ...(requestBody !== undefined ? { body: requestBody } : {}),

@@ -80,6 +80,7 @@ describe('getKenyaShaClaimsCredentials', () => {
     };
     expect(getKenyaShaClaimsCredentials(project)).toEqual({
       baseUrl: 'https://qa-mis.apeiro-digital.com',
+      afiaxAddress: true,
       accessKey: 'platform-ak',
       secretKey: 'platform-sk',
       callbackUrl: undefined,

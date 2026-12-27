@@ -77,6 +77,7 @@ describe('Kenya HIE connector', () => {
         })
       ).toEqual({
         baseUrl: UatBase,
+        afiaxAddress: true,
         clientId: 'platform-id',
         clientSecret: 'platform-secret',
         facilityId: 'FID-47-105963-0',
@@ -94,6 +95,7 @@ describe('Kenya HIE connector', () => {
       };
       expect(getKenyaAfyaLinkCredentials(attack)).toEqual({
         baseUrl: UatBase,
+        afiaxAddress: true,
         clientId: 'platform-id',
         clientSecret: 'platform-secret',
       });
@@ -139,7 +141,7 @@ describe('Kenya HIE connector', () => {
             { name: KenyaHieSecretNames.clientSecret, valueString: 'platform-secret' },
           ],
         })
-      ).toEqual({ baseUrl: UatBase, clientId: 'platform-id', clientSecret: 'platform-secret' });
+      ).toEqual({ baseUrl: UatBase, afiaxAddress: true, clientId: 'platform-id', clientSecret: 'platform-secret' });
     });
 
     test('requires an explicit production base URL', () => {
@@ -167,6 +169,8 @@ describe('Kenya HIE connector', () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
         body: 'client_id=client-id&client_secret=client-secret',
+        agent: expect.anything(),
+        redirect: 'error',
       });
     });
 
@@ -232,7 +236,12 @@ describe('Kenya HIE connector', () => {
 
       expect(mockFetch).toHaveBeenLastCalledWith(
         `${UatBase}/facilities/search?identifier=FID-47-105963-0&identifier-type=fr-code`,
-        { method: 'GET', headers: { Authorization: 'Bearer access-token', Accept: 'application/json' } }
+        {
+          method: 'GET',
+          headers: { Authorization: 'Bearer access-token', Accept: 'application/json' },
+          agent: expect.anything(),
+          redirect: 'error',
+        }
       );
       expect(result.message).toMatchObject({
         found: 1,
@@ -265,6 +274,8 @@ describe('Kenya HIE connector', () => {
           'X-Facility-Id': 'FID-1',
           'X-Facility-Id-Type': 'fr-code',
         },
+        agent: expect.anything(),
+        redirect: 'error',
       });
     });
 

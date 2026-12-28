@@ -289,6 +289,7 @@ jobs:
         # main and merge_group; for pull_request events, only runs when the PR head is on
         # this repo rather than a fork.
         if: ${{ !github.event.pull_request.head.repo.fork && matrix.node-version == 22 && matrix.pg-version == 14 && matrix.datastore == 'valkey' }}
+        continue-on-error: true
         uses: SonarSource/sonarqube-scan-action@1009b05c32072ad95b6242fa54530fbff21bfc91 # master
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

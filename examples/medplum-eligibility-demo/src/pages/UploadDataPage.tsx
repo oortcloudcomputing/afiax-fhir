@@ -14,8 +14,7 @@ import coreData from '../../data/core/core-data.json';
 import exampleData from '../../data/example/example-data.json';
 
 type UploadFunction =
-  | ((medplum: MedplumClient, profile: Practitioner) => Promise<void>)
-  | ((medplum: MedplumClient) => Promise<void>);
+  ((medplum: MedplumClient, profile: Practitioner) => Promise<void>) | ((medplum: MedplumClient) => Promise<void>);
 
 export function UploadDataPage(): JSX.Element {
   const medplum = useMedplum();
@@ -23,7 +22,7 @@ export function UploadDataPage(): JSX.Element {
   const { dataType } = useParams();
   const navigate = useNavigate();
   const dataTypeDisplay = dataType ? capitalize(dataType) : '';
-  const [pageDisabled, setPageDisabled] = useState<boolean>(false);
+  const [pageDisabled, setPageDisabled] = useState(false);
 
   const handleDataUpload = useCallback((): void => {
     setPageDisabled(true);
@@ -126,8 +125,7 @@ async function uploadExampleBots(medplum: MedplumClient, profile: Practitioner):
     const botName = (entry?.resource as Bot)?.name as string;
     const distUrl = (entry?.resource as Bot).executableCode?.url;
     const distBinaryEntry = exampleBotData.entry?.find((e: any) => e.fullUrl === distUrl) as
-      | BundleEntry<Binary>
-      | undefined;
+      BundleEntry<Binary> | undefined;
     if (!distBinaryEntry) {
       throw new Error('Error finding Bundle entry with fullUrl: ' + distUrl);
     }

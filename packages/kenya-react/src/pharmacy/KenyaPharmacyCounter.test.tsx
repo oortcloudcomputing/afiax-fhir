@@ -5,6 +5,7 @@ import { act, fireEvent, renderWithMedplum, screen, waitFor } from '../test-util
 import { buildCounterReceiptHtml } from './counter-receipt';
 import type { CounterItem } from './KenyaPharmacyCounter';
 import { cartTotal, counterSaleProblem, KenyaPharmacyCounter } from './KenyaPharmacyCounter';
+import { vi } from 'vitest';
 
 const pcm: CounterItem = {
   itemCode: 'PH7913',
@@ -43,8 +44,8 @@ describe('KenyaPharmacyCounter', () => {
   });
 
   test('find, add, pay cash, sale recorded with change and a receipt', async () => {
-    jest.useFakeTimers();
-    const fetchFn = jest.fn(async (url: string, init?: RequestInit) => {
+    vi.useFakeTimers();
+    const fetchFn = vi.fn(async (url: string, init?: RequestInit) => {
       if (url.includes('/counter/items')) {
         return ok({ items: [pcm, amox] });
       }
@@ -61,9 +62,9 @@ describe('KenyaPharmacyCounter', () => {
     renderWithMedplum(new MockClient(), <KenyaPharmacyCounter servicesUrl="http://services" fetchFn={fetchFn as unknown as typeof fetch} />);
     fireEvent.change(screen.getByLabelText('Find a medicine'), { target: { value: 'para' } });
     await act(async () => {
-      jest.advanceTimersByTime(300);
+      vi.advanceTimersByTime(300);
     });
-    jest.useRealTimers();
+    vi.useRealTimers();
     expect(await screen.findByText(/Prescription only: dispense it/)).toBeInTheDocument();
     expect(screen.getByLabelText('Add Amoxicillin 500 mg Oral Capsule')).toBeDisabled();
     fireEvent.click(screen.getByLabelText('Add Paracetamol 500 mg Oral Tablet'));

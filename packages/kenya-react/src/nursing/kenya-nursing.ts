@@ -84,7 +84,7 @@ export function buildKenyaNursingNote(encounter: Encounter, text: string, author
     status: 'current',
     docStatus: 'final',
     type: { coding: [NurseNoteType], text: 'Nursing note' },
-    subject: encounter.subject as DocumentReference['subject'],
+    subject: encounter.subject,
     date: now,
     author: author ? [author as NonNullable<DocumentReference['author']>[number]] : undefined,
     content: [

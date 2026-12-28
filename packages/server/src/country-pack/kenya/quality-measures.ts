@@ -463,7 +463,7 @@ export async function saveKenyaMeasureExport(
       },
     ],
     context: {
-      related: [createReference(report) as Reference],
+      related: [createReference(report)],
       period: { start: report.period?.start, end: report.period?.end },
     },
   });

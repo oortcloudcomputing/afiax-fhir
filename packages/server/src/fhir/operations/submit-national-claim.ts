@@ -192,7 +192,7 @@ async function createClaimAuditEvent(
       ? AuditEventOutcome.MajorFailure
       : AuditEventOutcome.Success;
 
-  const auditEvent = createAuditEvent(RestfulOperationType, OperationInteraction, ctx.project.id, ctx.profile, undefined, outcome, {
+  const auditEvent = createAuditEvent(RestfulOperationType, OperationInteraction, ctx.project, ctx.profile, undefined, outcome, {
     description: result.message,
     resource: createReference(task),
   });

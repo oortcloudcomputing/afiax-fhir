@@ -30,7 +30,7 @@ describe('ResourcePage', () => {
   }
 
   test('Details tab renders', async () => {
-    await setup('/Practitioner/123');
+    await setup('/Practitioner/124');
     expect((await screen.findAllByText('Name'))[0]).toBeInTheDocument();
     expect(screen.getByText('Gender')).toBeInTheDocument();
   });

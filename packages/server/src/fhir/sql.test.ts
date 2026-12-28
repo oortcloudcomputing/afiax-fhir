@@ -1,14 +1,18 @@
 // SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
 // SPDX-License-Identifier: Apache-2.0
 import type { Client, PoolClient } from 'pg';
-import type { CTE, Operator } from './sql';
+import { globalLogger } from '../logger';
+import { setConnectionShardId } from '../sharding/connection-shard-id';
+import type { CTE, Operator, PgQueryable } from './sql';
 import {
   Column,
   Condition,
   Constant,
+  Disjunction,
   InsertQuery,
-  isValidColumnName,
-  isValidTableName,
+  IsNull,
+  isPoolClient,
+  isValidPostgresIdentifier,
   MAX_INDEX_DATA_BYTES,
   Negation,
   periodToRangeString,
@@ -16,6 +20,7 @@ import {
   SelectQuery,
   setSqlDebug,
   SqlBuilder,
+  Subquery,
   truncateTextColumn,
   UnionAllBuilder,
   UpdateQuery,
@@ -24,7 +29,7 @@ import {
 
 describe('SqlBuilder', () => {
   beforeEach(() => {
-    jest.resetModules();
+    vi.resetModules();
   });
 
   describe('SelectQuery', () => {
@@ -32,6 +37,11 @@ describe('SqlBuilder', () => {
       const sql = new SqlBuilder();
       new SelectQuery('MyTable').column('id').column('name').buildSql(sql);
       expect(sql.toString()).toBe('SELECT "MyTable"."id", "MyTable"."name" FROM "MyTable"');
+    });
+
+    test('Select rejects invalid identifiers', () => {
+      const sql = new SqlBuilder();
+      expect(() => new SelectQuery('My"Table').column('id').buildSql(sql)).toThrow('Invalid identifier: My"Table');
     });
 
     test('Select where', () => {
@@ -122,6 +132,60 @@ describe('SqlBuilder', () => {
       const sql = new SqlBuilder();
       new SelectQuery('MyTable').column('id').where('name', '!=', null).buildSql(sql);
       expect(sql.toString()).toBe('SELECT "MyTable"."id" FROM "MyTable" WHERE "MyTable"."name" IS NOT NULL');
+    });
+
+    test('Select where is null expression', () => {
+      const sql = new SqlBuilder();
+      const maxSubquery = new SelectQuery('MyTable').raw('MAX(name)');
+      new SelectQuery('MyOtherTable')
+        .column('id')
+        .whereExpr(new IsNull(new Subquery(maxSubquery)))
+        .buildSql(sql);
+      expect(sql.toString()).toBe(
+        'SELECT "MyOtherTable"."id" FROM "MyOtherTable" WHERE (SELECT MAX(name) FROM "MyTable") IS NULL'
+      );
+    });
+
+    test('Select where is not null expression', () => {
+      const sql = new SqlBuilder();
+      new SelectQuery('MyTable')
+        .column('id')
+        .whereExpr(new Condition(new Column('MyTable', 'name'), '!=', null))
+        .buildSql(sql);
+      expect(sql.toString()).toBe('SELECT "MyTable"."id" FROM "MyTable" WHERE "MyTable"."name" IS NOT NULL');
+    });
+
+    test('Select where is null expression in disjunction', () => {
+      const sql = new SqlBuilder();
+      const maxSubquery = new SelectQuery('MyTable').raw('MAX(ts)');
+      new SelectQuery('MyOtherTable')
+        .column('id')
+        .whereExpr(new Disjunction([new IsNull(new Subquery(maxSubquery)), new Condition('ts', '>', 'x')]))
+        .buildSql(sql);
+      expect(sql.toString()).toBe(
+        'SELECT "MyOtherTable"."id" FROM "MyOtherTable" WHERE ((SELECT MAX(ts) FROM "MyTable") IS NULL OR "ts" > $1)'
+      );
+    });
+
+    test('Select where greater than subquery', () => {
+      const sql = new SqlBuilder();
+      const maxSubquery = new SelectQuery('MyTable').raw('MAX(name)');
+      new SelectQuery('MyOtherTable').column('id').where('name', '>', new Subquery(maxSubquery)).buildSql(sql);
+      expect(sql.toString()).toBe(
+        'SELECT "MyOtherTable"."id" FROM "MyOtherTable" WHERE "MyOtherTable"."name" > (SELECT MAX(name) FROM "MyTable")'
+      );
+    });
+
+    test('Select where greater than subquery expression', () => {
+      const sql = new SqlBuilder();
+      const maxSubquery = new SelectQuery('MyTable').raw('MAX(name)');
+      new SelectQuery('MyOtherTable')
+        .column('id')
+        .whereExpr(new Condition('name', '>', new Subquery(maxSubquery)))
+        .buildSql(sql);
+      expect(sql.toString()).toBe(
+        'SELECT "MyOtherTable"."id" FROM "MyOtherTable" WHERE "name" > (SELECT MAX(name) FROM "MyTable")'
+      );
     });
 
     test('Select value in subquery with type', () => {
@@ -245,6 +309,20 @@ describe('SqlBuilder', () => {
       expect(sql.toString()).toBe('SELECT "MyTable"."id" FROM "MyTable" WHERE "MyTable"."name" <> $1');
     });
 
+    test('Select where not equals empty string', () => {
+      const sql = new SqlBuilder();
+      new SelectQuery('MyTable').column('id').where('name', '!=', '').buildSql(sql);
+      expect(sql.toString()).toBe('SELECT "MyTable"."id" FROM "MyTable" WHERE "MyTable"."name" <> $1');
+      expect(sql.getValues()).toStrictEqual(['']);
+    });
+
+    test('Select where not equals empty string w/ typed column', () => {
+      const sql = new SqlBuilder();
+      new SelectQuery('MyTable').column('id').where(new Column('MyTable', 'name'), '!=', '').buildSql(sql);
+      expect(sql.toString()).toBe('SELECT "MyTable"."id" FROM "MyTable" WHERE "MyTable"."name" <> $1');
+      expect(sql.getValues()).toStrictEqual(['']);
+    });
+
     test('Select where lower like', () => {
       const sql = new SqlBuilder();
       new SelectQuery('MyTable').column('id').where('name', 'LOWER_LIKE', 'x').buildSql(sql);
@@ -255,6 +333,15 @@ describe('SqlBuilder', () => {
       const sql = new SqlBuilder();
       new SelectQuery('MyTable').column('id').where('name', 'ILIKE', 'x').buildSql(sql);
       expect(sql.toString()).toBe('SELECT "MyTable"."id" FROM "MyTable" WHERE "MyTable"."name" ILIKE $1');
+    });
+
+    test('Select where unaccent ilike', () => {
+      const sql = new SqlBuilder();
+      new SelectQuery('MyTable').column('id').where('name', 'UNACCENT_ILIKE', '%x%').buildSql(sql);
+      expect(sql.toString()).toBe(
+        'SELECT "MyTable"."id" FROM "MyTable" WHERE medplum_unaccent("MyTable"."name") ILIKE medplum_unaccent($1)'
+      );
+      expect(sql.getValues()).toStrictEqual(['%x%']);
     });
 
     test('Select missing columns', () => {
@@ -271,7 +358,7 @@ describe('SqlBuilder', () => {
     });
 
     test('Debug mode', async () => {
-      console.log = jest.fn();
+      const writeSpy = vi.spyOn(globalLogger, 'write' as any).mockImplementation(() => undefined);
 
       const sql = new SqlBuilder();
       sql.debug = 'true';
@@ -279,17 +366,44 @@ describe('SqlBuilder', () => {
       expect(sql.toString()).toBe('SELECT "MyTable"."id" FROM "MyTable"');
 
       const conn = {
-        query: jest.fn(() => ({ rows: [] })),
+        query: vi.fn(() => ({ rows: [] })),
       } as unknown as Client;
 
       await sql.execute(conn);
-      expect(console.log).toHaveBeenCalledWith('sql', 'SELECT "MyTable"."id" FROM "MyTable"');
+      expect(writeSpy).toHaveBeenCalledWith('sql SELECT "MyTable"."id" FROM "MyTable"');
+      writeSpy.mockRestore();
     });
 
     test('Empty insert is no-op', async () => {
-      const db = { query: jest.fn() } as unknown as PoolClient;
+      const db = { query: vi.fn() } as unknown as PoolClient;
       await expect(new InsertQuery('Patient', []).execute(db)).resolves.toStrictEqual([]);
       expect(db.query).not.toHaveBeenCalled();
+    });
+
+    test('Insert into select', () => {
+      const sql = new SqlBuilder();
+      new InsertQuery('MyTable', new SelectQuery('MyOtherTable').column('id').where('active', '=', true)).buildSql(sql);
+      expect(sql.toString()).toBe(
+        'INSERT INTO "MyTable" SELECT "MyOtherTable"."id" FROM "MyOtherTable" WHERE "MyOtherTable"."active" = $1'
+      );
+      expect(sql.getValues()).toStrictEqual([true]);
+    });
+
+    test('Insert into select with target columns', () => {
+      const sql = new SqlBuilder();
+      new InsertQuery('MyTable', new SelectQuery('MyOtherTable').column('sourceId').column('sourceName'), [
+        'id',
+        'name',
+      ]).buildSql(sql);
+      expect(sql.toString()).toBe(
+        'INSERT INTO "MyTable" ("id", "name") SELECT "MyOtherTable"."sourceId", "MyOtherTable"."sourceName" FROM "MyOtherTable"'
+      );
+    });
+
+    test('Insert query columns throw for values insert', () => {
+      expect(() => new InsertQuery('MyTable', [{ id: '1' }], ['id'])).toThrow(
+        'InsertQuery queryColumns are only valid for INSERT ... SELECT'
+      );
     });
 
     test.each(['simple', 'english'])('Text search with tsquery', (type) => {
@@ -378,30 +492,26 @@ describe('SqlBuilder', () => {
   });
 });
 
-test('isValidTableName', () => {
-  expect(isValidTableName('Observation')).toStrictEqual(true);
-  expect(isValidTableName('Observation_History')).toStrictEqual(true);
-  expect(isValidTableName('Observation_Token_text_idx_tsv')).toStrictEqual(true);
-  expect(isValidTableName('Robert"; DROP TABLE Students;')).toStrictEqual(false);
-  expect(isValidTableName('Observation History')).toStrictEqual(false);
-});
+test('isValidPostgresIdentifier', () => {
+  expect(isValidPostgresIdentifier('Observation')).toStrictEqual(true);
+  expect(isValidPostgresIdentifier('Observation_History')).toStrictEqual(true);
+  expect(isValidPostgresIdentifier('Observation_Token_text_idx_tsv')).toStrictEqual(true);
+  expect(isValidPostgresIdentifier('id')).toStrictEqual(true);
+  expect(isValidPostgresIdentifier('ID')).toStrictEqual(true);
+  expect(isValidPostgresIdentifier('lastUpdated')).toStrictEqual(true);
+  expect(isValidPostgresIdentifier('__version')).toStrictEqual(true);
 
-test('isValidColumnName', () => {
-  expect(isValidColumnName('id')).toStrictEqual(true);
-  expect(isValidColumnName('ID')).toStrictEqual(true);
-  expect(isValidColumnName('lastUpdated')).toStrictEqual(true);
-  expect(isValidColumnName('__version')).toStrictEqual(true);
-
-  expect(isValidColumnName('Robert"; DROP TABLE Students;')).toStrictEqual(false);
-  expect(isValidColumnName('last-updated')).toStrictEqual(false);
-  expect(isValidColumnName('')).toStrictEqual(false);
+  expect(isValidPostgresIdentifier('Robert"; DROP TABLE Students;')).toStrictEqual(false);
+  expect(isValidPostgresIdentifier('Observation History')).toStrictEqual(false);
+  expect(isValidPostgresIdentifier('last-updated')).toStrictEqual(false);
+  expect(isValidPostgresIdentifier('')).toStrictEqual(false);
 });
 
 test('debug', async () => {
-  const consoleLogSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
+  const writeSpy = vi.spyOn(globalLogger, 'write' as any).mockImplementation(() => undefined);
 
   const conn = {
-    query: jest.fn(() => ({ rows: [] })),
+    query: vi.fn(() => ({ rows: [] })),
   } as unknown as Client;
 
   const query = new SelectQuery('MyTable').column('id');
@@ -414,17 +524,23 @@ test('debug', async () => {
 
   setSqlDebug('literally anything');
 
-  consoleLogSpy.mockClear();
+  writeSpy.mockClear();
   await executeQuery();
-  expect(consoleLogSpy).toHaveBeenCalledWith('sql', 'SELECT "MyTable"."id" FROM "MyTable"');
+  expect(writeSpy).toHaveBeenCalledWith('sql SELECT "MyTable"."id" FROM "MyTable"');
+
+  setConnectionShardId(conn, 'some-shard');
+  writeSpy.mockClear();
+  await executeQuery();
+  expect(writeSpy).toHaveBeenCalledWith('[some-shard] sql SELECT "MyTable"."id" FROM "MyTable"');
 
   setSqlDebug(undefined);
 
-  consoleLogSpy.mockClear();
+  writeSpy.mockClear();
   await executeQuery();
-  expect(consoleLogSpy).not.toHaveBeenCalled();
+  expect(writeSpy).not.toHaveBeenCalled();
 
   resetSqlDebug();
+  writeSpy.mockRestore();
 });
 
 describe('truncateTextColumn', () => {
@@ -482,5 +598,22 @@ describe('truncateTextColumn', () => {
     expect(new TextEncoder().encode(result).length).toBeLessThanOrEqual(MAX_INDEX_DATA_BYTES);
     // Should keep all ASCII chars + 1 emoji (exactly MAX_INDEX_DATA_BYTES bytes)
     expect(result).toBe('a'.repeat(asciiLen) + '\u{1F600}');
+  });
+});
+
+describe('isPoolClient', () => {
+  test('returns true for a client with a release function', () => {
+    const client = { query: vi.fn(), release: vi.fn() } as PgQueryable;
+    expect(isPoolClient(client)).toBe(true);
+  });
+
+  test('returns false for a pool without a release function', () => {
+    const pool = { query: vi.fn() } as PgQueryable;
+    expect(isPoolClient(pool)).toBe(false);
+  });
+
+  test('returns false when release is not a function', () => {
+    const notAClient = { query: vi.fn(), release: true } as PgQueryable;
+    expect(isPoolClient(notAClient)).toBe(false);
   });
 });

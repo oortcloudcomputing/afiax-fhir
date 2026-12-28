@@ -65,7 +65,7 @@ export function buildKenyaInvoiceLines(chargeItems: WithId<ChargeItem>[]): {
     total += amount;
     return {
       sequence: index + 1,
-      chargeItemReference: createReference(charge) as Reference<ChargeItem>,
+      chargeItemReference: createReference(charge),
       // The base component carries the charge's code and quantity (factor) as well as the line amount,
       // so the bill can be read, printed and posted to accounting without fetching each ChargeItem.
       priceComponent: [
@@ -101,55 +101,58 @@ export async function createKenyaEncounterInvoice(
     throw new OperationOutcomeError(badRequest('The encounter has no patient'));
   }
 
-  return ctx.repo.withTransaction(async () => {
-    // R4 ChargeItem has no status search parameter, so filter after searching by encounter
-    const charges = (
-      await ctx.repo.searchResources<ChargeItem>({
-        resourceType: 'ChargeItem',
-        filters: [{ code: 'context', operator: Operator.EQUALS, value: getReferenceString(encounter) }],
-        sortRules: [{ code: '_lastUpdated' }],
-        count: 1000,
-      })
-    ).filter((c) => c.status === 'billable');
-    if (!charges.length) {
-      throw new OperationOutcomeError(badRequest('This encounter has no unbilled charges'));
-    }
-    const unpriced = charges.filter((c) => typeof c.priceOverride?.value !== 'number');
-    if (unpriced.length) {
-      const codes = unpriced.map((c) => c.code?.coding?.[0]?.code ?? c.code?.text ?? getReferenceString(c));
-      throw new OperationOutcomeError(
-        badRequest(`Set a price on these charges before billing: ${codes.join(', ')}`)
+  return ctx.repo.withTransaction(
+    async (repo) => {
+      // R4 ChargeItem has no status search parameter, so filter after searching by encounter
+      const charges = (
+        await repo.searchResources<ChargeItem>({
+          resourceType: 'ChargeItem',
+          filters: [{ code: 'context', operator: Operator.EQUALS, value: getReferenceString(encounter) }],
+          sortRules: [{ code: '_lastUpdated' }],
+          count: 1000,
+        })
+      ).filter((c) => c.status === 'billable');
+      if (!charges.length) {
+        throw new OperationOutcomeError(badRequest('This encounter has no unbilled charges'));
+      }
+      const unpriced = charges.filter((c) => typeof c.priceOverride?.value !== 'number');
+      if (unpriced.length) {
+        const codes = unpriced.map((c) => c.code?.coding?.[0]?.code ?? c.code?.text ?? getReferenceString(c));
+        throw new OperationOutcomeError(badRequest(`Set a price on these charges before billing: ${codes.join(', ')}`));
+      }
+      const otherCurrency = charges.find(
+        (c) => (c.priceOverride?.currency ?? KenyaInvoiceCurrency) !== KenyaInvoiceCurrency
       );
-    }
-    const otherCurrency = charges.find((c) => (c.priceOverride?.currency ?? KenyaInvoiceCurrency) !== KenyaInvoiceCurrency);
-    if (otherCurrency) {
-      throw new OperationOutcomeError(badRequest(`Charges must be in ${KenyaInvoiceCurrency}`));
-    }
+      if (otherCurrency) {
+        throw new OperationOutcomeError(badRequest(`Charges must be in ${KenyaInvoiceCurrency}`));
+      }
 
-    const { lineItem, total } = buildKenyaInvoiceLines(charges);
-    const issued = now.toISOString();
-    const invoice = await ctx.repo.createResource<Invoice>({
-      resourceType: 'Invoice',
-      status: 'issued',
-      identifier: [{ system: KenyaInvoiceNumberSystem, value: newKenyaInvoiceNumber(now) }],
-      subject: encounter.subject as Reference<Patient>,
-      recipient: encounter.subject as Reference<Patient>,
-      date: issued,
-      issuer: encounter.serviceProvider,
-      participant: ctx.profile
-        ? [{ actor: ctx.profile as NonNullable<Invoice['participant']>[number]['actor'] }]
-        : undefined,
-      lineItem,
-      totalNet: { value: total, currency: KenyaInvoiceCurrency },
-      totalGross: { value: total, currency: KenyaInvoiceCurrency },
-      // The encounter is not an Invoice element; it is recorded on every line's ChargeItem (context)
-      note: [{ text: `Bill for ${getReferenceString(encounter)}`, time: issued }],
-    });
+      const { lineItem, total } = buildKenyaInvoiceLines(charges);
+      const issued = now.toISOString();
+      const invoice = await repo.createResource<Invoice>({
+        resourceType: 'Invoice',
+        status: 'issued',
+        identifier: [{ system: KenyaInvoiceNumberSystem, value: newKenyaInvoiceNumber(now) }],
+        subject: encounter.subject,
+        recipient: encounter.subject as Reference<Patient>,
+        date: issued,
+        issuer: encounter.serviceProvider,
+        participant: ctx.profile
+          ? [{ actor: ctx.profile as NonNullable<Invoice['participant']>[number]['actor'] }]
+          : undefined,
+        lineItem,
+        totalNet: { value: total, currency: KenyaInvoiceCurrency },
+        totalGross: { value: total, currency: KenyaInvoiceCurrency },
+        // The encounter is not an Invoice element; it is recorded on every line's ChargeItem (context)
+        note: [{ text: `Bill for ${getReferenceString(encounter)}`, time: issued }],
+      });
 
-    const billed: WithId<ChargeItem>[] = [];
-    for (const charge of charges) {
-      billed.push(await ctx.repo.updateResource<ChargeItem>({ ...charge, status: 'billed' }));
-    }
-    return { invoice, chargeItems: billed };
-  });
+      const billed: WithId<ChargeItem>[] = [];
+      for (const charge of charges) {
+        billed.push(await repo.updateResource<ChargeItem>({ ...charge, status: 'billed' }));
+      }
+      return { invoice, chargeItems: billed };
+    },
+    { resourceTypes: ['ChargeItem', 'Invoice'], source: 'kenya.invoice' }
+  );
 }

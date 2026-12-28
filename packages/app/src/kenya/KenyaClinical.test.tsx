@@ -22,6 +22,7 @@ import { getGrowthPoints, parseCdsAlerts } from '@medplum/kenya-react';
 import { MockClient } from '@medplum/mock';
 import { within } from '@testing-library/react';
 import { act, fireEvent, renderAppRoutes, screen, waitFor } from '../test-utils/render';
+import { vi } from 'vitest';
 
 const kenyaProject = {
   resourceType: 'Project',
@@ -31,7 +32,7 @@ const kenyaProject = {
 
 async function kenyaClient(): Promise<{ medplum: MockClient; patient: Patient; encounter: Encounter }> {
   const medplum = new MockClient();
-  jest.spyOn(medplum, 'getProject').mockReturnValue(kenyaProject);
+  vi.spyOn(medplum, 'getProject').mockReturnValue(kenyaProject);
   const patient = await medplum.createResource<Patient>({
     resourceType: 'Patient',
     name: [{ given: ['Achieng'], family: 'Otieno' }],
@@ -71,14 +72,14 @@ describe('Kenya clinical workspace', () => {
   test('prescribing shows the CDS allergy alert and needs an override reason', async () => {
     const { medplum, encounter } = await kenyaClient();
     const realGet = medplum.get.bind(medplum);
-    jest.spyOn(medplum, 'get').mockImplementation(((url: string | URL, options?: RequestInit) => {
+    vi.spyOn(medplum, 'get').mockImplementation(((url: string | URL, options?: RequestInit) => {
       if (url.toString().includes('$knhts-search')) {
         return Promise.resolve({ resourceType: 'ValueSet', expansion: { contains: [amoxicillin] } } as ValueSet);
       }
       return realGet(url, options);
     }) as typeof medplum.get);
     const realPost = medplum.post.bind(medplum);
-    const postSpy = jest.spyOn(medplum, 'post').mockImplementation(((url: string | URL, body: unknown) => {
+    const postSpy = vi.spyOn(medplum, 'post').mockImplementation(((url: string | URL, body: unknown) => {
       if (url.toString().includes('$cds-check')) {
         return Promise.resolve(allergyAlert);
       }
@@ -165,7 +166,7 @@ describe('Kenya clinical workspace', () => {
   test('the pharmacy queue dispenses a medication order through the server', async () => {
     const { medplum, patient, encounter } = await kenyaClient();
     const realPost = medplum.post.bind(medplum);
-    const post = jest
+    const post = vi
       .spyOn(medplum, 'post')
       .mockImplementation(async (url, body, ...rest) =>
         String(url).includes('$kenya-dispense') ? { resourceType: 'Parameters' } : realPost(url, body, ...rest)

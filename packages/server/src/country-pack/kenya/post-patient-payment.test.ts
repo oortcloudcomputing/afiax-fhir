@@ -1,23 +1,24 @@
 // SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
 // SPDX-License-Identifier: AGPL-3.0-only
-import { jest } from '@jest/globals';
 import type { KenyaErpNextSubmissionSnapshot } from '@medplum/core';
 import { buildKenyaErpNextSubmissionExtension, getKenyaPatientPaymentSnapshot } from '@medplum/core';
 import type { Claim, Patient, PaymentNotice, Project } from '@medplum/fhirtypes';
 import type { Response as NodeFetchResponse } from 'node-fetch';
 import fetch from 'node-fetch';
 import { handlePostPatientPayment } from './post-patient-payment';
+import type { MockedFunction } from 'vitest';
+import { vi } from 'vitest';
 
-jest.mock('../../util/auditevent', () => ({
-  createAuditEvent: jest.fn(() => ({ resourceType: 'AuditEvent', entity: [] })),
-  logAuditEvent: jest.fn(),
+vi.mock('../../util/auditevent', () => ({
+  createAuditEvent: vi.fn(() => ({ resourceType: 'AuditEvent', entity: [] })),
+  logAuditEvent: vi.fn(),
   AuditEventOutcome: { Success: '0', MinorFailure: '4', MajorFailure: '8' },
   OperationInteraction: { code: 'operation' },
   RestfulOperationType: { code: 'rest' },
 }));
 
-jest.mock('node-fetch');
-const mockFetch = fetch as jest.MockedFunction<typeof fetch>;
+vi.mock('node-fetch');
+const mockFetch = fetch as MockedFunction<typeof fetch>;
 
 function mockOkResponse(data: unknown): void {
   mockFetch.mockResolvedValueOnce({
@@ -44,16 +45,16 @@ function makeRepo(): any {
   return {
     created,
     updated,
-    createResource: jest.fn(async (resource: { resourceType: string }) => {
+    createResource: vi.fn(async (resource: { resourceType: string }) => {
       const r = { ...resource, id: `${resource.resourceType}-${++idSeq}` };
       (created[resource.resourceType] ??= []).push(r);
       return r;
     }),
-    updateResource: jest.fn(async (resource: object) => {
+    updateResource: vi.fn(async (resource: object) => {
       updated.push(resource);
       return resource;
     }),
-    readReference: jest.fn(async () => patient),
+    readReference: vi.fn(async () => patient),
   };
 }
 
@@ -117,7 +118,7 @@ function makeClaimWithInvoice(): Claim & { id: string } {
 // ---------------------------------------------------------------------------
 
 describe('handlePostPatientPayment — cash', () => {
-  afterEach(() => jest.clearAllMocks());
+  afterEach(() => vi.clearAllMocks());
 
   test('creates PaymentNotice and ERPNext entry for cash payment', async () => {
     mockOkResponse({ message: { account: 'Erp Account - AHL' } }); // mode of payment account
@@ -177,7 +178,7 @@ describe('handlePostPatientPayment — cash', () => {
 });
 
 describe('handlePostPatientPayment — card', () => {
-  afterEach(() => jest.clearAllMocks());
+  afterEach(() => vi.clearAllMocks());
 
   test('confirms card payment with auth code', async () => {
     mockOkResponse({ message: { account: 'Erp Account - AHL' } }); // mode of payment account
@@ -203,7 +204,7 @@ describe('handlePostPatientPayment — card', () => {
 });
 
 describe('handlePostPatientPayment — mpesa-manual', () => {
-  afterEach(() => jest.clearAllMocks());
+  afterEach(() => vi.clearAllMocks());
 
   test('confirms mpesa-manual with receipt code', async () => {
     mockOkResponse({ message: { account: 'Erp Account - AHL' } }); // mode of payment account
@@ -230,7 +231,7 @@ describe('handlePostPatientPayment — mpesa-manual', () => {
 });
 
 describe('handlePostPatientPayment — mpesa-stk', () => {
-  afterEach(() => jest.clearAllMocks());
+  afterEach(() => vi.clearAllMocks());
 
   test('sends M-Pesa through Afiax Pay when Afiax Pay is configured (ADR-010)', async () => {
     mockOkResponse({ payment_request_id: 'AP-MPESA-001', status: 'pending' });
@@ -397,7 +398,7 @@ describe('handlePostPatientPayment — mpesa-stk', () => {
 });
 
 describe('handlePostPatientPayment — afiax-pay', () => {
-  afterEach(() => jest.clearAllMocks());
+  afterEach(() => vi.clearAllMocks());
 
   test('initiates Afiax Pay request and returns pending with paymentUrl', async () => {
     mockOkResponse({

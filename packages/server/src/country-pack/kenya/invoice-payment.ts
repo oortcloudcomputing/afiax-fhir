@@ -123,81 +123,88 @@ export async function recordKenyaInvoicePayment(
     );
   }
 
-  return ctx.repo.withTransaction(async () => {
-    // Read again inside the transaction, so two tills cannot both take the last shilling
-    const current = await ctx.repo.readResource<Invoice>('Invoice', invoice.id);
-    if (current.status === 'balanced') {
-      throw new OperationOutcomeError(badRequest('This bill is already paid in full'));
-    }
-    if (current.status !== 'issued') {
-      throw new OperationOutcomeError(badRequest(`A ${current.status} bill cannot be paid`));
-    }
-    const currency = current.totalGross?.currency ?? KenyaInvoiceCurrency;
-    if (currency !== KenyaInvoiceCurrency) {
-      throw new OperationOutcomeError(badRequest(`Bills must be in ${KenyaInvoiceCurrency}`));
-    }
-    const total = current.totalGross?.value ?? 0;
+  return ctx.repo.withTransaction(
+    async (repo) => {
+      // Read again inside the transaction, so two tills cannot both take the last shilling
+      const current = await repo.readResource<Invoice>('Invoice', invoice.id);
+      if (current.status === 'balanced') {
+        throw new OperationOutcomeError(badRequest('This bill is already paid in full'));
+      }
+      if (current.status !== 'issued') {
+        throw new OperationOutcomeError(badRequest(`A ${current.status} bill cannot be paid`));
+      }
+      const currency = current.totalGross?.currency ?? KenyaInvoiceCurrency;
+      if (currency !== KenyaInvoiceCurrency) {
+        throw new OperationOutcomeError(badRequest(`Bills must be in ${KenyaInvoiceCurrency}`));
+      }
+      const total = current.totalGross?.value ?? 0;
 
-    const previous = await ctx.repo.searchResources<PaymentNotice>({
-      resourceType: 'PaymentNotice',
-      filters: [{ code: 'request', operator: Operator.EQUALS, value: getReferenceString(current) }],
-      count: 1000,
-    });
-    const paidBefore = paidOnInvoice(previous);
-    // The part claimed from SHA is not the patient's to pay
-    const claims = await ctx.repo.searchResources<Claim>({
-      resourceType: 'Claim',
-      filters: [
-        { code: 'identifier', operator: Operator.EQUALS, value: `${KenyaClaimInvoiceSystem}|${getReferenceString(current)}` },
-      ],
-    });
-    const claimed = claimedOnInvoice(claims);
-    const balanceBefore = (toCents(total) - toCents(claimed) - toCents(paidBefore)) / 100;
-    if (toCents(input.amount) > toCents(balanceBefore)) {
-      throw new OperationOutcomeError(
-        badRequest(`The amount (${currency} ${input.amount}) is more than the balance (${currency} ${balanceBefore})`)
-      );
-    }
+      const previous = await repo.searchResources<PaymentNotice>({
+        resourceType: 'PaymentNotice',
+        filters: [{ code: 'request', operator: Operator.EQUALS, value: getReferenceString(current) }],
+        count: 1000,
+      });
+      const paidBefore = paidOnInvoice(previous);
+      // The part claimed from SHA is not the patient's to pay
+      const claims = await repo.searchResources<Claim>({
+        resourceType: 'Claim',
+        filters: [
+          {
+            code: 'identifier',
+            operator: Operator.EQUALS,
+            value: `${KenyaClaimInvoiceSystem}|${getReferenceString(current)}`,
+          },
+        ],
+      });
+      const claimed = claimedOnInvoice(claims);
+      const balanceBefore = (toCents(total) - toCents(claimed) - toCents(paidBefore)) / 100;
+      if (toCents(input.amount) > toCents(balanceBefore)) {
+        throw new OperationOutcomeError(
+          badRequest(`The amount (${currency} ${input.amount}) is more than the balance (${currency} ${balanceBefore})`)
+        );
+      }
 
-    const facility = current.issuer;
-    if (!facility?.reference) {
-      throw new OperationOutcomeError(badRequest('The bill has no issuing facility'));
-    }
-    const method = DhaMethod[input.method];
-    const issued = now.toISOString();
-    const paymentNotice = await ctx.repo.createResource<PaymentNotice>({
-      resourceType: 'PaymentNotice',
-      status: 'active',
-      identifier: [{ system: KenyaReceiptNumberSystem, value: newKenyaReceiptNumber(now) }],
-      request: createReference(current),
-      created: issued,
-      provider: facility,
-      // R4 requires a PaymentReconciliation reference; a till payment has none, so a label only
-      payment: { display: `Patient ${method.display.toLowerCase()} payment` },
-      paymentDate: now.toLocaleString('sv-SE', { timeZone: 'Africa/Nairobi' }).slice(0, 10),
-      payee: facility,
-      recipient: facility,
-      amount: { value: input.amount, currency },
-      paymentStatus: { coding: [{ system: PaymentStatusSystem, code: 'paid', display: 'Paid' }] },
-      extension: [
-        {
-          url: KenyaInvoicePaymentExtension,
-          extension: [
-            { url: 'method', valueCoding: { system: DhaPaymentMethodSystem, ...method } },
-            ...(transactionRef ? [{ url: 'transactionRef', valueString: transactionRef }] : []),
-            ...(ctx.profile ? [{ url: 'cashier', valueReference: ctx.profile }] : []),
-          ],
-        },
-      ],
-    });
+      const facility = current.issuer;
+      if (!facility?.reference) {
+        throw new OperationOutcomeError(badRequest('The bill has no issuing facility'));
+      }
+      const method = DhaMethod[input.method];
+      const issued = now.toISOString();
+      const paymentNotice = await repo.createResource<PaymentNotice>({
+        resourceType: 'PaymentNotice',
+        status: 'active',
+        identifier: [{ system: KenyaReceiptNumberSystem, value: newKenyaReceiptNumber(now) }],
+        request: createReference(current),
+        created: issued,
+        provider: facility,
+        // R4 requires a PaymentReconciliation reference; a till payment has none, so a label only
+        payment: { display: `Patient ${method.display.toLowerCase()} payment` },
+        paymentDate: now.toLocaleString('sv-SE', { timeZone: 'Africa/Nairobi' }).slice(0, 10),
+        payee: facility,
+        recipient: facility,
+        amount: { value: input.amount, currency },
+        paymentStatus: { coding: [{ system: PaymentStatusSystem, code: 'paid', display: 'Paid' }] },
+        extension: [
+          {
+            url: KenyaInvoicePaymentExtension,
+            extension: [
+              { url: 'method', valueCoding: { system: DhaPaymentMethodSystem, ...method } },
+              ...(transactionRef ? [{ url: 'transactionRef', valueString: transactionRef }] : []),
+              ...(ctx.profile ? [{ url: 'cashier', valueReference: ctx.profile }] : []),
+            ],
+          },
+        ],
+      });
 
-    const paid = (toCents(paidBefore) + toCents(input.amount)) / 100;
-    const balance = (toCents(total) - toCents(claimed) - toCents(paid)) / 100;
-    // With a claim the bill is settled only when SHA pays too, so it stays issued
-    const updated =
-      balance === 0 && claimed === 0
-        ? await ctx.repo.updateResource<Invoice>({ ...current, status: 'balanced' })
-        : current;
-    return { paymentNotice, invoice: updated, paid, balance, claimed };
-  });
+      const paid = (toCents(paidBefore) + toCents(input.amount)) / 100;
+      const balance = (toCents(total) - toCents(claimed) - toCents(paid)) / 100;
+      // With a claim the bill is settled only when SHA pays too, so it stays issued
+      const updated =
+        balance === 0 && claimed === 0
+          ? await repo.updateResource<Invoice>({ ...current, status: 'balanced' })
+          : current;
+      return { paymentNotice, invoice: updated, paid, balance, claimed };
+    },
+    { resourceTypes: ['Claim', 'Invoice', 'PaymentNotice'], source: 'kenya.invoice-payment' }
+  );
 }

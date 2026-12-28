@@ -17,6 +17,7 @@ prettier-fmt1.err
 dist/
 packages/core/docs/
 !packages/definitions/dist/fhir/
+!packages/fhirtypes/dist/
 packages/generator/output/
 packages/generator/compare.html
 packages/graphiql/public/
@@ -25,10 +26,11 @@ packages/graphiql/public/
 storybook-static/
 
 # Chromatic
-packages/react/build-storybook.log
+packages/storybook/build-storybook.log
 
-# Jest code coverage
+# Vitest code coverage
 coverage/
+.vitest-reports/
 
 # TypeScript incremental build
 tsconfig.tsbuildinfo
@@ -36,6 +38,9 @@ tsconfig.build.tsbuildinfo
 
 # Tarballs
 *.tar.gz
+
+# GeoIP databases (scripts/download-geoip.sh)
+packages/server/geoip/
 
 # Deb files
 *.deb
@@ -56,9 +61,17 @@ tsconfig.build.tsbuildinfo
 *.p12
 
 # Agent artifacts
+packages/agent/agent.properties
+packages/agent/src/.*-audit.json
 packages/agent/*agent-*-linux*
 packages/agent/sea-prep.blob
 packages/agent/src/upgrader-logs-*.txt
+packages/agent/src/medplum-agent-main-*.log
+packages/agent/src/medplum-agent-channels-*.log
+packages/agent/src/stop-service-logs-*.txt
+
+# CLI bulk-export downloads (default cwd when targetDirectory is omitted)
+packages/cli/*.ndjson
 
 # Local .terraform directories
 **/.terraform/*
@@ -98,10 +111,19 @@ playwright/.cache/
 .cursor/
 
 # Claude
-.claude/
+.claude/*
+!.claude/skills/
+CLAUDE.md
+AGENTS.md
+# Share root guidance while keeping local instructions in subdirectories ignored.
+!/AGENTS.md
+!/CLAUDE.md
 
 # 0x profiling data
 *.0x
 
 # Next.js build output
 .next/
+
+# Temp files
+temp/

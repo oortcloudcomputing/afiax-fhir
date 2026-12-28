@@ -9,9 +9,7 @@ function normalizeOptionalString(value: unknown): string | undefined {
   if (value === undefined || value === null || value === '') {
     return undefined;
   }
-  return typeof value === 'object'
-    ? JSON.stringify(value)
-    : String(value as string | number | boolean | bigint | symbol);
+  return typeof value === 'string' ? value : JSON.stringify(value);
 }
 
 function normalizeEligibilityBoolean(value: unknown): boolean | undefined {

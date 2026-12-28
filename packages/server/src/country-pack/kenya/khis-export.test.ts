@@ -5,6 +5,8 @@ import type { Condition } from '@medplum/fhirtypes';
 import { loadTestConfig } from '../../config/loader';
 import type { AuthenticatedRequestContext } from '../../context';
 import { aggregateConditionsForWeek, handleKhisWeeklyExport } from './khis-export';
+import type { Mock } from 'vitest';
+import { vi } from 'vitest';
 
 function condition(codings: { system: string; code: string }[], verification = 'confirmed'): Condition {
   return {
@@ -25,8 +27,8 @@ function ctxWith(conditions: Condition[], facilities: object[] = [facility1]): A
   return {
     project: { resourceType: 'Project', id: 'project-1' },
     systemRepo: {
-      searchResources: jest.fn(async () => facilities),
-      readReference: jest.fn(async ({ reference }: { reference: string }) => {
+      searchResources: vi.fn(async () => facilities),
+      readReference: vi.fn(async ({ reference }: { reference: string }) => {
         if (reference.startsWith('Encounter/')) {
           // Encounter/at-facility-2 -> serviceProvider Organization/facility-2
           return { resourceType: 'Encounter', serviceProvider: { reference: `Organization/${reference.slice(22)}` } };
@@ -39,7 +41,7 @@ function ctxWith(conditions: Condition[], facilities: object[] = [facility1]): A
       }),
     },
     repo: {
-      search: jest.fn(async (req: { count: number; offset?: number }) => {
+      search: vi.fn(async (req: { count: number; offset?: number }) => {
         const offset = req.offset ?? 0;
         const page = conditions.slice(offset, offset + req.count);
         return { resourceType: 'Bundle', entry: page.map((resource) => ({ resource })) };
@@ -67,7 +69,7 @@ describe('aggregateConditionsForWeek', () => {
     const ctx = ctxWith([died, alive]);
     const [cholera] = nonZero(await aggregateConditionsForWeek(ctx, 'facility-1', weekStart, weekEnd));
     expect(cholera).toMatchObject({ code: '1A00', deaths: 1 });
-    expect((ctx.repo.search as jest.Mock).mock.calls[0][0].filters[0]).toMatchObject({
+    expect((ctx.repo.search as Mock).mock.calls[0][0].filters[0]).toMatchObject({
       code: '_project',
       value: 'project-1',
     });
@@ -179,15 +181,15 @@ describe('handleKhisWeeklyExport without KHIS credentials', () => {
     const ctx = ctxWith([condition(cholera), condition(cholera, 'provisional')], [facility]);
     const created: { resourceType: string; [key: string]: unknown }[] = [];
     const updated: { resourceType: string; [key: string]: unknown }[] = [];
-    Object.assign(ctx.repo, { readResource: jest.fn(async () => facility) });
+    Object.assign(ctx.repo, { readResource: vi.fn(async () => facility) });
     Object.assign(ctx.systemRepo, {
-      readResource: jest.fn(async () => ({ resourceType: 'Project', id: 'project-1', secret: [] })),
-      createResource: jest.fn(async (r: { resourceType: string }) => {
+      readResource: vi.fn(async () => ({ resourceType: 'Project', id: 'project-1', secret: [] })),
+      createResource: vi.fn(async (r: { resourceType: string }) => {
         const saved = { ...r, id: `${r.resourceType.toLowerCase()}-${created.length}` };
         created.push(saved);
         return saved;
       }),
-      updateResource: jest.fn(async (r: { resourceType: string }) => {
+      updateResource: vi.fn(async (r: { resourceType: string }) => {
         updated.push(r);
         return r;
       }),

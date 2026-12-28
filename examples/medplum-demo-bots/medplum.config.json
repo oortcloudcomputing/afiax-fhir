@@ -1,6 +1,12 @@
 {
   "bots": [
     {
+      "name": "ai-realtime-questionnaire",
+      "id": "",
+      "source": "src/questionnaire-bots/ai-realtime/ai-realtime-questionnaire.ts",
+      "dist": "dist/questionnaire-bots/ai-realtime/ai-realtime-questionnaire.js"
+    },
+    {
       "name": "hello-patient",
       "id": "",
       "source": "src/hello-patient.ts",
@@ -103,22 +109,16 @@
       "dist": "dist/epic/epic-query-patient.js"
     },
     {
-      "name": "metriport-patient-bot",
-      "id": "",
-      "source": "src/metriport-bots/metriport-patient-bot.ts",
-      "dist": "dist/metriport-bots/metriport-patient-bot.js"
-    },
-    {
-      "name": "metriport-consolidated-data-webhook",
-      "id": "",
-      "source": "src/metriport-bots/metriport-consolidated-data-webhook.ts",
-      "dist": "dist/metriport-bots/metriport-consolidated-data-webhook.js"
-    },
-    {
       "name": "twilio-voice-webhook",
       "id": "",
       "source": "src/twilio/voice-webhook.ts",
       "dist": "dist/twilio/voice-webhook.js"
+    },
+    {
+      "name": "nppes-lookup",
+      "id": "",
+      "source": "src/nppes-lookup.ts",
+      "dist": "dist/nppes-lookup.js"
     }
   ]
 }

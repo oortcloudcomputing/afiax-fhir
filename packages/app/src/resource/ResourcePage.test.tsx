@@ -2,21 +2,11 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { OperationOutcomeError } from '@medplum/core';
 import { buildKenyaNationalClaimSubmissionExtension, getReferenceString } from '@medplum/core';
-import type {
-  Bot,
-  Claim,
-  Condition,
-  Coverage,
-  Organization,
-  Practitioner,
-  Project,
-  Questionnaire,
-  Subscription,
-  ValueSet,
-} from '@medplum/fhirtypes';
+import type { Bot, Claim, Condition, Coverage, Organization, Practitioner, Questionnaire, Subscription, ValueSet } from '@medplum/fhirtypes';
 import { MockClient } from '@medplum/mock';
 import { within } from '@testing-library/react';
 import { act, fireEvent, renderAppRoutes, screen, userEvent, waitFor } from '../test-utils/render';
+import { vi } from 'vitest';
 
 describe('ResourcePage', () => {
   async function setup(url: string, medplum = new MockClient()): Promise<void> {
@@ -26,14 +16,14 @@ describe('ResourcePage', () => {
   }
 
   beforeEach(() => {
-    jest.useFakeTimers();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
   });
 
   afterEach(async () => {
     await act(async () => {
-      jest.runOnlyPendingTimers();
+      await vi.runOnlyPendingTimersAsync();
     });
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   test('Not found', async () => {
@@ -43,7 +33,7 @@ describe('ResourcePage', () => {
   });
 
   test('Details tab renders', async () => {
-    await setup('/Practitioner/123/details');
+    await setup('/Practitioner/124/details');
     expect((await screen.findAllByText('Name'))[0]).toBeInTheDocument();
     expect(screen.getByText('Gender')).toBeInTheDocument();
   });
@@ -64,7 +54,7 @@ describe('ResourcePage', () => {
 
     try {
       await medplum.readResource('Practitioner', practitioner.id);
-      fail('Should have thrown');
+      expect.fail('Should have thrown');
     } catch (err) {
       const outcome = (err as OperationOutcomeError).outcome;
       expect(outcome.id).toEqual('not-found');
@@ -72,12 +62,12 @@ describe('ResourcePage', () => {
   });
 
   test('History tab renders', async () => {
-    await setup('/Practitioner/123/history');
+    await setup('/Practitioner/124/history');
     expect(await screen.findByText('History')).toBeInTheDocument();
   });
 
   test('Blame tab renders', async () => {
-    await setup('/Practitioner/123/blame');
+    await setup('/Practitioner/124/blame');
     expect(await screen.findByText('Blame')).toBeInTheDocument();
   });
 
@@ -120,12 +110,12 @@ describe('ResourcePage', () => {
       subject: { reference: 'Patient/123' },
       code: { coding: [{ system: 'http://id.who.int/icd/release/11/mms', code: 'RA01', display: 'COVID-19' }] },
     });
-    jest.spyOn(medplum, 'getProject').mockReturnValue({
+    vi.spyOn(medplum, 'getProject').mockReturnValue({
       resourceType: 'Project',
       id: 'project-123',
       setting: [{ name: 'countryPack', valueString: 'kenya' }],
-    } as Project);
-    const postSpy = jest.spyOn(medplum, 'post').mockResolvedValue({
+    });
+    const postSpy = vi.spyOn(medplum, 'post').mockResolvedValue({
       resourceType: 'Parameters',
       parameter: [
         { name: 'notifiable', valueBoolean: true },
@@ -183,13 +173,13 @@ describe('ResourcePage', () => {
       identifier: [{ system: 'https://afiax.africa/kenya/identifier/mfl-code', value: '24749' }],
     });
 
-    jest.spyOn(medplum, 'getProject').mockReturnValue({
+    vi.spyOn(medplum, 'getProject').mockReturnValue({
       resourceType: 'Project',
       id: 'project-123',
       setting: [{ name: 'countryPack', valueString: 'kenya' }],
-    } as Project);
+    });
 
-    const postSpy = jest.spyOn(medplum, 'post').mockResolvedValue({
+    const postSpy = vi.spyOn(medplum, 'post').mockResolvedValue({
       resourceType: 'Parameters',
       parameter: [
         { name: 'status', valueCode: 'verified' },
@@ -223,13 +213,13 @@ describe('ResourcePage', () => {
       name: 'Test Kenya Facility',
     });
 
-    jest.spyOn(medplum, 'getProject').mockReturnValue({
+    vi.spyOn(medplum, 'getProject').mockReturnValue({
       resourceType: 'Project',
       id: 'project-123',
       setting: [{ name: 'countryPack', valueString: 'kenya' }],
-    } as Project);
+    });
 
-    const updateResourceSpy = jest.spyOn(medplum, 'updateResource');
+    const updateResourceSpy = vi.spyOn(medplum, 'updateResource');
 
     await setup(`/Organization/${organization.id}`, medplum);
     expect(await screen.findByRole('button', { name: 'Save Code' })).toBeInTheDocument();
@@ -266,14 +256,14 @@ describe('ResourcePage', () => {
       name: 'Temporary Name',
     });
 
-    jest.spyOn(medplum, 'getProject').mockReturnValue({
+    vi.spyOn(medplum, 'getProject').mockReturnValue({
       resourceType: 'Project',
       id: 'project-123',
       setting: [{ name: 'countryPack', valueString: 'kenya' }],
-    } as Project);
+    });
 
-    const updateResourceSpy = jest.spyOn(medplum, 'updateResource');
-    const postSpy = jest.spyOn(medplum, 'post').mockResolvedValue({
+    const updateResourceSpy = vi.spyOn(medplum, 'updateResource');
+    const postSpy = vi.spyOn(medplum, 'post').mockResolvedValue({
       ok: true,
       baseUrl: 'https://uat.dha.go.ke',
       facilityCode: '15409',
@@ -331,13 +321,13 @@ describe('ResourcePage', () => {
       resourceType: 'Practitioner',
     });
 
-    jest.spyOn(medplum, 'getProject').mockReturnValue({
+    vi.spyOn(medplum, 'getProject').mockReturnValue({
       resourceType: 'Project',
       id: 'project-123',
       setting: [{ name: 'countryPack', valueString: 'kenya' }],
-    } as Project);
+    });
 
-    const updateResourceSpy = jest.spyOn(medplum, 'updateResource');
+    const updateResourceSpy = vi.spyOn(medplum, 'updateResource');
 
     await setup(`/Practitioner/${practitioner.id}`, medplum);
     expect(await screen.findByRole('button', { name: 'Save' })).toBeInTheDocument();
@@ -377,14 +367,14 @@ describe('ResourcePage', () => {
       resourceType: 'Practitioner',
     });
 
-    jest.spyOn(medplum, 'getProject').mockReturnValue({
+    vi.spyOn(medplum, 'getProject').mockReturnValue({
       resourceType: 'Project',
       id: 'project-123',
       setting: [{ name: 'countryPack', valueString: 'kenya' }],
-    } as Project);
+    });
 
-    const updateResourceSpy = jest.spyOn(medplum, 'updateResource');
-    const postSpy = jest.spyOn(medplum, 'post').mockResolvedValue({
+    const updateResourceSpy = vi.spyOn(medplum, 'updateResource');
+    const postSpy = vi.spyOn(medplum, 'post').mockResolvedValue({
       ok: true,
       baseUrl: 'https://uat.dha.go.ke',
       identificationType: 'ID',
@@ -444,13 +434,13 @@ describe('ResourcePage', () => {
       identifier: [{ system: 'https://afiax.africa/kenya/identifier/national-id', value: '12345678' }],
     });
 
-    jest.spyOn(medplum, 'getProject').mockReturnValue({
+    vi.spyOn(medplum, 'getProject').mockReturnValue({
       resourceType: 'Project',
       id: 'project-123',
       setting: [{ name: 'countryPack', valueString: 'kenya' }],
-    } as Project);
+    });
 
-    const postSpy = jest.spyOn(medplum, 'post').mockResolvedValue({
+    const postSpy = vi.spyOn(medplum, 'post').mockResolvedValue({
       resourceType: 'Parameters',
       parameter: [
         { name: 'status', valueCode: 'verified' },
@@ -488,13 +478,13 @@ describe('ResourcePage', () => {
       payor: [{ reference: 'Organization/sha' }],
     });
 
-    jest.spyOn(medplum, 'getProject').mockReturnValue({
+    vi.spyOn(medplum, 'getProject').mockReturnValue({
       resourceType: 'Project',
       id: 'project-123',
       setting: [{ name: 'countryPack', valueString: 'kenya' }],
-    } as Project);
+    });
 
-    const updateResourceSpy = jest.spyOn(medplum, 'updateResource');
+    const updateResourceSpy = vi.spyOn(medplum, 'updateResource');
 
     await setup(`/Coverage/${coverage.id}`, medplum);
     expect(await screen.findByRole('button', { name: 'Save' })).toBeInTheDocument();
@@ -533,13 +523,13 @@ describe('ResourcePage', () => {
       identifier: [{ system: 'https://afiax.africa/kenya/identifier/coverage-national-id', value: '12345678' }],
     });
 
-    jest.spyOn(medplum, 'getProject').mockReturnValue({
+    vi.spyOn(medplum, 'getProject').mockReturnValue({
       resourceType: 'Project',
       id: 'project-123',
       setting: [{ name: 'countryPack', valueString: 'kenya' }],
-    } as Project);
+    });
 
-    const postSpy = jest.spyOn(medplum, 'post').mockResolvedValue({
+    const postSpy = vi.spyOn(medplum, 'post').mockResolvedValue({
       resourceType: 'Parameters',
       parameter: [
         { name: 'status', valueCode: 'eligible' },
@@ -590,16 +580,16 @@ describe('ResourcePage', () => {
       total: { value: 1000, currency: 'KES' },
     });
 
-    jest.spyOn(medplum, 'getProject').mockReturnValue({
+    vi.spyOn(medplum, 'getProject').mockReturnValue({
       resourceType: 'Project',
       id: 'project-123',
       setting: [
         { name: 'countryPack', valueString: 'kenya' },
         { name: 'kenyaShaClaimsEnvironment', valueString: 'uat' },
       ],
-    } as Project);
+    });
 
-    const postSpy = jest.spyOn(medplum, 'post').mockResolvedValue({
+    const postSpy = vi.spyOn(medplum, 'post').mockResolvedValue({
       resourceType: 'Parameters',
       parameter: [
         { name: 'status', valueCode: 'submitted' },
@@ -677,16 +667,16 @@ describe('ResourcePage', () => {
       ],
     });
 
-    jest.spyOn(medplum, 'getProject').mockReturnValue({
+    vi.spyOn(medplum, 'getProject').mockReturnValue({
       resourceType: 'Project',
       id: 'project-123',
       setting: [
         { name: 'countryPack', valueString: 'kenya' },
         { name: 'kenyaShaClaimsEnvironment', valueString: 'uat' },
       ],
-    } as Project);
+    });
 
-    const postSpy = jest.spyOn(medplum, 'post').mockResolvedValue({
+    const postSpy = vi.spyOn(medplum, 'post').mockResolvedValue({
       resourceType: 'Parameters',
       parameter: [
         { name: 'status', valueCode: 'adjudicated' },
@@ -735,7 +725,7 @@ describe('ResourcePage', () => {
     await setup('/Questionnaire/123/bots', medplum);
     expect(await screen.findByText('Connect to bot')).toBeInTheDocument();
 
-    const createResourceSpy = jest.spyOn(medplum, 'createResource');
+    const createResourceSpy = vi.spyOn(medplum, 'createResource');
 
     // Select "Test Bot" in the bot input field
 
@@ -748,7 +738,7 @@ describe('ResourcePage', () => {
 
     // Wait for the drop down
     await act(async () => {
-      jest.advanceTimersByTime(1000);
+      await vi.advanceTimersByTimeAsync(1000);
     });
 
     // Press the down arrow
@@ -793,12 +783,12 @@ describe('ResourcePage', () => {
 
     // Wait for the drop down
     await act(async () => {
-      jest.advanceTimersByTime(1000);
+      await vi.advanceTimersByTimeAsync(1000);
     });
 
     // Wait for the drop down
     await act(async () => {
-      jest.advanceTimersByTime(1000);
+      await vi.advanceTimersByTimeAsync(1000);
     });
   });
 
@@ -814,7 +804,7 @@ describe('ResourcePage', () => {
     await setup('/Questionnaire/123/bots', medplum);
     expect(await screen.findByText('Connect to bot')).toBeInTheDocument();
 
-    const createResourceSpy = jest.spyOn(medplum, 'createResource');
+    const createResourceSpy = vi.spyOn(medplum, 'createResource');
 
     // Select "Test Bot" in the bot input field
 
@@ -830,7 +820,7 @@ describe('ResourcePage', () => {
 
     // Wait for the drop down
     await act(async () => {
-      jest.advanceTimersByTime(1000);
+      await vi.advanceTimersByTimeAsync(1000);
     });
 
     // Press the down arrow
@@ -848,14 +838,14 @@ describe('ResourcePage', () => {
     });
 
     // We have to disable fake timers for the `selectOptions` to work
-    jest.useRealTimers();
+    vi.useRealTimers();
 
     await act(async () => {
       // Find the dropdown for interaction trigger
       await user.selectOptions(interactionDropdown, ['All Interactions']);
     });
 
-    jest.useFakeTimers();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
 
     // Click on "Connect"
     await act(async () => {
@@ -939,9 +929,9 @@ describe('ResourcePage', () => {
   });
 
   test('Left click on tab', async () => {
-    window.open = jest.fn();
+    window.open = vi.fn();
 
-    await setup('/Practitioner/123/details');
+    await setup('/Practitioner/124/details');
 
     await act(async () => {
       fireEvent.click(screen.getByRole('tab', { name: 'History' }));

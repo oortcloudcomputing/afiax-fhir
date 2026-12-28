@@ -127,12 +127,19 @@ export interface Bot {
   photo?: Attachment;
 
   /**
-   * A schedule for the bot to be executed.
+   * A schedule for the bot to be executed. A string schedule is a
+   * five-field cron expression; bots run at most once a minute, so a
+   * seconds field is not supported. The Timing schedule, cronTiming, is
+   * deprecated and will be removed in v6; use cronString instead.
+   * @deprecated
    */
   cronTiming?: Timing;
 
   /**
-   * A schedule for the bot to be executed.
+   * A schedule for the bot to be executed. A string schedule is a
+   * five-field cron expression; bots run at most once a minute, so a
+   * seconds field is not supported. The Timing schedule, cronTiming, is
+   * deprecated and will be removed in v6; use cronString instead.
    */
   cronString?: string;
 
@@ -160,6 +167,13 @@ export interface Bot {
    * authentication.
    */
   publicWebhook?: boolean;
+
+  /**
+   * Whether public webhooks, $execute, and custom operations provide the
+   * original UTF-8 JSON text in BotEvent.input instead of parsed JSON.
+   * Defaults to false. Set to true for webhook signature verification.
+   */
+  rawBody?: boolean;
 
   /**
    * Optional flag to indicate that the bot should be deployed in a
@@ -206,7 +220,10 @@ export interface Bot {
 }
 
 /**
- * A schedule for the bot to be executed.
+ * A schedule for the bot to be executed. A string schedule is a
+ * five-field cron expression; bots run at most once a minute, so a
+ * seconds field is not supported. The Timing schedule, cronTiming, is
+ * deprecated and will be removed in v6; use cronString instead.
  */
 export type BotCron = string | Timing;
 

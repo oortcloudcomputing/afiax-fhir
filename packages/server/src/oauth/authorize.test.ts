@@ -24,6 +24,7 @@ describe('OAuth Authorize', () => {
   const password = randomUUID();
   let project: WithId<Project>;
   let client: WithId<ClientApplication>;
+  let userRepo: Repository;
 
   beforeAll(async () => {
     const config = await loadTestConfig();
@@ -35,7 +36,7 @@ describe('OAuth Authorize', () => {
     systemRepo = repo.getSystemRepo();
 
     // Create a test user
-    const { user } = await inviteUser({
+    const { user, membership } = await inviteUser({
       project,
       resourceType: 'Practitioner',
       firstName: 'Test',
@@ -44,7 +45,8 @@ describe('OAuth Authorize', () => {
     });
 
     // Set the test user password
-    await setPassword(user, password);
+    await setPassword(systemRepo, user, password);
+    userRepo = systemRepo.withOverrideConfig({ author: membership.profile });
   });
 
   afterAll(async () => {
@@ -61,7 +63,7 @@ describe('OAuth Authorize', () => {
       code_challenge_method: 'plain',
     });
     const res = await request(app).get('/oauth2/authorize?' + params.toString());
-    expect(res.status).toBe(400);
+    expect(res).toHaveStatus(400);
     expect(res.text).toBe('Client not found');
   });
 
@@ -74,7 +76,7 @@ describe('OAuth Authorize', () => {
       code_challenge_method: 'plain',
     });
     const res = await request(app).get('/oauth2/authorize?' + params.toString());
-    expect(res.status).toBe(400);
+    expect(res).toHaveStatus(400);
     expect(res.text).toBe('Missing redirect URI');
   });
 
@@ -88,7 +90,7 @@ describe('OAuth Authorize', () => {
       code_challenge_method: 'plain',
     });
     const res = await request(app).get('/oauth2/authorize?' + params.toString());
-    expect(res.status).toBe(400);
+    expect(res).toHaveStatus(400);
     expect(res.text).toBe('Invalid redirect URI');
   });
 
@@ -102,7 +104,7 @@ describe('OAuth Authorize', () => {
       code_challenge_method: 'plain',
     });
     const res = await request(app).get('/oauth2/authorize?' + params.toString());
-    expect(res.status).toBe(400);
+    expect(res).toHaveStatus(400);
     expect(res.text).toBe('Invalid redirect URI');
   });
 
@@ -116,7 +118,7 @@ describe('OAuth Authorize', () => {
       code_challenge_method: 'plain',
     });
     const res = await request(app).get('/oauth2/authorize?' + params.toString());
-    expect(res.status).toBe(302);
+    expect(res).toHaveStatus(302);
 
     const location = new URL(res.headers.location);
     expect(location.searchParams.get('error')).toStrictEqual('unsupported_response_type');
@@ -133,7 +135,7 @@ describe('OAuth Authorize', () => {
       request: 'unsupported-request',
     });
     const res = await request(app).get('/oauth2/authorize?' + params.toString());
-    expect(res.status).toBe(302);
+    expect(res).toHaveStatus(302);
 
     const location = new URL(res.headers.location);
     expect(location.searchParams.get('error')).toStrictEqual('request_not_supported');
@@ -148,7 +150,7 @@ describe('OAuth Authorize', () => {
       code_challenge_method: 'plain',
     });
     const res = await request(app).get('/oauth2/authorize?' + params.toString());
-    expect(res.status).toBe(302);
+    expect(res).toHaveStatus(302);
     const location = new URL(res.headers.location);
     expect(location.searchParams.get('error')).toStrictEqual('invalid_request');
   });
@@ -163,7 +165,7 @@ describe('OAuth Authorize', () => {
       code_challenge_method: '',
     });
     const res = await request(app).get('/oauth2/authorize?' + params.toString());
-    expect(res.status).toBe(302);
+    expect(res).toHaveStatus(302);
     const location = new URL(res.headers.location);
     expect(location.searchParams.get('error')).toStrictEqual('invalid_request');
   });
@@ -179,7 +181,7 @@ describe('OAuth Authorize', () => {
       aud: 'https://example.com/invalid',
     });
     const res = await request(app).get('/oauth2/authorize?' + params.toString());
-    expect(res.status).toBe(302);
+    expect(res).toHaveStatus(302);
     const location = new URL(res.headers.location);
     expect(location.searchParams.get('error')).toStrictEqual('invalid_request');
   });
@@ -195,9 +197,51 @@ describe('OAuth Authorize', () => {
       launch: randomUUID(),
     });
     const res = await request(app).get('/oauth2/authorize?' + params.toString());
-    expect(res.status).toBe(302);
+    expect(res).toHaveStatus(302);
     const location = new URL(res.headers.location);
     expect(location.searchParams.get('error')).toStrictEqual('invalid_request');
+  });
+
+  test('Launch from another project', async () => {
+    const { project: otherProject, repo: otherRepo } = await createTestProject({ withRepo: true });
+    const launch = await otherRepo.getSystemRepo().createResource<SmartAppLaunch>({
+      resourceType: 'SmartAppLaunch',
+      meta: { project: otherProject.id },
+    });
+    const params = new URLSearchParams({
+      response_type: 'code',
+      client_id: client.id,
+      redirect_uri: client.redirectUris?.[0] as string,
+      scope: 'openid',
+      code_challenge: 'xyz',
+      code_challenge_method: 'plain',
+      launch: launch.id,
+    });
+    const res = await request(app).get('/oauth2/authorize?' + params.toString());
+    expect(res).toHaveStatus(302);
+    const location = new URL(res.headers.location);
+    expect(location.searchParams.get('error')).toStrictEqual('invalid_request');
+    expect(location.searchParams.get('error_description')).toStrictEqual('Invalid launch');
+  });
+
+  test('Launch from client project', async () => {
+    const launch = await systemRepo.createResource<SmartAppLaunch>({
+      resourceType: 'SmartAppLaunch',
+      meta: { project: project.id },
+    });
+    const params = new URLSearchParams({
+      response_type: 'code',
+      client_id: client.id,
+      redirect_uri: client.redirectUris?.[0] as string,
+      scope: 'openid',
+      code_challenge: 'xyz',
+      code_challenge_method: 'plain',
+      launch: launch.id,
+    });
+    const res = await request(app).get('/oauth2/authorize?' + params.toString());
+    expect(res).toHaveStatus(302);
+    const location = new URL(res.headers.location);
+    expect(location.searchParams.get('error')).toBeNull();
   });
 
   test('Malformed audience', async () => {
@@ -211,7 +255,7 @@ describe('OAuth Authorize', () => {
       aud: 'x',
     });
     const res = await request(app).get('/oauth2/authorize?' + params.toString());
-    expect(res.status).toBe(302);
+    expect(res).toHaveStatus(302);
     const location = new URL(res.headers.location);
     expect(location.searchParams.get('error')).toStrictEqual('invalid_request');
   });
@@ -227,7 +271,7 @@ describe('OAuth Authorize', () => {
       aud: 'http://localhost:8103', // Intentionally omit the trailing slash, should still work
     });
     const res = await request(app).get('/oauth2/authorize?' + params.toString());
-    expect(res.status).toBe(302);
+    expect(res).toHaveStatus(302);
     const location = new URL(res.headers.location);
     expect(location.searchParams.get('error')).toBeNull();
   });
@@ -243,7 +287,7 @@ describe('OAuth Authorize', () => {
       aud: 'http://localhost:8103/fhir/R4',
     });
     const res = await request(app).get('/oauth2/authorize?' + params.toString());
-    expect(res.status).toBe(302);
+    expect(res).toHaveStatus(302);
     const location = new URL(res.headers.location);
     expect(location.searchParams.get('error')).toBeNull();
   });
@@ -258,7 +302,7 @@ describe('OAuth Authorize', () => {
       code_challenge_method: 'plain',
     });
     const res = await request(app).get('/oauth2/authorize?' + params.toString());
-    expect(res.status).toBe(302);
+    expect(res).toHaveStatus(302);
   });
 
   test('prompt=none and no existing login', async () => {
@@ -272,7 +316,7 @@ describe('OAuth Authorize', () => {
       prompt: 'none',
     });
     const res = await request(app).get('/oauth2/authorize?' + params.toString());
-    expect(res.status).toBe(302);
+    expect(res).toHaveStatus(302);
     expect(res.headers.location).toBeDefined();
     const location = new URL(res.headers.location);
     expect(location.host).toBe('example.com');
@@ -288,7 +332,7 @@ describe('OAuth Authorize', () => {
       codeChallenge: 'xyz',
       codeChallengeMethod: 'plain',
     });
-    expect(res1.status).toBe(200);
+    expect(res1).toHaveStatus(200);
     expect(res1.body.code).toBeDefined();
     expect(res1.headers['set-cookie']).toBeDefined();
 
@@ -297,7 +341,7 @@ describe('OAuth Authorize', () => {
       code: res1.body.code,
       code_verifier: 'xyz',
     });
-    expect(res2.status).toBe(200);
+    expect(res2).toHaveStatus(200);
     expect(res2.body.id_token).toBeDefined();
 
     const cookies = parseSetCookie(res1.headers['set-cookie']);
@@ -318,7 +362,7 @@ describe('OAuth Authorize', () => {
     const res3 = await request(app)
       .get('/oauth2/authorize?' + params.toString())
       .set('Cookie', cookie.name + '=' + cookie.value);
-    expect(res3.status).toBe(302);
+    expect(res3).toHaveStatus(302);
     expect(res3.headers.location).toBeDefined();
 
     const location = new URL(res3.headers.location);
@@ -335,7 +379,7 @@ describe('OAuth Authorize', () => {
       codeChallenge: 'xyz',
       codeChallengeMethod: 'plain',
     });
-    expect(res1.status).toBe(200);
+    expect(res1).toHaveStatus(200);
     expect(res1.body.code).toBeDefined();
     expect(res1.headers['set-cookie']).toBeDefined();
 
@@ -344,7 +388,7 @@ describe('OAuth Authorize', () => {
       code: res1.body.code,
       code_verifier: 'xyz',
     });
-    expect(res2.status).toBe(200);
+    expect(res2).toHaveStatus(200);
     expect(res2.body.id_token).toBeDefined();
 
     const cookies = parseSetCookie(res1.headers['set-cookie']);
@@ -364,12 +408,13 @@ describe('OAuth Authorize', () => {
     const res3 = await request(app)
       .get('/oauth2/authorize?' + params.toString())
       .set('Cookie', cookie.name + '=' + cookie.value);
-    expect(res3.status).toBe(302);
+    expect(res3).toHaveStatus(302);
     expect(res3.headers.location).toBeDefined();
 
     const location = new URL(res3.headers.location);
     expect(location.pathname).toBe('/oauth');
     expect(location.searchParams.get('login')).not.toBeNull();
+    expect(location.searchParams.get('login')).not.toEqual(res1.body.login);
     expect(location.searchParams.get('scope')).toContain('user/Patient.rs');
     expect(location.searchParams.get('error')).toBeNull();
   });
@@ -383,7 +428,7 @@ describe('OAuth Authorize', () => {
       codeChallenge: 'xyz',
       codeChallengeMethod: 'plain',
     });
-    expect(res1.status).toBe(200);
+    expect(res1).toHaveStatus(200);
     expect(res1.body.code).toBeDefined();
     expect(res1.headers['set-cookie']).toBeDefined();
 
@@ -392,7 +437,7 @@ describe('OAuth Authorize', () => {
       code: res1.body.code,
       code_verifier: 'xyz',
     });
-    expect(res2.status).toBe(200);
+    expect(res2).toHaveStatus(200);
     expect(res2.body.id_token).toBeDefined();
 
     const cookies = parseSetCookie(res1.headers['set-cookie']);
@@ -423,7 +468,7 @@ describe('OAuth Authorize', () => {
     const res3 = await request(app)
       .get('/oauth2/authorize?' + params.toString())
       .set('Cookie', cookie.name + '=' + cookie.value);
-    expect(res3.status).toBe(302);
+    expect(res3).toHaveStatus(302);
     expect(res3.headers.location).toBeDefined();
 
     const location = new URL(res3.headers.location);
@@ -431,29 +476,28 @@ describe('OAuth Authorize', () => {
     expect(location.searchParams.get('error')).toBe('login_required');
   });
 
-  test('Multiple authorizations reusing same login', async () => {
+  test('Subsequent authorization creates a new login', async () => {
     const res1 = await request(app).post('/auth/login').type('json').send({
       clientId: client.id,
       email,
       password,
-      scope: 'openid',
+      scope: 'openid offline_access',
       codeChallenge: 'xyz',
       codeChallengeMethod: 'plain',
     });
-    expect(res1.status).toBe(200);
+    expect(res1).toHaveStatus(200);
     expect(res1.body.code).toBeDefined();
     expect(res1.headers['set-cookie']).toBeDefined();
-
-    const login = await systemRepo.readResource<Login>('Login', res1.body.login);
-    expect(login.codeChallenge).toEqual('xyz');
 
     const res2 = await request(app).post('/oauth2/token').type('form').send({
       grant_type: 'authorization_code',
       code: res1.body.code,
       code_verifier: 'xyz',
     });
-    expect(res2.status).toBe(200);
-    expect(res2.body.id_token).toBeDefined();
+    expect(res2).toHaveStatus(200);
+    expect(res2.body.refresh_token).toBeDefined();
+
+    const originalLogin = await systemRepo.readResource<Login>('Login', res1.body.login);
 
     const cookies = parseSetCookie(res1.headers['set-cookie']);
     expect(cookies.length).toBe(1);
@@ -464,27 +508,113 @@ describe('OAuth Authorize', () => {
       response_type: 'code',
       client_id: client.id,
       redirect_uri: client.redirectUris?.[0] as string,
-      scope: 'openid',
+      scope: 'openid offline_access',
       code_challenge: 'abc',
       code_challenge_method: 'plain',
     });
 
-    const launch = await systemRepo.createResource<SmartAppLaunch>({ resourceType: 'SmartAppLaunch' });
+    const launch = await userRepo.createResource<SmartAppLaunch>({
+      resourceType: 'SmartAppLaunch',
+      meta: { project: project.id },
+    });
 
     const res3 = await request(app)
       .get(`/oauth2/authorize?launch=${launch.id}&${params.toString()}&prompt=none`)
       .set('Cookie', cookie.name + '=' + cookie.value);
-    expect(res3.status).toBe(302);
+    expect(res3).toHaveStatus(302);
     expect(res3.headers.location).toBeDefined();
 
     const location = new URL(res3.headers.location);
     expect(location.host).toBe('example.com');
     expect(location.searchParams.get('error')).toBeNull();
-    expect(location.searchParams.get('code')).not.toEqual(res1.body.code);
 
-    const updatedLogin = await systemRepo.readResource<Login>('Login', res1.body.login);
-    expect(updatedLogin.codeChallenge).toEqual('abc');
-    expect(updatedLogin.launch?.reference).toEqual(`SmartAppLaunch/${launch.id}`);
+    const code = location.searchParams.get('code') as string;
+    expect(code).not.toEqual(res1.body.code);
+
+    // The original login is untouched
+    const unchangedLogin = await systemRepo.readResource<Login>('Login', originalLogin.id);
+    expect(unchangedLogin.meta?.versionId).toEqual(originalLogin.meta?.versionId);
+
+    // The new login carries the session, but has its own per-request state and refresh secret
+    const newLogin = await systemRepo.searchOne<Login>({
+      resourceType: 'Login',
+      filters: [{ code: 'code', operator: Operator.EQUALS, value: code }],
+    });
+    assert(newLogin);
+    expect(newLogin.id).not.toEqual(originalLogin.id);
+    expect(newLogin.basedOn?.reference).toEqual(`Login/${originalLogin.id}`);
+    expect(newLogin.user).toEqual(originalLogin.user);
+    expect(newLogin.membership).toEqual(originalLogin.membership);
+    expect(newLogin.authTime).toEqual(originalLogin.authTime);
+    expect(newLogin.codeChallenge).toEqual('abc');
+    expect(newLogin.launch?.reference).toEqual(`SmartAppLaunch/${launch.id}`);
+    expect(newLogin.granted).toBe(false);
+    expect(newLogin.cookie).toBeUndefined();
+    expect(newLogin.refreshSecret).toBeDefined();
+    expect(newLogin.refreshSecret).not.toEqual(originalLogin.refreshSecret);
+
+    const res4 = await request(app).post('/oauth2/token').type('form').send({
+      grant_type: 'authorization_code',
+      code,
+      code_verifier: 'abc',
+    });
+    expect(res4).toHaveStatus(200);
+    expect(res4.body.refresh_token).toBeDefined();
+
+    // Both sessions can refresh independently
+    const res5 = await request(app).post('/oauth2/token').type('form').send({
+      grant_type: 'refresh_token',
+      refresh_token: res4.body.refresh_token,
+    });
+    expect(res5).toHaveStatus(200);
+
+    const res6 = await request(app).post('/oauth2/token').type('form').send({
+      grant_type: 'refresh_token',
+      refresh_token: res2.body.refresh_token,
+    });
+    expect(res6).toHaveStatus(200);
+  });
+
+  test('Subsequent authorization with launch from another user', async () => {
+    const res1 = await request(app).post('/auth/login').type('json').send({
+      clientId: client.id,
+      email,
+      password,
+      scope: 'openid',
+      codeChallenge: 'xyz',
+      codeChallengeMethod: 'plain',
+    });
+    expect(res1).toHaveStatus(200);
+    const res2 = await request(app).post('/oauth2/token').type('form').send({
+      grant_type: 'authorization_code',
+      code: res1.body.code,
+      code_verifier: 'xyz',
+    });
+    expect(res2).toHaveStatus(200);
+    const cookie = parseSetCookie(res1.headers['set-cookie'])[0];
+
+    const launch = await systemRepo.createResource<SmartAppLaunch>({
+      resourceType: 'SmartAppLaunch',
+      meta: { project: project.id },
+    });
+
+    const params = new URLSearchParams({
+      response_type: 'code',
+      client_id: client.id,
+      redirect_uri: client.redirectUris?.[0] as string,
+      scope: 'openid',
+      code_challenge: 'abc',
+      code_challenge_method: 'plain',
+      launch: launch.id,
+      prompt: 'none',
+    });
+    const res3 = await request(app)
+      .get('/oauth2/authorize?' + params.toString())
+      .set('Cookie', cookie.name + '=' + cookie.value);
+    expect(res3).toHaveStatus(302);
+    const location = new URL(res3.headers.location);
+    expect(location.searchParams.get('code')).toBeNull();
+    expect(location.searchParams.get('error_description')).toBe('Invalid launch');
   });
 
   test('Using id_token_hint', async () => {
@@ -499,7 +629,7 @@ describe('OAuth Authorize', () => {
       codeChallenge: 'xyz',
       codeChallengeMethod: 'plain',
     });
-    expect(res1.status).toBe(200);
+    expect(res1).toHaveStatus(200);
     expect(res1.body.code).toBeDefined();
 
     const res2 = await request(app).post('/oauth2/token').type('form').send({
@@ -507,7 +637,7 @@ describe('OAuth Authorize', () => {
       code: res1.body.code,
       code_verifier: 'xyz',
     });
-    expect(res2.status).toBe(200);
+    expect(res2).toHaveStatus(200);
     expect(res2.body.id_token).toBeDefined();
 
     const params2 = new URLSearchParams({
@@ -521,7 +651,7 @@ describe('OAuth Authorize', () => {
       prompt: 'none',
     });
     const res3 = await request(app).get('/oauth2/authorize?' + params2.toString());
-    expect(res3.status).toBe(302);
+    expect(res3).toHaveStatus(302);
     expect(res3.headers.location).toBeDefined();
 
     const location2 = new URL(res3.headers.location);
@@ -541,11 +671,58 @@ describe('OAuth Authorize', () => {
       id_token_hint: 'invalid.jwt.invalid',
     });
     const res = await request(app).get('/oauth2/authorize?' + params.toString());
-    expect(res.status).toBe(302);
+    expect(res).toHaveStatus(302);
     expect(res.headers.location).toBeDefined();
 
     const location = new URL(res.headers.location);
     expect(location.host).not.toBe('example.com');
+  });
+
+  test('Rejects expired refresh token as id_token_hint', async () => {
+    const res1 = await request(app).post('/auth/login').type('json').send({
+      clientId: client.id,
+      email,
+      password,
+      scope: 'openid offline_access',
+      codeChallenge: 'xyz',
+      codeChallengeMethod: 'plain',
+    });
+    expect(res1).toHaveStatus(200);
+    expect(res1.body.code).toBeDefined();
+
+    const res2 = await request(app).post('/oauth2/token').type('form').send({
+      grant_type: 'authorization_code',
+      code: res1.body.code,
+      code_verifier: 'xyz',
+    });
+    expect(res2).toHaveStatus(200);
+    expect(res2.body.refresh_token).toBeDefined();
+
+    // Use the refresh token, which rotates the login's refresh secret and expires this token
+    const res3 = await request(app).post('/oauth2/token').type('form').send({
+      grant_type: 'refresh_token',
+      refresh_token: res2.body.refresh_token,
+    });
+    expect(res3).toHaveStatus(200);
+
+    const params = new URLSearchParams({
+      response_type: 'code',
+      client_id: client.id,
+      redirect_uri: client.redirectUris?.[0] as string,
+      scope: 'openid',
+      code_challenge: 'xyz',
+      code_challenge_method: 'plain',
+      id_token_hint: res2.body.refresh_token,
+      prompt: 'none',
+    });
+    const res4 = await request(app).get('/oauth2/authorize?' + params.toString());
+    expect(res4).toHaveStatus(302);
+    expect(res4.headers.location).toBeDefined();
+
+    const location = new URL(res4.headers.location);
+    expect(location.host).toBe('example.com');
+    expect(location.searchParams.get('code')).toBeNull();
+    expect(location.searchParams.get('error')).toBe('login_required');
   });
 
   test('Post success', async () => {
@@ -559,7 +736,7 @@ describe('OAuth Authorize', () => {
     });
 
     const res = await request(app).post('/oauth2/authorize').send(params.toString());
-    expect(res.status).toBe(302);
+    expect(res).toHaveStatus(302);
 
     const location = new URL(res.headers.location);
     expect(location.searchParams.get('error')).toBeNull();
@@ -576,7 +753,7 @@ describe('OAuth Authorize', () => {
     });
 
     const res = await request(app).post('/oauth2/authorize').send(params.toString());
-    expect(res.status).toBe(400);
+    expect(res).toHaveStatus(400);
   });
 
   test('Missing ClientApplication.redirectUri', async () => {
@@ -596,7 +773,7 @@ describe('OAuth Authorize', () => {
       code_challenge_method: 'plain',
     });
     const res = await request(app).get('/oauth2/authorize?' + params.toString());
-    expect(res.status).toBe(400);
+    expect(res).toHaveStatus(400);
     expect(res.text).toBe('Invalid redirect URI');
   });
 
@@ -618,7 +795,7 @@ describe('OAuth Authorize', () => {
       code_challenge_method: 'plain',
     });
     const res = await request(app).get('/oauth2/authorize?' + params.toString());
-    expect(res.status).toBe(400);
+    expect(res).toHaveStatus(400);
     expect(res.text).toBe('Invalid redirect URI');
   });
 });

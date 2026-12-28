@@ -10,10 +10,13 @@ import { CreateBotPage } from './admin/CreateBotPage';
 import { CreateClientPage } from './admin/CreateClientPage';
 import { DatabaseToolsPage } from './admin/DatabaseToolsPage';
 import { InvitePage } from './admin/InvitePage';
+import { MemberDetailsPage } from './admin/MemberDetailsPage';
 import { ProjectAdminConfigPage } from './admin/ProjectAdminConfigPage';
 import { ProjectDetailsPage } from './admin/ProjectDetailsPage';
 import { ProjectPage } from './admin/ProjectPage';
+import { RateLimitsPage } from './admin/RateLimitsPage';
 import { SecretsPage } from './admin/SecretsPage';
+import { SecurityHealthCheckPage } from './admin/SecurityHealthCheckPage';
 import { SettingsPage } from './admin/SettingsPage';
 import { SitesPage } from './admin/SitesPage';
 import { SuperAdminAsyncDashboardPage } from './admin/SuperAdminAsyncJobPage';
@@ -33,6 +36,7 @@ import { MfaPage } from './MfaPage';
 import { OAuthPage } from './OAuthPage';
 import { RegisterPage } from './RegisterPage';
 import { ResetPasswordPage } from './ResetPasswordPage';
+import { AccountsPage } from './resource/AccountsPage';
 import { ApplyPage } from './resource/ApplyPage';
 import { AppsPage } from './resource/AppsPage';
 import { AuditEventPage } from './resource/AuditEventPage';
@@ -40,6 +44,7 @@ import { BlamePage } from './resource/BlamePage';
 import { BotEditor } from './resource/BotEditor';
 import { BuilderPage } from './resource/BuilderPage';
 import { ChecklistPage } from './resource/ChecklistPage';
+import { CommunicationPayloadPage } from './resource/CommunicationPayloadPage';
 import { DeletePage } from './resource/DeletePage';
 import { DetailsPage } from './resource/DetailsPage';
 import { EditPage } from './resource/EditPage';
@@ -48,6 +53,7 @@ import { FormCreatePage } from './resource/FormCreatePage';
 import { HistoryPage } from './resource/HistoryPage';
 import { JsonCreatePage } from './resource/JsonCreatePage';
 import { JsonPage } from './resource/JsonPage';
+import { MembershipPage } from './resource/MembershipPage';
 import { PreviewPage } from './resource/PreviewPage';
 import { ProfilesPage } from './resource/ProfilesPage';
 import { QuestionnaireBotsPage } from './resource/QuestionnaireBotsPage';
@@ -59,6 +65,7 @@ import { ResourceVersionPage } from './resource/ResourceVersionPage';
 import { SubscriptionsPage } from './resource/SubscriptionsPage';
 import { TimelinePage } from './resource/TimelinePage';
 import { ToolsPage } from './resource/ToolsPage';
+import { UpdateEmailPage } from './resource/UpdateEmailPage';
 import { SecurityPage } from './SecurityPage';
 import { SetPasswordPage } from './SetPasswordPage';
 import { SignInPage } from './SignInPage';
@@ -90,19 +97,25 @@ export function AppRoutes(): JSX.Element {
         <Route path="/admin/super/db" element={<DatabaseToolsPage />} />
         <Route path="/admin/config" element={<ProjectAdminConfigPage />} />
         <Route path="/admin" element={<ProjectPage />}>
+          <Route path="bots/:membershipId" element={<MemberDetailsPage />} />
           <Route path="bots/new" element={<CreateBotPage />} />
           <Route path="bots" element={<BotsPage />} />
+          <Route path="clients/:membershipId" element={<MemberDetailsPage />} />
           <Route path="clients/new" element={<CreateClientPage />} />
           <Route path="clients" element={<ClientsPage />} />
           <Route path="country-pack" element={<CountryPackPage />} />
           <Route path="details" element={<ProjectDetailsPage />} />
           <Route path="invite" element={<InvitePage />} />
           <Route path="patients" element={<Navigate to="/admin/users" replace />} />
+          <Route path="users/:membershipId" element={<MemberDetailsPage />} />
           <Route path="users" element={<UsersPage />} />
           <Route path="project" element={<ProjectDetailsPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="secrets" element={<SecretsPage />} />
+          <Route path="settings" element={<SettingsPage />} />
           <Route path="sites" element={<SitesPage />} />
+          <Route path="rate-limits" element={<RateLimitsPage />} />
+          <Route path="security" element={<SecurityHealthCheckPage />} />
         </Route>
         <Route path="/kenya/queue/:department" element={<DepartmentQueuePage />} />
         <Route path="/kenya/queue" element={<Navigate to="/kenya/queue/pharmacy" replace />} />
@@ -138,6 +151,7 @@ export function AppRoutes(): JSX.Element {
             <Route path=":versionId" element={<ResourceVersionPage />} />
           </Route>
           <Route path="json" element={<JsonPage />} />
+          <Route path="membership" element={<MembershipPage />} />
           <Route path="preview" element={<PreviewPage />} />
           <Route path="responses" element={<QuestionnaireResponsePage />} />
           <Route path="report" element={<ReportPage />} />
@@ -145,7 +159,10 @@ export function AppRoutes(): JSX.Element {
           <Route path="subscriptions" element={<SubscriptionsPage />} />
           <Route path="timeline" element={<TimelinePage />} />
           <Route path="tools" element={<ToolsPage />} />
+          <Route path="email" element={<UpdateEmailPage />} />
+          <Route path="payload" element={<CommunicationPayloadPage />} />
           <Route path="profiles" element={<ProfilesPage />} />
+          <Route path="accounts" element={<AccountsPage />} />
           <Route path="export" element={<ExportPage />} />
         </Route>
         <Route path="/:resourceType" element={<HomePage />} />

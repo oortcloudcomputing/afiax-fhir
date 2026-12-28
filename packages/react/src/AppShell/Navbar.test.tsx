@@ -1,23 +1,43 @@
 // SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
 // SPDX-License-Identifier: Apache-2.0
 import { AppShell as MantineAppShell } from '@mantine/core';
-import type { Communication } from '@medplum/fhirtypes';
-import { MockClient } from '@medplum/mock';
+import type { WithId } from '@medplum/core';
+import type { Communication, UserConfiguration } from '@medplum/fhirtypes';
+import { MockClient, TestProject } from '@medplum/mock';
 import { MedplumProvider } from '@medplum/react-hooks';
 import { IconMail, IconStar } from '@tabler/icons-react';
-import 'jest-websocket-mock';
-import { act, fireEvent, render, screen } from '../test-utils/render';
+import 'vitest-websocket-mock';
+import { act, fireEvent, render, screen, selectAutocompleteOption } from '../test-utils/render';
 import type { NavbarMenu } from './Navbar';
 import { Navbar } from './Navbar';
 
 const medplum = new MockClient();
-const navigateMock = jest.fn();
-const toggleMock = jest.fn();
-const closeMock = jest.fn();
+const navigateMock = vi.fn();
+const toggleMock = vi.fn();
+const closeMock = vi.fn();
 
-async function setup(initial = '/'): Promise<void> {
+const defaultMenus: NavbarMenu[] = [
+  {
+    title: 'Menu 1',
+    links: [
+      { label: 'Link 1', href: '/link1' },
+      { label: 'Link 2', href: '/link2' },
+      { label: 'Link 3', href: '/link3' },
+    ],
+  },
+  {
+    title: 'Menu 2',
+    links: [
+      { label: 'Link 4', href: '/link?key=4&_offset=0' },
+      { label: 'Link 5', href: '/link?key=5' },
+      { label: 'Link 6', href: '/link?key=6', icon: <IconStar /> },
+    ],
+  },
+];
+
+async function setup(initial = '/', menus = defaultMenus): Promise<void> {
   const initialUrl = new URL(initial, 'http://localhost');
-  medplum.getUserConfiguration = jest.fn(() => {
+  medplum.getUserConfiguration = vi.fn((): WithId<UserConfiguration> | undefined => {
     return {
       resourceType: 'UserConfiguration',
       id: 'test-user-config-id',
@@ -50,24 +70,7 @@ async function setup(initial = '/'): Promise<void> {
             searchParams={initialUrl.searchParams}
             navbarToggle={toggleMock}
             closeNavbar={closeMock}
-            menus={[
-              {
-                title: 'Menu 1',
-                links: [
-                  { label: 'Link 1', href: '/link1' },
-                  { label: 'Link 2', href: '/link2' },
-                  { label: 'Link 3', href: '/link3' },
-                ],
-              },
-              {
-                title: 'Menu 2',
-                links: [
-                  { label: 'Link 4', href: '/link?key=4&_offset=0' },
-                  { label: 'Link 5', href: '/link?key=5' },
-                  { label: 'Link 6', href: '/link?key=6', icon: <IconStar /> },
-                ],
-              },
-            ]}
+            menus={menus}
             displayAddBookmark={true}
           />
         </MantineAppShell>
@@ -78,21 +81,122 @@ async function setup(initial = '/'): Promise<void> {
 
 describe('Navbar', () => {
   beforeEach(() => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     navigateMock.mockClear();
     closeMock.mockClear();
+    localStorage.clear();
   });
 
   afterEach(async () => {
     await act(async () => {
-      jest.runOnlyPendingTimers();
+      vi.runOnlyPendingTimers();
     });
-    jest.useRealTimers();
+    vi.useRealTimers();
+    localStorage.clear();
   });
 
   test('Renders', async () => {
     await setup();
     expect(screen.getByText('Menu 1')).toBeInTheDocument();
+  });
+
+  test('Renders active project name', async () => {
+    // Simulate state where `auth/me` has not finished and so the explicit
+    // project resource has not loaded. In that case, we read the active project
+    // name from localStorage via `getActiveLogin()`
+    const client = new MockClient({ project: null });
+    window.localStorage.setItem(
+      'activeLogin',
+      JSON.stringify({
+        accessToken: 'abc',
+        refreshToken: 'xyz',
+        profile: {
+          reference: 'Practitioner/124',
+          display: 'Alice Smith',
+        },
+        project: {
+          reference: 'Project/456',
+          display: 'My Project',
+        },
+      })
+    );
+
+    const initialUrl = new URL('/', 'http://localhost');
+    await act(async () => {
+      render(
+        <MedplumProvider medplum={client} navigate={navigateMock}>
+          <MantineAppShell>
+            <Navbar
+              logo={<div>Logo</div>}
+              pathname={initialUrl.pathname}
+              searchParams={initialUrl.searchParams}
+              navbarToggle={toggleMock}
+              closeNavbar={closeMock}
+              userMenuEnabled={true}
+            />
+          </MantineAppShell>
+        </MedplumProvider>
+      );
+    });
+
+    expect(screen.getByText('My Project')).toBeInTheDocument();
+
+    // Simulate auth loading completing. The displayed active project name
+    // should now use the value from that result. These will usually match,
+    // but could differ if the project has been renamed since the local
+    // storage was last written to.
+    await act(() => client.mock.setProject(TestProject));
+    expect(screen.getByText(TestProject.name)).toBeInTheDocument();
+  });
+
+  test('Renders user name', async () => {
+    const initialUrl = new URL('/', 'http://localhost');
+    await act(async () => {
+      render(
+        <MedplumProvider medplum={medplum} navigate={navigateMock}>
+          <MantineAppShell>
+            <Navbar
+              logo={<div>Logo</div>}
+              pathname={initialUrl.pathname}
+              searchParams={initialUrl.searchParams}
+              navbarToggle={toggleMock}
+              closeNavbar={closeMock}
+              userMenuEnabled={true}
+            />
+          </MantineAppShell>
+        </MedplumProvider>
+      );
+    });
+
+    expect(screen.getByText('Alice Smith')).toBeInTheDocument();
+  });
+
+  test('Opens the user menu', async () => {
+    const initialUrl = new URL('/', 'http://localhost');
+    await act(async () => {
+      render(
+        <MedplumProvider medplum={medplum} navigate={navigateMock}>
+          <MantineAppShell>
+            <Navbar
+              logo={<div>Logo</div>}
+              pathname={initialUrl.pathname}
+              searchParams={initialUrl.searchParams}
+              navbarToggle={toggleMock}
+              closeNavbar={closeMock}
+              userMenuEnabled={true}
+              version="test.version"
+            />
+          </MantineAppShell>
+        </MedplumProvider>
+      );
+    });
+
+    expect(screen.queryByText('Sign out')).not.toBeInTheDocument();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'User menu' }));
+    });
+    expect(await screen.findByText('Sign out')).toBeInTheDocument();
   });
 
   test('Highlighted link', async () => {
@@ -146,6 +250,36 @@ describe('Navbar', () => {
     expect(link3.parentElement?.dataset?.['active']).toBeUndefined();
   });
 
+  const nestedMenus: NavbarMenu[] = [
+    {
+      title: 'Nested',
+      links: [
+        { label: 'Home', href: '/' },
+        { label: 'Female Patients', href: '/Patient?gender=female' },
+        { label: 'Patients', href: '/Patient' },
+        { label: 'Orders', href: '/ServiceRequest' },
+        { label: 'My Tasks', href: '/Task?owner=Practitioner/123' },
+        { label: 'Super', href: '/admin/super' },
+        { label: 'Super DB', href: '/admin/super/db' },
+      ],
+    },
+  ];
+
+  test.each([
+    ['/ServiceRequest/123', 'Orders'],
+    ['/Task?status=completed', 'My Tasks'],
+    ['/TaskFoo', undefined],
+    ['/admin/super/db/x', 'Super DB'],
+    ['/Patient/123', 'Patients'],
+  ])('Highlighted link for nested route %s', async (url, expected) => {
+    await setup(url, nestedMenus);
+
+    const activeLabels = ['Home', 'Female Patients', 'Patients', 'Orders', 'My Tasks', 'Super', 'Super DB'].filter(
+      (label) => screen.getByText(label).parentElement?.dataset?.['active'] === 'true'
+    );
+    expect(activeLabels).toEqual(expected ? [expected] : []);
+  });
+
   test('Click link on desktop', async () => {
     window.innerWidth = 1024;
     await setup();
@@ -176,26 +310,7 @@ describe('Navbar', () => {
     await setup();
 
     const input = screen.getByPlaceholderText('Resource Type');
-
-    // Enter random text
-    await act(async () => {
-      fireEvent.change(input, { target: { value: 'Test' } });
-    });
-
-    // Wait for the drop down
-    await act(async () => {
-      jest.advanceTimersByTime(1000);
-    });
-
-    // Press the down arrow
-    await act(async () => {
-      fireEvent.keyDown(input, { key: 'ArrowDown', code: 'ArrowDown' });
-    });
-
-    // Press "Enter"
-    await act(async () => {
-      fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' });
-    });
+    await selectAutocompleteOption(input, 'Test');
 
     expect(navigateMock).toHaveBeenCalledWith('/test-code');
   });
@@ -262,9 +377,9 @@ describe('Navbar', () => {
 
 describe('NavbarLinkWithSubscription', () => {
   let subscriptionMedplum: MockClient;
-  const subscriptionNavigateMock = jest.fn();
-  const subscriptionToggleMock = jest.fn();
-  const subscriptionCloseMock = jest.fn();
+  const subscriptionNavigateMock = vi.fn();
+  const subscriptionToggleMock = vi.fn();
+  const subscriptionCloseMock = vi.fn();
 
   const subscriptionMenus: NavbarMenu[] = [
     {
@@ -309,16 +424,16 @@ describe('NavbarLinkWithSubscription', () => {
 
   beforeEach(() => {
     subscriptionMedplum = new MockClient();
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     subscriptionNavigateMock.mockClear();
     subscriptionCloseMock.mockClear();
   });
 
   afterEach(async () => {
     await act(async () => {
-      jest.runOnlyPendingTimers();
+      vi.runOnlyPendingTimers();
     });
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   test('Renders subscription link', async () => {
@@ -411,10 +526,10 @@ describe('NavbarLinkWithSubscription', () => {
 });
 
 describe('Navbar onDismiss', () => {
-  const dismissNavigateMock = jest.fn();
-  const dismissToggleMock = jest.fn();
-  const dismissCloseMock = jest.fn();
-  const dismissMock = jest.fn();
+  const dismissNavigateMock = vi.fn();
+  const dismissToggleMock = vi.fn();
+  const dismissCloseMock = vi.fn();
+  const dismissMock = vi.fn();
 
   async function setupDismiss(opened = true): Promise<void> {
     const initialUrl = new URL('/', 'http://localhost');
@@ -446,7 +561,7 @@ describe('Navbar onDismiss', () => {
   }
 
   beforeEach(() => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     dismissNavigateMock.mockClear();
     dismissCloseMock.mockClear();
     dismissMock.mockClear();
@@ -454,9 +569,9 @@ describe('Navbar onDismiss', () => {
 
   afterEach(async () => {
     await act(async () => {
-      jest.runOnlyPendingTimers();
+      vi.runOnlyPendingTimers();
     });
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   test('Renders dismiss button when onDismiss is provided and navbar is opened', async () => {

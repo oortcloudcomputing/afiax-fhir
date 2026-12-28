@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
 // SPDX-License-Identifier: AGPL-3.0-only
 import { describeDevice, formatEmailDate, formatEmailTime, getActingPerson, maskEmail } from './helpers';
+import { vi } from 'vitest';
 
 describe('Email helpers', () => {
   test('formatEmailTime uses East Africa Time', () => {
@@ -31,7 +32,7 @@ describe('Email helpers', () => {
   });
 
   test('getActingPerson leaves out bots, client applications and missing memberships', async () => {
-    const readReference = jest.fn();
+    const readReference = vi.fn();
     const ctx = (reference: string): any => ({ membership: { profile: { reference } }, systemRepo: { readReference } });
     expect(await getActingPerson(ctx('Bot/1'))).toBeUndefined();
     expect(await getActingPerson(ctx('ClientApplication/1'))).toBeUndefined();

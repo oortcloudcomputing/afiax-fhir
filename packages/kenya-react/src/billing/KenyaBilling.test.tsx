@@ -18,6 +18,8 @@ import { act, fireEvent, renderWithMedplum, screen, waitFor } from '../test-util
 import { KenyaPatientCover } from './KenyaPatientCover';
 import { KenyaVisitBilling } from './KenyaVisitBilling';
 import { KenyaVisitClaim } from './KenyaVisitClaim';
+import type { MockInstance } from 'vitest';
+import { vi } from 'vitest';
 
 async function visit(medplum: MockClient): Promise<{ patient: Patient; encounter: Encounter; charge: ChargeItem }> {
   const facility = await medplum.createResource<Organization>({ resourceType: 'Organization', name: 'Afya Clinic' });
@@ -45,9 +47,9 @@ async function visit(medplum: MockClient): Promise<{ patient: Patient; encounter
   return { patient, encounter, charge };
 }
 
-function mockPost(medplum: MockClient, operations: Record<string, Parameters>): jest.SpyInstance {
+function mockPost(medplum: MockClient, operations: Record<string, Parameters>): MockInstance {
   const realPost = medplum.post.bind(medplum);
-  return jest.spyOn(medplum, 'post').mockImplementation(((url: string | URL, body: unknown) => {
+  return vi.spyOn(medplum, 'post').mockImplementation(((url: string | URL, body: unknown) => {
     for (const [operation, result] of Object.entries(operations)) {
       if (url.toString().includes(operation)) {
         return Promise.resolve(result);
@@ -75,7 +77,7 @@ describe('KenyaPatientCover', () => {
         ],
       },
     });
-    const onChange = jest.fn();
+    const onChange = vi.fn();
     await act(async () => {
       renderWithMedplum(medplum, <KenyaPatientCover patient={patient} onChange={onChange} />);
     });
@@ -188,7 +190,7 @@ describe('KenyaVisitClaim', () => {
     });
     const consult = { system: KenyaShaInterventionSystem, code: 'SHA-01-001', display: 'Outpatient consultation' };
     const realGet = medplum.get.bind(medplum);
-    jest
+    vi
       .spyOn(medplum, 'get')
       .mockImplementation(((url: string | URL, options?: RequestInit) =>
         url.toString().includes('$knhts-search')

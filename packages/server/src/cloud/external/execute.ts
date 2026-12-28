@@ -4,6 +4,7 @@ import { concatUrls, createReference, Hl7Message, normalizeErrorString } from '@
 import fetch from 'node-fetch';
 import type { BotExecutionContext, BotExecutionResult } from '../../bots/types';
 import { getConfig } from '../../config/loader';
+import { buildTraceparent } from '../../util/tracing';
 
 export interface ExternalBotPayload extends Record<string, unknown> {
   readonly bot: ReturnType<typeof createReference>;
@@ -15,6 +16,7 @@ export interface ExternalBotPayload extends Record<string, unknown> {
   readonly contentType: string;
   readonly secrets: BotExecutionContext['secrets'];
   readonly traceId: string | undefined;
+  readonly traceparent: string | undefined;
   readonly headers: BotExecutionContext['headers'];
 }
 
@@ -40,6 +42,7 @@ export function buildBotExecutionPayload(request: BotExecutionContext): External
     contentType,
     secrets,
     traceId,
+    traceparent: buildTraceparent(traceId),
     headers,
   };
 }
@@ -57,6 +60,19 @@ export function resolveBotRuntimeUrl(templateOrBaseUrl: string, botId: string, d
     return templateOrBaseUrl.replaceAll('{{id}}', botId);
   }
   return concatUrls(templateOrBaseUrl, `${defaultPathPrefix}${botId}`);
+}
+
+type BotResponse = { success?: boolean; logResult?: string; returnValue?: any };
+
+function parseBotResponse(body: string): BotResponse | undefined {
+  if (!body) {
+    return undefined;
+  }
+  try {
+    return JSON.parse(body);
+  } catch (err) {
+    throw new Error(`Invalid response from bot: ${body.substring(0, 200)}`, { cause: err });
+  }
 }
 
 /**
@@ -89,13 +105,14 @@ export async function executeHttpBot(
     });
 
     const responseBody = await response.text();
-    if (!response.ok) {
+    const parsedResponse = parseBotResponse(responseBody);
+    if (!response.ok && parsedResponse?.logResult === undefined && parsedResponse?.returnValue === undefined) {
       throw new Error(`HTTP error! Status: ${response.status}, Message: ${responseBody}`);
     }
 
-    const parsedResponse = responseBody ? JSON.parse(responseBody) : undefined;
+    // A bot that failed reports its own log and return value
     return {
-      success: true,
+      success: response.ok && parsedResponse?.success !== false,
       logResult: parsedResponse?.logResult ?? '',
       returnValue: parsedResponse?.returnValue,
     };

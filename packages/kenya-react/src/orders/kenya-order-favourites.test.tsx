@@ -17,6 +17,7 @@ import {
   removeKenyaOrderFavourite,
 } from './kenya-order-favourites';
 import { KenyaOrderEntry } from './KenyaOrderEntry';
+import { vi } from 'vitest';
 
 const amoxicillin = { system: KenyaHealthProductSystem, code: 'GE10160', display: 'Amoxicillin 500 mg Oral Capsule' };
 const amoxFavourite: KenyaOrderFavourite = {
@@ -73,19 +74,19 @@ describe('KenyaOrderEntry favourites', () => {
         code: { coding: [{ system: KenyaUserPreferenceSystem, code: KenyaOrderFavouritesCode }] },
         author: createReference(
           medplum.getProfile() as NonNullable<ReturnType<MockClient['getProfile']>>
-        ) as Basic['author'],
+        ),
         extension: [{ url: KenyaOrderFavouritesExtension, valueString: JSON.stringify([amoxFavourite]) }],
       });
     }
     const realGet = medplum.get.bind(medplum);
-    jest
+    vi
       .spyOn(medplum, 'get')
       .mockImplementation(((url: string | URL, options?: RequestInit) =>
         url.toString().includes('$knhts-search')
           ? Promise.resolve({ resourceType: 'ValueSet', expansion: { contains: [amoxicillin] } } as ValueSet)
           : realGet(url, options)) as typeof medplum.get);
     const realPost = medplum.post.bind(medplum);
-    jest
+    vi
       .spyOn(medplum, 'post')
       .mockImplementation(((url: string | URL, body: unknown) =>
         url.toString().includes('$cds-check')

@@ -5,6 +5,7 @@ import { MockClient } from '@medplum/mock';
 import { within } from '@testing-library/react';
 import { act, fireEvent, renderWithMedplum, screen, waitFor } from '../test-utils/render';
 import { KenyaPrescriptionLookup } from './KenyaPrescriptionLookup';
+import { vi } from 'vitest';
 
 const prescription: MedicationRequest = {
   resourceType: 'MedicationRequest',
@@ -27,7 +28,7 @@ function lookupResult(extra: Parameters['parameter']): Parameters {
 
 async function findCode(medplum: MockClient, code: string): Promise<void> {
   await act(async () => {
-    renderWithMedplum(medplum, <KenyaPrescriptionLookup onDispensed={jest.fn()} />);
+    renderWithMedplum(medplum, <KenyaPrescriptionLookup onDispensed={vi.fn()} />);
   });
   fireEvent.change(screen.getByLabelText(/Prescription code/), { target: { value: code } });
   await act(async () => {
@@ -38,7 +39,7 @@ async function findCode(medplum: MockClient, code: string): Promise<void> {
 describe('KenyaPrescriptionLookup', () => {
   test('refuses something that is not a prescription code, without asking the server', async () => {
     const medplum = new MockClient();
-    const get = jest.spyOn(medplum, 'get');
+    const get = vi.spyOn(medplum, 'get');
     await findCode(medplum, 'hello');
     expect(await screen.findByText(/That is not a prescription code/)).toBeInTheDocument();
     expect(get).not.toHaveBeenCalled();
@@ -46,7 +47,7 @@ describe('KenyaPrescriptionLookup', () => {
 
   test('finds a prescription, then dispenses part of it', async () => {
     const medplum = new MockClient();
-    jest.spyOn(medplum, 'get').mockResolvedValue(
+    vi.spyOn(medplum, 'get').mockResolvedValue(
       lookupResult([
         { name: 'state', valueCode: 'valid' },
         { name: 'prescribed', valueDecimal: 21 },
@@ -54,7 +55,7 @@ describe('KenyaPrescriptionLookup', () => {
         { name: 'remaining', valueDecimal: 21 },
       ])
     );
-    const post = jest.spyOn(medplum, 'post').mockResolvedValue({
+    const post = vi.spyOn(medplum, 'post').mockResolvedValue({
       resourceType: 'Parameters',
       parameter: [
         { name: 'state', valueCode: 'valid' },
@@ -93,7 +94,7 @@ describe('KenyaPrescriptionLookup', () => {
 
   test('an expired prescription shows why, and cannot be dispensed', async () => {
     const medplum = new MockClient();
-    jest.spyOn(medplum, 'get').mockResolvedValue(
+    vi.spyOn(medplum, 'get').mockResolvedValue(
       lookupResult([
         { name: 'state', valueCode: 'expired' },
         { name: 'reason', valueString: 'This prescription expired on 2026-10-01' },
@@ -107,7 +108,7 @@ describe('KenyaPrescriptionLookup', () => {
 
   test('a code from another facility is not found', async () => {
     const medplum = new MockClient();
-    jest.spyOn(medplum, 'get').mockRejectedValue(new Error('Not found'));
+    vi.spyOn(medplum, 'get').mockRejectedValue(new Error('Not found'));
     await findCode(medplum, 'RX-7KQ2-M9XD-3T');
     expect(await screen.findByText('No prescription with that code in this facility.')).toBeInTheDocument();
   });

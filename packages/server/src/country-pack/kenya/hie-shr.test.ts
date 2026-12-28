@@ -9,12 +9,14 @@ import {
   requestKenyaShrConsent,
   submitKenyaShrBundle,
 } from './hie-shr';
+import type { Mock } from 'vitest';
+import { vi } from 'vitest';
 
-jest.mock('node-fetch');
+vi.mock('node-fetch');
 
 const Base = 'https://hie.example/api/v1';
 const credentials: KenyaAfyaLinkCredentials = { baseUrl: Base, clientId: 'id', clientSecret: 'secret' };
-const mockFetch = fetch as unknown as jest.Mock;
+const mockFetch = fetch as unknown as Mock;
 
 function mockHie(body: unknown): void {
   const res = (b: unknown): Record<string, unknown> => ({ ok: true, status: 200, text: async () => JSON.stringify(b) });

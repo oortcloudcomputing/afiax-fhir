@@ -64,12 +64,13 @@ describe('OrderLabsPage', () => {
           value: 'HG123',
         },
       ],
-    } as LabOrganization;
+    };
 
     mockLabOrderReturn = {
       state: {
         performingLab: undefined,
         performingLabAccountNumber: undefined,
+        performingLabPhysicianAccountNumber: undefined,
         selectedTests: [],
         testMetadata: {},
         diagnoses: [],
@@ -97,6 +98,7 @@ describe('OrderLabsPage', () => {
       searchAvailableTests: vi.fn().mockResolvedValue([mockTest]),
       setPerformingLab: vi.fn(),
       setPerformingLabAccountNumber: vi.fn(),
+      setPerformingLabPhysicianAccountNumber: vi.fn(),
       addTest: vi.fn(),
       removeTest: vi.fn(),
       setTests: vi.fn(),
@@ -169,7 +171,7 @@ describe('OrderLabsPage', () => {
     mockLabOrderReturn.state.performingLab = {
       resourceType: 'Organization',
       id: 'lab-123',
-    } as LabOrganization;
+    };
     vi.mocked(useHealthGorillaLabOrder).mockReturnValue(mockLabOrderReturn);
 
     await act(async () => setup({ patientId: 'patient-123' }));

@@ -496,7 +496,7 @@ async function createPaymentNotice(
         ? [{ system: opts.identifierSystem, value: opts.identifierValue }]
         : []),
     ],
-  }) as Promise<PaymentNotice & { id: string }>;
+  });
 }
 
 async function resolvePatientName(ctx: AuthenticatedRequestContext, claim: Claim & { id: string }): Promise<string> {
@@ -505,7 +505,7 @@ async function resolvePatientName(ctx: AuthenticatedRequestContext, claim: Claim
   }
   try {
     const patient = await ctx.systemRepo.readReference<Patient>(claim.patient);
-    const erpExtSnapshot = getKenyaErpNextPatientSnapshot(patient as Patient);
+    const erpExtSnapshot = getKenyaErpNextPatientSnapshot(patient);
     if (erpExtSnapshot?.customerName) {
       return erpExtSnapshot.customerName;
     }
@@ -554,7 +554,7 @@ async function writeAuditEvent(
   const auditEvent = createAuditEvent(
     RestfulOperationType,
     OperationInteraction,
-    ctx.project.id,
+    ctx.project,
     ctx.profile,
     undefined,
     outcome,

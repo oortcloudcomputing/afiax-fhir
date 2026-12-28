@@ -5,6 +5,7 @@ import type { Parameters, Patient } from '@medplum/fhirtypes';
 import { MockClient } from '@medplum/mock';
 import { act, fireEvent, renderWithMedplum, screen, waitFor } from '../test-utils/render';
 import { KenyaPatientWizard } from './KenyaPatientWizard';
+import { vi } from 'vitest';
 
 function registryFound(): Parameters {
   return {
@@ -31,13 +32,13 @@ describe('KenyaPatientWizard', () => {
   test('registers a person found in the DHA Client Registry', async () => {
     const medplum = new MockClient();
     const realPost = medplum.post.bind(medplum);
-    const postSpy = jest.spyOn(medplum, 'post').mockImplementation(((url: string | URL, body: unknown) => {
+    const postSpy = vi.spyOn(medplum, 'post').mockImplementation(((url: string | URL, body: unknown) => {
       if (url.toString().includes('$kenya-registry-lookup')) {
         return Promise.resolve(registryFound());
       }
       return realPost(url, body);
     }) as typeof medplum.post);
-    const onRegistered = jest.fn();
+    const onRegistered = vi.fn();
 
     await act(async () => {
       renderWithMedplum(medplum, <KenyaPatientWizard onRegistered={onRegistered} />);
@@ -79,13 +80,13 @@ describe('KenyaPatientWizard', () => {
   test('without onRegistered it opens the new patient', async () => {
     const medplum = new MockClient();
     const realPost = medplum.post.bind(medplum);
-    jest
+    vi
       .spyOn(medplum, 'post')
       .mockImplementation(((url: string | URL, body: unknown) =>
         url.toString().includes('$kenya-registry-lookup')
           ? Promise.resolve(registryFound())
           : realPost(url, body)) as typeof medplum.post);
-    const navigate = jest.fn();
+    const navigate = vi.fn();
 
     await act(async () => {
       renderWithMedplum(medplum, <KenyaPatientWizard />, navigate);

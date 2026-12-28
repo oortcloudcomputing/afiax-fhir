@@ -1,11 +1,13 @@
 // SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
 // SPDX-License-Identifier: Apache-2.0
-import type { Attributes, Counter, Gauge, Histogram, Meter, MetricOptions } from '@opentelemetry/api';
+import type { Attributes, Counter, Gauge, Histogram, Meter, MetricOptions, UpDownCounter } from '@opentelemetry/api';
 import { metrics } from '@opentelemetry/api';
 import type { Queue } from 'bullmq';
 import os from 'node:os';
 import v8 from 'node:v8';
+import type { WorkerName } from '../config/types';
 import { DatabaseMode, getDatabasePool } from '../database';
+import { getAllShards } from '../fhir/sharding';
 import { heartbeat } from '../heartbeat';
 import { getBatchQueue } from '../workers/batch';
 import { getCronQueue } from '../workers/cron';
@@ -13,22 +15,34 @@ import { getDownloadQueue } from '../workers/download';
 import { getSetAccountsQueue } from '../workers/set-accounts';
 import { getSubscriptionQueue } from '../workers/subscription';
 
-let queueEntries: [string, Queue][] | undefined;
-function getQueueEntries(): [string, Queue][] {
-  if (!queueEntries) {
-    if (!(getSubscriptionQueue() && getCronQueue() && getDownloadQueue() && getBatchQueue() && getSetAccountsQueue())) {
-      throw new Error('Queues not initialized');
-    }
-    queueEntries = [
-      ['subscription', getSubscriptionQueue() as Queue],
-      ['cron', getCronQueue() as Queue],
-      ['download', getDownloadQueue() as Queue],
-      ['batch', getBatchQueue() as Queue],
-      ['set-accounts', getSetAccountsQueue() as Queue],
-    ];
-  }
-  return queueEntries;
+/**
+ * Metrics recorded once per queue.
+ *
+ * `waitingCount`, `delayedCount` and `activeCount` are gauges the heartbeat reads out of Redis, so
+ * they describe the streams backing the queue as the whole cluster sees them -- the metrics for
+ * backlog and saturation. `inFlightJobs` (an UpDownCounter moved up as a job starts and down as it
+ * settles) and `jobsCompleted` (incremented when a processor returns without throwing) are maintained
+ * by the worker itself and describe a single host, which is what makes per-host throughput derivable
+ * from them.
+ *
+ * The two groups are not expected to agree: `activeCount` includes jobs leased by a host that has
+ * since died and whose lock has not yet expired, and `jobsCompleted` is a BullMQ-level signal, so a
+ * processor that handles a failure internally and returns normally still counts as completed.
+ */
+export type QueueMetric = 'waitingCount' | 'delayedCount' | 'activeCount' | 'inFlightJobs' | 'jobsCompleted';
+
+export function getQueueMetricName(queueName: WorkerName, metric: QueueMetric): string {
+  return `medplum.${queueName}.${metric}`;
 }
+
+// Wrapped so each call goes through the module export, which tests replace with spies.
+const queueGetters: [WorkerName, () => Queue | undefined][] = [
+  ['subscription', () => getSubscriptionQueue()],
+  ['cron', () => getCronQueue()],
+  ['download', () => getDownloadQueue()],
+  ['batch', () => getBatchQueue()],
+  ['set-accounts', () => getSetAccountsQueue()],
+];
 
 // This file includes OpenTelemetry helpers.
 // Note that this file is related but separate from the OpenTelemetry initialization code in instrumentation.ts.
@@ -36,13 +50,14 @@ function getQueueEntries(): [string, Queue][] {
 // This file is used to record metrics.
 
 const hostname = os.hostname();
-const BASE_METRIC_OPTIONS = { attributes: { hostname } } satisfies RecordMetricOptions;
+export const BASE_METRIC_OPTIONS = { attributes: { hostname } } satisfies RecordMetricOptions;
 let otelHeartbeatListener: (() => Promise<void>) | undefined;
 
 let meter: Meter | undefined = undefined;
 const counters = new Map<string, Counter>();
 const histograms = new Map<string, Histogram>();
 const gauges = new Map<string, Gauge>();
+const upDownCounters = new Map<string, UpDownCounter>();
 
 export type RecordMetricOptions = {
   attributes?: Attributes;
@@ -105,6 +120,23 @@ export function setGauge(name: string, value: number, options?: RecordMetricOpti
   return true;
 }
 
+export function getUpDownCounter(name: string, options?: MetricOptions): UpDownCounter {
+  let result = upDownCounters.get(name);
+  if (!result) {
+    result = getMeter().createUpDownCounter(name, options);
+    upDownCounters.set(name, result);
+  }
+  return result;
+}
+
+export function addToUpDownCounter(name: string, delta: number, options?: RecordMetricOptions): boolean {
+  if (!isOtelMetricsEnabled()) {
+    return false;
+  }
+  getUpDownCounter(name, options?.options).add(delta, options?.attributes);
+  return true;
+}
+
 function isOtelMetricsEnabled(): boolean {
   return !!process.env.OTLP_METRICS_ENDPOINT;
 }
@@ -113,28 +145,24 @@ export function initOtelHeartbeat(): void {
   if (otelHeartbeatListener) {
     return;
   }
+  // Workers initialize every queue before the heartbeat starts, so a missing one here is a wiring bug.
+  let missingQueues: WorkerName[] | undefined;
+  for (const [queueName, getQueue] of queueGetters) {
+    if (!getQueue()) {
+      missingQueues ??= [];
+      missingQueues.push(queueName);
+    }
+  }
+  if (missingQueues) {
+    throw new Error(`Queues not initialized: ${missingQueues.join(', ')}`);
+  }
+  const shardIdsToCheck: string[] = [];
+  for (const shardConfig of getAllShards()) {
+    shardIdsToCheck.push(shardConfig.id);
+  }
   otelHeartbeatListener = async () => {
-    const writerPool = getDatabasePool(DatabaseMode.WRITER);
-    const readerPool = getDatabasePool(DatabaseMode.READER);
-
-    setGauge('medplum.db.idleConnections', writerPool.idleCount, {
-      ...BASE_METRIC_OPTIONS,
-      attributes: { ...BASE_METRIC_OPTIONS.attributes, dbInstanceType: 'writer' },
-    });
-    setGauge('medplum.db.queriesAwaitingClient', writerPool.waitingCount, {
-      ...BASE_METRIC_OPTIONS,
-      attributes: { ...BASE_METRIC_OPTIONS.attributes, dbInstanceType: 'writer' },
-    });
-
-    if (writerPool !== readerPool) {
-      setGauge('medplum.db.idleConnections', readerPool.idleCount, {
-        ...BASE_METRIC_OPTIONS,
-        attributes: { ...BASE_METRIC_OPTIONS.attributes, dbInstanceType: 'reader' },
-      });
-      setGauge('medplum.db.queriesAwaitingClient', readerPool.waitingCount, {
-        ...BASE_METRIC_OPTIONS,
-        attributes: { ...BASE_METRIC_OPTIONS.attributes, dbInstanceType: 'reader' },
-      });
+    for (const shardId of shardIdsToCheck) {
+      recordShardMetrics(shardId);
     }
 
     const heapStats = v8.getHeapStatistics();
@@ -152,22 +180,57 @@ export function initOtelHeartbeat(): void {
       BASE_METRIC_OPTIONS
     );
 
-    for (const [queueName, queue] of getQueueEntries()) {
+    // Workers can close before the heartbeat is cleaned up, leaving queues unset
+    for (const [queueName, getQueue] of queueGetters) {
+      const queue = getQueue();
       if (queue) {
-        setGauge(`medplum.${queueName}.waitingCount`, await queue.getWaitingCount());
-        setGauge(`medplum.${queueName}.delayedCount`, await queue.getDelayedCount());
+        setGauge(getQueueMetricName(queueName, 'waitingCount'), await queue.getWaitingCount());
+        setGauge(getQueueMetricName(queueName, 'delayedCount'), await queue.getDelayedCount());
+        setGauge(getQueueMetricName(queueName, 'activeCount'), await queue.getActiveCount());
       }
     }
   };
   heartbeat.addEventListener('heartbeat', otelHeartbeatListener);
 }
 
+function recordShardMetrics(shardId: string): void {
+  const writerPool = getDatabasePool(DatabaseMode.WRITER, shardId);
+  const readerPool = getDatabasePool(DatabaseMode.READER, shardId);
+
+  const writerAttrs = { ...BASE_METRIC_OPTIONS.attributes, shardId, dbInstanceType: 'writer' };
+  setGauge('medplum.db.totalConnections', writerPool.totalCount, {
+    ...BASE_METRIC_OPTIONS,
+    attributes: writerAttrs,
+  });
+  setGauge('medplum.db.idleConnections', writerPool.idleCount, {
+    ...BASE_METRIC_OPTIONS,
+    attributes: writerAttrs,
+  });
+  setGauge('medplum.db.queriesAwaitingClient', writerPool.waitingCount, {
+    ...BASE_METRIC_OPTIONS,
+    attributes: writerAttrs,
+  });
+
+  if (writerPool !== readerPool) {
+    const readerAttrs = { ...BASE_METRIC_OPTIONS.attributes, shardId, dbInstanceType: 'reader' };
+    setGauge('medplum.db.totalConnections', readerPool.totalCount, {
+      ...BASE_METRIC_OPTIONS,
+      attributes: readerAttrs,
+    });
+    setGauge('medplum.db.idleConnections', readerPool.idleCount, {
+      ...BASE_METRIC_OPTIONS,
+      attributes: readerAttrs,
+    });
+    setGauge('medplum.db.queriesAwaitingClient', readerPool.waitingCount, {
+      ...BASE_METRIC_OPTIONS,
+      attributes: readerAttrs,
+    });
+  }
+}
+
 export function cleanupOtelHeartbeat(): void {
   if (otelHeartbeatListener) {
     heartbeat.removeEventListener('heartbeat', otelHeartbeatListener);
     otelHeartbeatListener = undefined;
-  }
-  if (queueEntries) {
-    queueEntries = undefined;
   }
 }

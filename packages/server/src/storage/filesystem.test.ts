@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { ContentType } from '@medplum/core';
 import type { Binary } from '@medplum/fhirtypes';
-import type { Request } from 'express';
 import { Readable } from 'stream';
 import { loadTestConfig } from '../config/loader';
 import { streamToString } from '../test.setup';
@@ -38,7 +37,7 @@ describe('FileSystemStorage', () => {
     req.push('foo');
     req.push(null);
     (req as any).headers = {};
-    await storage.writeBinary(binary, 'test.txt', ContentType.TEXT, req as Request);
+    await storage.writeBinary(binary, 'test.txt', ContentType.TEXT, req);
 
     // Request the binary
     const stream = await storage.readBinary(binary);
@@ -47,6 +46,25 @@ describe('FileSystemStorage', () => {
     // Verify that the file matches the expected contents
     const content = await streamToString(stream);
     expect(content).toStrictEqual('foo');
+  });
+
+  test('deleteFile removes a file and is idempotent', async () => {
+    initBinaryStorage('file:binary');
+    const storage = getBinaryStorage();
+
+    const key = 'system/async-batch/delete-test/state.json';
+    await storage.writeFile(key, ContentType.JSON, '{"hello":"world"}');
+
+    // The file can be read back before deletion.
+    const stream = await storage.readFile(key);
+    expect(await streamToString(stream)).toStrictEqual('{"hello":"world"}');
+
+    // After deletion, reading throws.
+    await storage.deleteFile(key);
+    await expect(storage.readFile(key)).rejects.toThrow('File not found');
+
+    // Deleting a missing key is a no-op (idempotent).
+    await expect(storage.deleteFile(key)).resolves.toBeUndefined();
   });
 
   test('Should throw an error when file is not found in readBinary()', async () => {
@@ -65,5 +83,24 @@ describe('FileSystemStorage', () => {
     } as Binary;
 
     await expect(storage.readBinary(binary)).rejects.toThrow('File not found');
+  });
+
+  test('Should throw an error when the key is outside of the base directory', async () => {
+    initBinaryStorage('file:binary');
+
+    const storage = getBinaryStorage();
+
+    const binary = {
+      resourceType: 'Binary',
+      id: '..',
+      meta: {
+        versionId: 'package.json',
+      },
+    } as Binary;
+
+    await expect(storage.readBinary(binary)).rejects.toThrow('Invalid storage key');
+    await expect(storage.writeFile('../outside.txt', ContentType.TEXT, 'foo')).rejects.toThrow('Invalid storage key');
+    await expect(storage.copyFile('binary/123/456', '../outside.txt')).rejects.toThrow('Invalid storage key');
+    await expect(storage.deleteFile('../outside.txt')).rejects.toThrow('Invalid storage key');
   });
 });

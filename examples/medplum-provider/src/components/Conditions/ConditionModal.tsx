@@ -8,7 +8,7 @@ import {
   HTTP_HL7_ORG,
   HTTP_TERMINOLOGY_HL7_ORG,
 } from '@medplum/core';
-import type { CodeableConcept, Coding, Condition, Encounter, Patient, Reference } from '@medplum/fhirtypes';
+import type { CodeableConcept, Coding, Condition, Encounter, Patient } from '@medplum/fhirtypes';
 import { buildKenyaDiagnosis, KenyaDiagnosisCertainties, KnhtsCodeInput } from '@medplum/kenya-react';
 import { CodeableConceptInput, Form, SubmitButton, useMedplum } from '@medplum/react';
 import type { JSX } from 'react';
@@ -119,7 +119,7 @@ function KenyaConditionForm(props: ConditionDialogProps): JSX.Element {
         verification: certainty,
         clinicalStatus,
         onset,
-        recorder: profile ? (createReference(profile) as Reference) : undefined,
+        recorder: profile ? (createReference(profile)) : undefined,
       })
     );
   }, [medplum, patient, encounter, code, certainty, clinicalStatus, onset, onSubmit]);

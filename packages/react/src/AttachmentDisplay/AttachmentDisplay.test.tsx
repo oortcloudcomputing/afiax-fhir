@@ -29,10 +29,10 @@ const medplum = new MedplumClient({
   fetch: mockFetch,
 });
 
-async function setup(args?: AttachmentDisplayProps): Promise<void> {
+async function setup(args?: AttachmentDisplayProps, client = medplum): Promise<void> {
   await act(async () => {
     render(
-      <MedplumProvider medplum={medplum}>
+      <MedplumProvider medplum={client}>
         <AttachmentDisplay {...args} />
       </MedplumProvider>
     );
@@ -41,7 +41,7 @@ async function setup(args?: AttachmentDisplayProps): Promise<void> {
 
 describe('AttachmentDisplay', () => {
   beforeAll(async () => {
-    global.URL.createObjectURL = jest.fn(() => 'details');
+    global.URL.createObjectURL = vi.fn(() => 'details');
   });
 
   test('Renders empty', async () => {
@@ -55,7 +55,47 @@ describe('AttachmentDisplay', () => {
         url: 'https://example.com/test.jpg',
       },
     });
-    expect(await screen.findByTestId('attachment-image')).toBeInTheDocument();
+    expect(await screen.findByTestId('attachment-image')).toHaveAttribute('src', 'https://example.com/test.jpg');
+  });
+
+  test('Renders image with inline data', async () => {
+    await setup({
+      value: {
+        contentType: 'image/png',
+        data: 'aW1hZ2UtZGF0YQ==',
+        title: 'scan.png',
+      },
+    });
+    expect(await screen.findByTestId('attachment-image')).toHaveAttribute(
+      'src',
+      'data:image/png;base64,aW1hZ2UtZGF0YQ=='
+    );
+    expect(screen.getByText('scan.png')).toBeInTheDocument();
+  });
+
+  test('Renders iframe with inline data', async () => {
+    await setup({
+      value: {
+        contentType: 'application/pdf',
+        data: 'cGRmLWRhdGE=',
+      },
+    });
+    expect(await screen.findByTestId('attachment-iframe')).toBeInTheDocument();
+    expect(screen.getByTitle('Attachment')).toHaveAttribute(
+      'src',
+      'data:application/pdf;base64,cGRmLWRhdGE=#navpanes=0'
+    );
+  });
+
+  test('Prefers URL over inline data', async () => {
+    await setup({
+      value: {
+        contentType: 'image/jpeg',
+        data: 'aW5saW5lLWRhdGE=',
+        url: 'https://example.com/test.jpg',
+      },
+    });
+    expect(await screen.findByTestId('attachment-image')).toHaveAttribute('src', 'https://example.com/test.jpg');
   });
 
   test('Renders video', async () => {
@@ -68,6 +108,26 @@ describe('AttachmentDisplay', () => {
     expect(await screen.findByTestId('attachment-video')).toBeInTheDocument();
   });
 
+  test('Renders audio', async () => {
+    await setup({
+      value: {
+        contentType: 'audio/mpeg',
+        url: 'https://example.com/test.mp3',
+      },
+    });
+    expect(await screen.findByTestId('attachment-audio')).toBeInTheDocument();
+  });
+
+  test('Renders audio with inline data', async () => {
+    await setup({
+      value: {
+        contentType: 'audio/wav',
+        data: 'YXVkaW8tZGF0YQ==',
+      },
+    });
+    expect(await screen.findByTestId('attachment-audio')).toBeInTheDocument();
+  });
+
   test('Renders PDF', async () => {
     await setup({
       value: {
@@ -77,6 +137,24 @@ describe('AttachmentDisplay', () => {
     });
     expect(await screen.findByTestId('attachment-iframe')).toBeInTheDocument();
     expect(screen.getByText('Download')).toBeInTheDocument();
+  });
+
+  test.each(['/Patient/123', `${window.location.origin}/Patient/123`, 'javascript:void(0)', 'JAVASCRIPT:void(0)'])(
+    'Ignores URL %s',
+    async (url) => {
+      await setup({ value: { contentType: 'text/plain', url } });
+      expect(screen.queryByTestId('attachment-display')).not.toBeInTheDocument();
+    }
+  );
+
+  test('Same-origin storage URLs', async () => {
+    const client = new MedplumClient({ baseUrl: `${window.location.origin}/api/`, fetch: mockFetch });
+    await setup({ value: { contentType: 'text/plain', url: '/api/storage/123', title: 'a' } }, client);
+    expect(screen.getByText('a')).toHaveAttribute('href', `${window.location.origin}/api/storage/123`);
+    await setup({ value: { contentType: 'text/plain', url: '/api/../smart', title: 'b' } }, client);
+    expect(screen.queryByText('b')).not.toBeInTheDocument();
+    await setup({ value: { contentType: 'text/plain', url: '/api/oauth2/authorize', title: 'c' } }, client);
+    expect(screen.queryByText('c')).not.toBeInTheDocument();
   });
 
   test('Renders plain text', async () => {

@@ -67,7 +67,7 @@ async function note(
   text: string,
   encounter?: WithId<Encounter>
 ): Promise<void> {
-  await getProjectSystemRepo(project).updateResource<Communication>({
+  await (await getProjectSystemRepo(project)).updateResource<Communication>({
     ...communication,
     ...(encounter ? { encounter: createReference(encounter) } : {}),
     note: [...(communication.note ?? []), { time: new Date().toISOString(), text }],
@@ -86,7 +86,7 @@ export async function processKenyaHieCallback(
   callback: KenyaHieCallback,
   communication: WithId<Communication>
 ): Promise<void> {
-  const repo = getProjectSystemRepo(project);
+  const repo = await getProjectSystemRepo(project);
   const token = callback.consentToken;
   if (!token) {
     await note(project, communication, 'No consent token in the callback: not linked to an encounter.');
@@ -205,7 +205,7 @@ export async function kenyaHieCallbackHandler(req: Request, res: Response): Prom
     return;
   }
 
-  const repo = getProjectSystemRepo(project);
+  const repo = await getProjectSystemRepo(project);
   const key = getKenyaHieCallbackEventKey(callback);
   const existing = await repo.searchOne<Communication>({
     resourceType: 'Communication',

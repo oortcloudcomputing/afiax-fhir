@@ -119,14 +119,10 @@ export async function checkKenyaShaPreauthorizationStatus(
 
     let savedClaimResponse: ClaimResponse & { id: string };
     if (existing?.id) {
-      savedClaimResponse = (await ctx.systemRepo.updateResource<ClaimResponse>(nextClaimResponse)) as ClaimResponse & {
-        id: string;
-      };
+      savedClaimResponse = (await ctx.systemRepo.updateResource<ClaimResponse>(nextClaimResponse));
     } else {
       delete (nextClaimResponse as { id?: string }).id;
-      savedClaimResponse = (await ctx.systemRepo.createResource<ClaimResponse>(nextClaimResponse)) as ClaimResponse & {
-        id: string;
-      };
+      savedClaimResponse = (await ctx.systemRepo.createResource<ClaimResponse>(nextClaimResponse));
     }
 
     if (status === 'approved') {

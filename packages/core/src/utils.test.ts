@@ -4,13 +4,18 @@ import type {
   Attachment,
   Bundle,
   CodeableConcept,
+  Coding,
+  DetectedIssue,
   DeviceDeviceName,
   Observation,
   ObservationDefinition,
   Patient,
   Resource,
+  Slot,
   User,
 } from '@medplum/fhirtypes';
+import { vi } from 'vitest';
+import { HL7_V2_0203 } from './constants';
 import { ContentType } from './contenttype';
 import { OperationOutcomeError } from './outcomes';
 import { PropertyType } from './types';
@@ -19,10 +24,15 @@ import {
   addProfileToResource,
   arrayBufferToBase64,
   arrayBufferToHex,
+  assertNever,
   calculateAge,
   calculateAgeString,
   capitalize,
+  codeableConceptMatchesToken,
+  codingMatchesToken,
   concatUrls,
+  countBy,
+  countWhere,
   createReference,
   deepClone,
   deepEquals,
@@ -39,8 +49,10 @@ import {
   getDateProperty,
   getDisplayString,
   getExtension,
+  getExtensions,
   getExtensionValue,
   getIdentifier,
+  getIdentifierByType,
   getImageSrc,
   getPathDifference,
   getQueryString,
@@ -57,6 +69,8 @@ import {
   isValidHostname,
   lazy,
   mapByIdentifier,
+  MRN_IDENTIFIER_TYPE,
+  NOOP,
   parseReference,
   preciseEquals,
   preciseGreaterThan,
@@ -72,7 +86,9 @@ import {
   sortStringArray,
   splitN,
   stringify,
+  sumBy,
   trimTrailingEmptyElements,
+  tryParseReference,
 } from './utils';
 
 if (typeof btoa === 'undefined') {
@@ -114,6 +130,17 @@ describe('Core Utils', () => {
     expect(getReferenceString({ reference: 'Patient/123' })).toBe('Patient/123');
   });
 
+  test('getReferenceString and createReference with a resource that has a reference element', () => {
+    const detectedIssue: DetectedIssue = {
+      resourceType: 'DetectedIssue',
+      id: 'abc',
+      status: 'final',
+      reference: 'https://example.com/x',
+    };
+    expect(getReferenceString(detectedIssue)).toBe('DetectedIssue/abc');
+    expect(createReference(detectedIssue)).toMatchObject({ reference: 'DetectedIssue/abc' });
+  });
+
   test('resolveId', () => {
     expect(resolveId(undefined)).toBeUndefined();
     expect(resolveId({})).toBeUndefined();
@@ -122,19 +149,33 @@ describe('Core Utils', () => {
     expect(resolveId({ reference: 'Patient/123' })).toBe('123');
   });
 
-  test('parseReference', () => {
+  test('parseReference and tryParseReference', () => {
     expect(() => parseReference(undefined)).toThrow(OperationOutcomeError);
-    expect(() => parseReference({})).toThrow(OperationOutcomeError);
-    expect(() => parseReference({ id: '123' })).toThrow(OperationOutcomeError);
-    expect(() => parseReference({ reference: 'Patient' })).toThrow(OperationOutcomeError);
-    expect(() => parseReference({ reference: '/' })).toThrow(OperationOutcomeError);
-    expect(() => parseReference({ reference: 'Patient/' })).toThrow(OperationOutcomeError);
-    expect(parseReference({ reference: 'Patient/123' })).toStrictEqual(['Patient', '123']);
+    expect(tryParseReference(undefined)).toBeUndefined();
 
-    // Destructuring test
-    const [resourceType, id] = parseReference({ reference: 'Patient/123' });
-    expect(resourceType).toStrictEqual('Patient');
-    expect(id).toStrictEqual('123');
+    expect(() => parseReference({})).toThrow(OperationOutcomeError);
+    expect(tryParseReference({})).toBeUndefined();
+
+    expect(() => parseReference({ id: '123' })).toThrow(OperationOutcomeError);
+    expect(tryParseReference({ id: '123' })).toBeUndefined();
+
+    expect(() => parseReference({ reference: 'Patient' })).toThrow(OperationOutcomeError);
+    expect(tryParseReference({ reference: 'Patient' })).toBeUndefined();
+
+    expect(() => parseReference({ reference: '/' })).toThrow(OperationOutcomeError);
+    expect(tryParseReference({ reference: '/' })).toBeUndefined();
+
+    expect(() => parseReference({ reference: 'Patient/' })).toThrow(OperationOutcomeError);
+    expect(tryParseReference({ reference: 'Patient/' })).toBeUndefined();
+
+    expect(() => parseReference({ reference: '#contained' })).toThrow(OperationOutcomeError);
+    expect(tryParseReference({ reference: '#contained' })).toBeUndefined();
+
+    expect(parseReference({ reference: 'Patient/123' })).toStrictEqual(['Patient', '123']);
+    expect(tryParseReference({ reference: 'Patient/123' })).toStrictEqual(['Patient', '123']);
+
+    expect(parseReference({ reference: 'Patient/123/_history/1' })).toStrictEqual(['Patient', '123']);
+    expect(tryParseReference({ reference: 'Patient/123/_history/1' })).toStrictEqual(['Patient', '123']);
   });
 
   test('isProfileResource', () => {
@@ -215,7 +256,65 @@ describe('Core Utils', () => {
         medicationCodeableConcept: { text: 'foo' },
       })
     ).toStrictEqual('foo');
+    expect(
+      getDisplayString({
+        resourceType: 'MedicationStatement',
+        status: 'active',
+        subject: { reference: 'Patient/123' },
+        medicationCodeableConcept: { coding: [{ display: 'Lisinopril 10 MG' }] },
+      })
+    ).toStrictEqual('Lisinopril 10 MG');
+    expect(
+      getDisplayString({
+        resourceType: 'DocumentReference',
+        status: 'current',
+        description: 'Patient-shared health summary',
+        content: [{ attachment: { contentType: 'application/pdf', data: '...' } }],
+      })
+    ).toStrictEqual('Patient-shared health summary');
+    expect(
+      getDisplayString({
+        resourceType: 'DocumentReference',
+        status: 'current',
+        type: { coding: [{ display: 'Patient summary Document' }] },
+        content: [{ attachment: { contentType: 'application/pdf', data: '...' } }],
+      })
+    ).toStrictEqual('Patient summary Document');
     expect(getDisplayString({ resourceType: 'PractitionerRole', code: [{ text: 'foo' }] })).toStrictEqual('foo');
+    expect(
+      getDisplayString({
+        resourceType: 'Appointment',
+        status: 'booked',
+        participant: [{ status: 'accepted' }],
+        serviceType: [{ text: 'Consultation' }],
+      })
+    ).toStrictEqual('Consultation');
+    expect(
+      getDisplayString({
+        resourceType: 'Appointment',
+        id: '123',
+        status: 'booked',
+        participant: [{ status: 'accepted' }],
+      })
+    ).toStrictEqual('Appointment/123');
+    expect(
+      getDisplayString({
+        resourceType: 'Slot',
+        id: '123',
+        status: 'free',
+        schedule: { reference: 'Schedule/123' },
+        start: '2021-06-01T12:00:00Z',
+        end: '2021-06-01T13:00:00Z',
+      })
+    ).toMatch(/2021.* - .*2021/);
+    expect(
+      getDisplayString({
+        resourceType: 'Slot',
+        id: '123',
+        status: 'free',
+        schedule: { reference: 'Schedule/123' },
+      } as Slot)
+    ).toStrictEqual('Slot/123');
     expect(
       getDisplayString({
         resourceType: 'Subscription',
@@ -279,6 +378,176 @@ describe('Core Utils', () => {
     expect(trimTrailingEmptyElements([1, 2, 3, null, undefined, ''])).toStrictEqual([1, 2, 3]);
     expect(trimTrailingEmptyElements([1, 2, 3, 0])).toStrictEqual([1, 2, 3, 0]);
     expect(trimTrailingEmptyElements([1, null, 2, null])).toStrictEqual([1, null, 2]);
+  });
+
+  test('getDisplayString for Coverage', () => {
+    const plan: CodeableConcept = { coding: [{ code: 'HIP' }], text: 'health insurance plan policy' };
+    expect(
+      getDisplayString({
+        resourceType: 'Coverage',
+        status: 'active',
+        beneficiary: { reference: 'Patient/123' },
+        payor: [{ reference: 'Organization/1' }, { reference: 'Organization/2', display: 'Medicare Part B' }],
+        type: plan,
+      })
+    ).toStrictEqual('Medicare Part B');
+    expect(
+      getDisplayString({
+        resourceType: 'Coverage',
+        status: 'active',
+        beneficiary: { reference: 'Patient/123' },
+        payor: [{ reference: 'Organization/1' }],
+        type: plan,
+      })
+    ).toStrictEqual('health insurance plan policy');
+    expect(
+      getDisplayString({
+        resourceType: 'Coverage',
+        status: 'active',
+        beneficiary: { reference: 'Patient/123' },
+        payor: [
+          { reference: 'Patient/123', display: 'John Smith' },
+          { type: 'RelatedPerson', display: 'Jane Smith' },
+          { reference: 'https://example.org/fhir/Patient/456', display: 'Jim Smith' },
+        ],
+        type: plan,
+      })
+    ).toStrictEqual('health insurance plan policy');
+    expect(
+      getDisplayString({
+        resourceType: 'Coverage',
+        id: '123',
+        status: 'active',
+        beneficiary: { reference: 'Patient/123' },
+        payor: [{ reference: 'Organization/1' }],
+      })
+    ).toStrictEqual('Coverage/123');
+  });
+
+  test('getDisplayString for Immunization', () => {
+    expect(
+      getDisplayString({
+        resourceType: 'Immunization',
+        status: 'completed',
+        patient: { reference: 'Patient/123' },
+        occurrenceDateTime: '2024-10-01',
+        vaccineCode: {
+          coding: [{ system: 'http://hl7.org/fhir/sid/cvx', code: '150', display: 'Influenza, injectable' }],
+        },
+      })
+    ).toStrictEqual('Influenza, injectable');
+    expect(
+      getDisplayString({
+        resourceType: 'Immunization',
+        id: '123',
+        status: 'completed',
+        patient: { reference: 'Patient/123' },
+        occurrenceDateTime: '2024-10-01',
+        vaccineCode: {},
+      })
+    ).toStrictEqual('Immunization/123');
+  });
+
+  test('getDisplayString for medications', () => {
+    const base = {
+      resourceType: 'MedicationRequest',
+      id: '123',
+      status: 'active',
+      intent: 'order',
+      subject: { reference: 'Patient/123' },
+    } as const;
+    expect(getDisplayString({ ...base, medicationCodeableConcept: { text: 'Lisinopril 10 MG' } })).toStrictEqual(
+      'Lisinopril 10 MG'
+    );
+    expect(
+      getDisplayString({ ...base, medicationReference: { reference: 'Medication/456', display: 'Metformin 500 MG' } })
+    ).toStrictEqual('Metformin 500 MG');
+    expect(
+      getDisplayString({
+        ...base,
+        contained: [{ resourceType: 'Medication', id: 'med1', code: { text: 'Atorvastatin 20 MG' } }],
+        medicationReference: { reference: '#med1' },
+      })
+    ).toStrictEqual('Atorvastatin 20 MG');
+    expect(
+      getDisplayString({
+        ...base,
+        contained: [{ resourceType: 'Medication', id: 'other', code: { text: 'Atorvastatin 20 MG' } }],
+        medicationReference: { reference: '#med1' },
+      })
+    ).toStrictEqual('MedicationRequest/123');
+    expect(getDisplayString({ ...base, medicationReference: { reference: 'Medication/456' } })).toStrictEqual(
+      'MedicationRequest/123'
+    );
+    expect(
+      getDisplayString({
+        resourceType: 'MedicationStatement',
+        status: 'active',
+        subject: { reference: 'Patient/123' },
+        contained: [
+          {
+            resourceType: 'Medication',
+            id: 'Medication-Tylenol-1',
+            code: {
+              text: 'Tylenol 650mg',
+              coding: [
+                {
+                  system: 'http://www.nlm.nih.gov/research/umls/rxnorm',
+                  code: '313782',
+                  display: 'Acetaminophen 325 MG Oral Tablet',
+                },
+              ],
+            },
+          },
+        ],
+        medicationReference: { reference: '#Medication-Tylenol-1' },
+      })
+    ).toStrictEqual('Tylenol 650mg');
+    expect(
+      getDisplayString({
+        resourceType: 'MedicationDispense',
+        status: 'completed',
+        medicationCodeableConcept: { text: 'Amoxicillin 500 MG' },
+      })
+    ).toStrictEqual('Amoxicillin 500 MG');
+    expect(
+      getDisplayString({
+        resourceType: 'MedicationAdministration',
+        status: 'completed',
+        subject: { reference: 'Patient/123' },
+        effectiveDateTime: '2024-10-01T08:00:00Z',
+        medicationReference: { reference: 'Medication/456', display: 'Ondansetron 4 MG' },
+      })
+    ).toStrictEqual('Ondansetron 4 MG');
+  });
+
+  test('getDisplayString with a missing resource', () => {
+    expect(getDisplayString(undefined)).toBe('');
+    expect(getDisplayString(null as unknown as Resource)).toBe('');
+  });
+
+  test('getDisplayString does not throw on malformed input', () => {
+    const malformed = [
+      { resourceType: 'Device', id: '123', deviceName: [null] },
+      { resourceType: 'Device', id: '123', deviceName: [{ name: 123 }] },
+      { resourceType: 'Patient', id: '123', name: [{ given: 5, prefix: {}, suffix: {} }] },
+      { resourceType: 'DocumentReference', id: '123', description: {} },
+      { resourceType: 'Subscription', id: '123', criteria: {} },
+      { resourceType: 'User', id: '123', email: {} },
+      { resourceType: 'Immunization', id: '123', vaccineCode: { coding: [null, {}] } },
+      { resourceType: 'Coverage', id: '123', payor: [null] },
+      { resourceType: 'Coverage', id: '123', payor: { display: 'Acme' } },
+      { resourceType: 'Coverage', id: '123', payor: [{ display: 123, reference: 456 }] },
+      { resourceType: 'Coverage', id: '123', type: { coding: { code: 'x' } } },
+      { resourceType: 'Immunization', id: '123', vaccineCode: { coding: 'x' } },
+      { resourceType: 'MedicationRequest', id: '123', medicationReference: { reference: 123 } },
+      { resourceType: 'MedicationRequest', id: '123', medicationReference: { display: { text: 'x' } } },
+      { resourceType: 'MedicationRequest', id: '123', medicationReference: { reference: '#med1' }, contained: [null] },
+      { resourceType: 'MedicationRequest', id: '123', medicationReference: { reference: '#med1' }, contained: {} },
+    ] as unknown as Resource[];
+    for (const resource of malformed) {
+      expect(getDisplayString(resource)).toStrictEqual(`${resource.resourceType}/123`);
+    }
   });
 
   test('getImageSrc', () => {
@@ -561,6 +830,105 @@ describe('Core Utils', () => {
     ).toBeUndefined();
   });
 
+  test('Get identifier by type', () => {
+    const type: Coding = { system: 'http://example.com/types', code: 'MR' };
+    const typed = (coding: Coding[] | undefined, value: string): Patient => ({
+      resourceType: 'Patient',
+      identifier: [{ type: { coding }, value }],
+    });
+
+    expect(getIdentifierByType({} as unknown as Resource, type)).toBeUndefined();
+    expect(getIdentifierByType({ identifier: null } as unknown as Resource, type)).toBeUndefined();
+    expect(getIdentifierByType({ identifier: undefined } as unknown as Resource, type)).toBeUndefined();
+    expect(getIdentifierByType({ identifier: [] } as unknown as Resource, type)).toBeUndefined();
+    expect(getIdentifierByType({ identifier: {} } as unknown as Resource, type)).toBeUndefined();
+
+    // Non-array identifier is normalized to an array
+    expect(
+      getIdentifierByType(
+        { resourceType: 'SpecimenDefinition', identifier: { type: { coding: [type] }, value: 'y' } },
+        type
+      )
+    ).toStrictEqual('y');
+
+    expect(getIdentifierByType(typed([type], 'y'), type)).toStrictEqual('y');
+    expect(getIdentifierByType(typed([{ system: type.system, code: 'DL' }], 'y'), type)).toBeUndefined();
+    expect(getIdentifierByType(typed(undefined, 'y'), type)).toBeUndefined();
+    expect(getIdentifierByType(typed([], 'y'), type)).toBeUndefined();
+
+    // Right code, different system: must not match
+    expect(getIdentifierByType(typed([{ system: 'http://example.com/other', code: 'MR' }], 'y'), type)).toBeUndefined();
+    expect(getIdentifierByType(typed([{ code: 'MR' }], 'y'), type)).toBeUndefined();
+
+    // Multiple codings from the same system: any of them can match
+    expect(getIdentifierByType(typed([{ system: type.system, code: 'DL' }, type], 'y'), type)).toStrictEqual('y');
+
+    // Identifier with no type at all
+    expect(
+      getIdentifierByType({ resourceType: 'Patient', identifier: [{ system: 'x', value: 'y' }] }, type)
+    ).toBeUndefined();
+
+    // A malformed type argument matches nothing
+    expect(getIdentifierByType(typed([type], 'y'), {})).toBeUndefined();
+    expect(getIdentifierByType(typed([type], 'y'), { code: 'MR' })).toBeUndefined();
+    expect(getIdentifierByType(typed([type], 'y'), { system: type.system })).toBeUndefined();
+
+    // Multiple identifiers, only the later one matches
+    expect(
+      getIdentifierByType(
+        {
+          resourceType: 'Patient',
+          identifier: [
+            { system: 'x', value: 'first' },
+            { type: { coding: [{ system: 'http://example.com/other', code: 'MR' }] }, value: 'second' },
+            { type: { coding: [type] }, value: 'third' },
+          ],
+        },
+        type
+      )
+    ).toStrictEqual('third');
+
+    // First match wins
+    expect(
+      getIdentifierByType(
+        {
+          resourceType: 'Patient',
+          identifier: [
+            { type: { coding: [type] }, value: 'first' },
+            { type: { coding: [type] }, value: 'second' },
+          ],
+        },
+        type
+      )
+    ).toStrictEqual('first');
+  });
+
+  test('Get identifier by type - MRN', () => {
+    const patient: Patient = {
+      resourceType: 'Patient',
+      identifier: [
+        {
+          system: 'http://hospital.example.com/ssn',
+          type: { coding: [{ system: HL7_V2_0203, code: 'SS' }] },
+          value: '999-99-9999',
+        },
+        {
+          system: 'http://hospital.example.com/mrn',
+          type: { coding: [{ system: HL7_V2_0203, code: 'MR' }], text: 'Medical Record Number' },
+          value: 'MRN-12345',
+        },
+      ],
+      name: [{ given: ['Alice'], family: 'Smith' }],
+    };
+
+    expect(getIdentifierByType(patient, MRN_IDENTIFIER_TYPE)).toStrictEqual('MRN-12345');
+    expect(getIdentifierByType({ resourceType: 'Patient' }, MRN_IDENTIFIER_TYPE)).toBeUndefined();
+    expect(MRN_IDENTIFIER_TYPE).toStrictEqual({
+      system: 'http://terminology.hl7.org/CodeSystem/v2-0203',
+      code: 'MR',
+    });
+  });
+
   test('Set identifier', () => {
     const r1: Patient = { resourceType: 'Patient' };
     setIdentifier(r1, 'x', 'y');
@@ -680,6 +1048,48 @@ describe('Core Utils', () => {
 
     expect(getExtension(resource, 'http://example.com')).toBe(resource.extension?.[0]);
     expect(getExtension(resource, 'http://example.com', 'key1')).toBe(resource.extension?.[0]?.extension?.[0]);
+  });
+
+  test('Get repeating extension objects', () => {
+    const resource: Patient = {
+      resourceType: 'Patient',
+      extension: [
+        { url: 'http://example.com/basic', valueString: 'abcde' },
+        {
+          url: 'http://example.com/complex',
+          extension: [
+            { url: 'key1', valueCode: 'foo' },
+            { url: 'key2', valueString: 'other' },
+            { url: 'key1', valueCode: 'bar' },
+          ],
+        },
+        {
+          url: 'http://example.com/complex',
+          extension: [{ url: 'key1', valueCode: 'baz' }],
+        },
+      ],
+    };
+
+    // Every match at one level.
+    expect(getExtensions(resource, 'http://example.com/complex')).toHaveLength(2);
+
+    // Repeats are gathered across every matching parent, not just the first. The getExtension call below is
+    // the deliberate contrast: given the same urls it reads one of the three, which is what this exists to fix.
+    expect(getExtensions(resource, ['http://example.com/complex', 'key1']).map((e) => e.valueCode)).toStrictEqual([
+      'foo',
+      'bar',
+      'baz',
+    ]);
+    expect(getExtension(resource, 'http://example.com/complex', 'key1')).toHaveProperty('valueCode', 'foo');
+
+    expect(getExtensions(resource, 'http://example.com/basic')).toStrictEqual([resource.extension?.[0]]);
+    expect(getExtensions(resource, 'http://example.com/missing')).toStrictEqual([]);
+    expect(getExtensions(resource, ['http://example.com/basic', 'nope'])).toStrictEqual([]);
+    // No URL to match, and inputs that hold no extensions at all.
+    expect(getExtensions(resource, [])).toStrictEqual([]);
+    expect(getExtensions(undefined, 'http://example.com/basic')).toStrictEqual([]);
+    const noExtensions: Patient = { resourceType: 'Patient' };
+    expect(getExtensions(noExtensions, 'http://example.com/basic')).toStrictEqual([]);
   });
 
   test('Stringify', () => {
@@ -876,6 +1286,51 @@ describe('Core Utils', () => {
     expect(findCodeBySystem(categories, 'x')).toStrictEqual('1');
     expect(findCodeBySystem(categories, 'y')).toStrictEqual('2');
     expect(findCodeBySystem(categories, 'z')).toStrictEqual(undefined);
+  });
+
+  test('codingMatchesToken', () => {
+    expect(codingMatchesToken({ code: 'hello' }, 'hello')).toStrictEqual(true);
+    expect(codingMatchesToken({ system: 'https://example.com/fhir', code: 'hello' }, 'hello')).toStrictEqual(true);
+
+    expect(codingMatchesToken({ code: 'hello' }, 'world')).toStrictEqual(false);
+    expect(codingMatchesToken({ system: 'https://example.com/fhir', code: 'hello' }, 'world')).toStrictEqual(false);
+
+    expect(codingMatchesToken({ code: 'hello' }, '|hello')).toStrictEqual(true);
+    expect(codingMatchesToken({ system: 'https://example.com/fhir', code: 'hello' }, '|hello')).toStrictEqual(false);
+
+    expect(codingMatchesToken({ code: 'hello' }, 'https://example.com/fhir|')).toStrictEqual(false);
+    expect(
+      codingMatchesToken({ system: 'https://example.com/fhir', code: 'hello' }, 'https://example.com/fhir|')
+    ).toStrictEqual(true);
+
+    expect(codingMatchesToken({ code: 'hello' }, 'https://example.com/fhir|hello')).toStrictEqual(false);
+    expect(
+      codingMatchesToken({ system: 'https://example.com/fhir', code: 'hello' }, 'https://example.com/fhir|hello')
+    ).toStrictEqual(true);
+  });
+
+  test('codeableConceptMatchesToken', () => {
+    // true when there is one coding that matches
+    expect(codeableConceptMatchesToken({ coding: [{ code: 'hello' }] }, 'hello')).toEqual(true);
+
+    // returns true when there are multiple codings and at least one matches
+    expect(codeableConceptMatchesToken({ coding: [{ code: 'different' }, { code: 'hello' }] }, 'hello')).toEqual(true);
+
+    // returns false when no coding matches
+    expect(
+      codeableConceptMatchesToken(
+        {
+          coding: [
+            { code: 'different' },
+            { code: 'hello' }, // not a match: no `system` component
+          ],
+        },
+        'https://example.com/fhir|hello'
+      )
+    ).toEqual(false);
+
+    // returns false when the concept has no codings
+    expect(codeableConceptMatchesToken({}, 'hello')).toEqual(false);
   });
 
   test('Capitalize', () => {
@@ -1355,7 +1810,7 @@ describe('Core Utils', () => {
 
     controller.abort();
 
-    await expect(promise).rejects.toThrow('The operation was aborted');
+    await expect(promise).rejects.toThrow('This operation was aborted');
   });
 
   test('splitN', () => {
@@ -1371,7 +1826,7 @@ describe('Core Utils', () => {
   });
 
   test('lazy', () => {
-    const mockFn = jest.fn().mockReturnValue('test result');
+    const mockFn = vi.fn().mockReturnValue('test result');
     const lazyFn = lazy(mockFn);
 
     // the mock function should not have been called
@@ -1565,6 +2020,10 @@ describe('Core Utils', () => {
     expect(isValidHostname('foo_-bar_-')).toStrictEqual(false);
     expect(isValidHostname('foo | rm -rf /')).toStrictEqual(false);
   });
+
+  test('NOOP', () => {
+    expect(NOOP()).toBeUndefined();
+  });
 });
 
 describe('addProfileToResource', () => {
@@ -1708,5 +2167,100 @@ describe('isDefined', () => {
     const input: (number | null | undefined)[] = [0, undefined, 1, null, 2];
     const result: number[] = input.filter(isDefined);
     expect(result).toEqual([0, 1, 2]);
+  });
+});
+
+describe('assertNever', () => {
+  test('throws with the unexpected value in the message', () => {
+    expect(() => {
+      // @ts-expect-error Testing assertNever violation
+      assertNever('oops');
+    }).toThrow('Unexpected value: "oops"');
+
+    // When receiving an object, make sure we don't emit the useless "[object Object]" string.
+    expect(() => {
+      // @ts-expect-error Testing assertNever violation
+      assertNever({ type: 'test' });
+    }).toThrow(`Unexpected value: {"type":"test"}`);
+  });
+
+  test('triggers typescript error when a union type is not fully handled', () => {
+    type MyUnion = 'a' | 'b' | 'c';
+
+    function handle(arg1: MyUnion): number {
+      if (arg1 === 'a') {
+        return 1;
+      }
+
+      if (arg1 === 'b') {
+        return 2;
+      }
+
+      // @ts-expect-error We didn't handle `c` from the union, so this assertion is flagged by the type checker
+      return assertNever(arg1);
+    }
+
+    expect(handle('a')).toBe(1);
+    expect(() => handle('c')).toThrow('Unexpected value: "c"');
+  });
+
+  test('is usable as an exhaustive check in a switch statement', () => {
+    type AB = 'a' | 'b';
+
+    function handle(x: AB): number {
+      switch (x) {
+        case 'a':
+          return 1;
+        case 'b':
+          return 2;
+        default:
+          return assertNever(x);
+      }
+    }
+
+    expect(handle('a')).toBe(1);
+    expect(handle('b')).toBe(2);
+  });
+});
+
+describe('sumBy', () => {
+  test('sums numbers', () => {
+    expect(sumBy([1, 2, 3], (x) => x)).toBe(6);
+  });
+
+  test('empty iterable is zero', () => {
+    expect(sumBy([], (x) => x)).toBe(0);
+  });
+
+  test('accepts non-array iterables', () => {
+    expect(sumBy(new Set([1, 2, 3]), (x) => x)).toBe(6);
+  });
+});
+
+describe('countWhere', () => {
+  test('counts matching elements', () => {
+    expect(countWhere([1, 2, 3], (x) => x > 1)).toBe(2);
+  });
+
+  test('empty iterable is zero', () => {
+    expect(countWhere([], () => true)).toBe(0);
+  });
+
+  test('accepts non-array iterables', () => {
+    expect(countWhere(new Set([1, 2, 3]), (x) => x > 1)).toBe(2);
+  });
+});
+
+describe('countBy', () => {
+  test('counts elements by key without zero-fill', () => {
+    expect(countBy(['a', 'b', 'a'], (x) => x)).toEqual({ a: 2, b: 1 });
+  });
+
+  test('empty iterable is empty map', () => {
+    expect(countBy([], (x) => x)).toEqual({});
+  });
+
+  test('accepts non-array iterables', () => {
+    expect(countBy(new Set(['a', 'b', 'a']), (x) => x)).toEqual({ a: 1, b: 1 });
   });
 });

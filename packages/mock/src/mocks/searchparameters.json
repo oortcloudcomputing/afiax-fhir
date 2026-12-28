@@ -28,12 +28,48 @@
   },
   {
     "resourceType": "SearchParameter",
+    "id": "DiagnosticReport-status",
+    "name": "status",
+    "code": "status",
+    "base": ["DiagnosticReport"],
+    "type": "token",
+    "expression": "DiagnosticReport.status"
+  },
+  {
+    "resourceType": "SearchParameter",
+    "id": "DiagnosticReport-subject",
+    "name": "subject",
+    "code": "subject",
+    "base": ["DiagnosticReport"],
+    "type": "reference",
+    "expression": "DiagnosticReport.subject"
+  },
+  {
+    "resourceType": "SearchParameter",
     "id": "Encounter-length",
     "name": "length",
     "code": "length",
     "base": ["Encounter"],
     "type": "quantity",
     "expression": "Encounter.length"
+  },
+  {
+    "resourceType": "SearchParameter",
+    "id": "HealthcareService-location",
+    "name": "location",
+    "code": "location",
+    "base": ["HealthcareService"],
+    "type": "reference",
+    "expression": "HealthcareService.location"
+  },
+  {
+    "resourceType": "SearchParameter",
+    "id": "HealthcareService-name",
+    "name": "name",
+    "code": "name",
+    "base": ["HealthcareService"],
+    "type": "string",
+    "expression": "HealthcareService.name"
   },
   {
     "resourceType": "SearchParameter",
@@ -60,7 +96,7 @@
     "code": "value-quantity",
     "base": ["Observation"],
     "type": "quantity",
-    "expression": "(Observation.value as Quantity) | (Observation.value as SampledData)"
+    "expression": "(Observation.value.ofType(Quantity)) | (Observation.value.ofType(SampledData))"
   },
   {
     "resourceType": "SearchParameter",
@@ -69,7 +105,7 @@
     "code": "value-string",
     "base": ["Observation"],
     "type": "string",
-    "expression": "(Observation.value as string) | (Observation.value as CodeableConcept).text"
+    "expression": "(Observation.value.ofType(string)) | (Observation.value.ofType(CodeableConcept)).text"
   },
   {
     "resourceType": "SearchParameter",
@@ -163,12 +199,48 @@
   },
   {
     "resourceType": "SearchParameter",
+    "id": "Schedule-active",
+    "name": "active",
+    "code": "active",
+    "base": ["Schedule"],
+    "type": "token",
+    "expression": "Schedule.active"
+  },
+  {
+    "resourceType": "SearchParameter",
+    "id": "Schedule-actor",
+    "name": "actor",
+    "code": "actor",
+    "base": ["Schedule"],
+    "type": "reference",
+    "expression": "Schedule.actor"
+  },
+  {
+    "resourceType": "SearchParameter",
     "id": "Schedule-identifier",
     "name": "identifier",
     "code": "identifier",
     "base": ["Schedule"],
     "type": "token",
     "expression": "Schedule.identifier"
+  },
+  {
+    "resourceType": "SearchParameter",
+    "id": "Schedule-service-type",
+    "name": "service-type",
+    "code": "service-type",
+    "base": ["Schedule"],
+    "type": "token",
+    "expression": "Schedule.serviceType"
+  },
+  {
+    "resourceType": "SearchParameter",
+    "id": "ServiceRequest-based-on",
+    "name": "based-on",
+    "code": "based-on",
+    "base": ["ServiceRequest"],
+    "type": "reference",
+    "expression": "ServiceRequest.basedOn"
   },
   {
     "resourceType": "SearchParameter",
@@ -187,6 +259,15 @@
     "base": ["ServiceRequest"],
     "type": "reference",
     "expression": "ServiceRequest.subject"
+  },
+  {
+    "resourceType": "SearchParameter",
+    "id": "ServiceRequest-status",
+    "name": "status",
+    "code": "status",
+    "base": ["ServiceRequest"],
+    "type": "token",
+    "expression": "ServiceRequest.status"
   },
   {
     "resourceType": "SearchParameter",

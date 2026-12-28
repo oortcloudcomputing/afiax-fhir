@@ -44,6 +44,7 @@ import type { Contract } from './Contract.d.ts';
 import type { Coverage } from './Coverage.d.ts';
 import type { CoverageEligibilityRequest } from './CoverageEligibilityRequest.d.ts';
 import type { CoverageEligibilityResponse } from './CoverageEligibilityResponse.d.ts';
+import type { Cron } from './Cron.d.ts';
 import type { DetectedIssue } from './DetectedIssue.d.ts';
 import type { Device } from './Device.d.ts';
 import type { DeviceDefinition } from './DeviceDefinition.d.ts';
@@ -51,6 +52,9 @@ import type { DeviceMetric } from './DeviceMetric.d.ts';
 import type { DeviceRequest } from './DeviceRequest.d.ts';
 import type { DeviceUseStatement } from './DeviceUseStatement.d.ts';
 import type { DiagnosticReport } from './DiagnosticReport.d.ts';
+import type { DicomInstance } from './DicomInstance.d.ts';
+import type { DicomSeries } from './DicomSeries.d.ts';
+import type { DicomStudy } from './DicomStudy.d.ts';
 import type { DocumentManifest } from './DocumentManifest.d.ts';
 import type { DocumentReference } from './DocumentReference.d.ts';
 import type { DomainConfiguration } from './DomainConfiguration.d.ts';
@@ -59,6 +63,7 @@ import type { Encounter } from './Encounter.d.ts';
 import type { Endpoint } from './Endpoint.d.ts';
 import type { EnrollmentRequest } from './EnrollmentRequest.d.ts';
 import type { EnrollmentResponse } from './EnrollmentResponse.d.ts';
+import type { Enterprise } from './Enterprise.d.ts';
 import type { EpisodeOfCare } from './EpisodeOfCare.d.ts';
 import type { EventDefinition } from './EventDefinition.d.ts';
 import type { Evidence } from './Evidence.d.ts';
@@ -115,6 +120,9 @@ import type { OperationDefinition } from './OperationDefinition.d.ts';
 import type { OperationOutcome } from './OperationOutcome.d.ts';
 import type { Organization } from './Organization.d.ts';
 import type { OrganizationAffiliation } from './OrganizationAffiliation.d.ts';
+import type { Package } from './Package.d.ts';
+import type { PackageInstallation } from './PackageInstallation.d.ts';
+import type { PackageRelease } from './PackageRelease.d.ts';
 import type { Parameters } from './Parameters.d.ts';
 import type { Patient } from './Patient.d.ts';
 import type { PaymentNotice } from './PaymentNotice.d.ts';
@@ -142,6 +150,7 @@ import type { SearchParameter } from './SearchParameter.d.ts';
 import type { ServiceRequest } from './ServiceRequest.d.ts';
 import type { Slot } from './Slot.d.ts';
 import type { SmartAppLaunch } from './SmartAppLaunch.d.ts';
+import type { SmartHealthLink } from './SmartHealthLink.d.ts';
 import type { Specimen } from './Specimen.d.ts';
 import type { SpecimenDefinition } from './SpecimenDefinition.d.ts';
 import type { StructureDefinition } from './StructureDefinition.d.ts';
@@ -207,6 +216,7 @@ export type Resource = AccessPolicy
   | Coverage
   | CoverageEligibilityRequest
   | CoverageEligibilityResponse
+  | Cron
   | DetectedIssue
   | Device
   | DeviceDefinition
@@ -214,6 +224,9 @@ export type Resource = AccessPolicy
   | DeviceRequest
   | DeviceUseStatement
   | DiagnosticReport
+  | DicomInstance
+  | DicomSeries
+  | DicomStudy
   | DocumentManifest
   | DocumentReference
   | DomainConfiguration
@@ -222,6 +235,7 @@ export type Resource = AccessPolicy
   | Endpoint
   | EnrollmentRequest
   | EnrollmentResponse
+  | Enterprise
   | EpisodeOfCare
   | EventDefinition
   | Evidence
@@ -278,6 +292,9 @@ export type Resource = AccessPolicy
   | OperationOutcome
   | Organization
   | OrganizationAffiliation
+  | Package
+  | PackageInstallation
+  | PackageRelease
   | Parameters
   | Patient
   | PaymentNotice
@@ -305,6 +322,7 @@ export type Resource = AccessPolicy
   | ServiceRequest
   | Slot
   | SmartAppLaunch
+  | SmartHealthLink
   | Specimen
   | SpecimenDefinition
   | StructureDefinition

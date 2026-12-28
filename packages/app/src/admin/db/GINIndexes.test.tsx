@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
 // SPDX-License-Identifier: Apache-2.0
 
-import { MantineProvider } from '@mantine/core';
 import { Notifications, notifications } from '@mantine/notifications';
 import { ContentType, MedplumClient } from '@medplum/core';
 import { MedplumProvider } from '@medplum/react';
@@ -16,17 +15,15 @@ describe('GINIndexes', () => {
     render(
       <MedplumProvider medplum={medplum}>
         <MemoryRouter initialEntries={['/admin/super/db']} initialIndex={0}>
-          <MantineProvider>
-            <Notifications />
-            <GINIndexes />
-          </MantineProvider>
+          <Notifications />
+          <GINIndexes />
         </MemoryRouter>
       </MedplumProvider>
     );
   }
 
   beforeEach(() => {
-    const fetch = jest.fn(async (url) => {
+    const fetch = vi.fn(async (url) => {
       let status: number | undefined;
       let body: any;
 
@@ -86,21 +83,21 @@ describe('GINIndexes', () => {
             }[name];
           },
         },
-        json: jest.fn(async () => body),
+        json: vi.fn(async () => body),
       };
     });
     medplum = new MedplumClient({ fetch });
-    jest.useFakeTimers();
-    jest.spyOn(medplum, 'isSuperAdmin').mockImplementation(() => true);
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.spyOn(medplum, 'isSuperAdmin').mockImplementation(() => true);
   });
 
   afterEach(async () => {
     await act(async () => notifications.clean());
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     await act(async () => {
-      jest.runOnlyPendingTimers();
+      await vi.runOnlyPendingTimersAsync();
     });
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   test('GIN Indexes', async () => {
@@ -119,7 +116,7 @@ describe('GINIndexes', () => {
 
     // Wait for the drop down
     await act(async () => {
-      jest.advanceTimersByTime(1000);
+      await vi.advanceTimersByTimeAsync(1000);
     });
 
     // Press the down arrow

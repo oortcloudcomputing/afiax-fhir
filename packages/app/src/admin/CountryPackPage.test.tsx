@@ -1,12 +1,12 @@
 // SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
 // SPDX-License-Identifier: AGPL-3.0-only
-import { MantineProvider } from '@mantine/core';
 import { Notifications } from '@mantine/notifications';
 import { MockClient } from '@medplum/mock';
 import { MedplumProvider } from '@medplum/react';
 import { MemoryRouter } from 'react-router';
 import { AppRoutes } from '../AppRoutes';
 import { act, fireEvent, render, screen, waitFor } from '../test-utils/render';
+import { vi } from 'vitest';
 
 let medplum = new MockClient();
 
@@ -15,10 +15,8 @@ async function setup(url: string): Promise<void> {
     render(
       <MedplumProvider medplum={medplum}>
         <MemoryRouter initialEntries={[url]} initialIndex={0}>
-          <MantineProvider>
-            <Notifications />
-            <AppRoutes />
-          </MantineProvider>
+          <Notifications />
+          <AppRoutes />
         </MemoryRouter>
       </MedplumProvider>
     );
@@ -99,7 +97,7 @@ describe('CountryPackPage', () => {
     });
     await medplum.get('admin/projects/123', { cache: 'reload' });
 
-    const postSpy = jest.spyOn(medplum, 'post').mockResolvedValue({
+    const postSpy = vi.spyOn(medplum, 'post').mockResolvedValue({
       ok: true,
       baseUrl: 'https://uat.dha.go.ke',
       facilityCode: '24749',
@@ -115,7 +113,7 @@ describe('CountryPackPage', () => {
         },
       },
     });
-    const createResourceSpy = jest.spyOn(medplum, 'createResource');
+    const createResourceSpy = vi.spyOn(medplum, 'createResource');
 
     await setup('/admin/country-pack');
 

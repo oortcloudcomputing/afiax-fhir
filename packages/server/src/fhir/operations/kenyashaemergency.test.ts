@@ -20,19 +20,21 @@ import {
 import { addTestUser, withTestContext } from '../../test.setup';
 import { getProjectSystemRepo } from '../repo';
 import { KenyaShaVisitExtension } from './kenyashavisit';
+import type { Mock } from 'vitest';
+import { vi } from 'vitest';
 
-jest.mock('../../country-pack/kenya/afyalink', () => ({
-  ...jest.requireActual('../../country-pack/kenya/afyalink'),
-  getKenyaAfyaLinkCredentials: jest.fn(),
+vi.mock('../../country-pack/kenya/afyalink', async () => ({
+  ...(await vi.importActual('../../country-pack/kenya/afyalink')),
+  getKenyaAfyaLinkCredentials: vi.fn(),
 }));
 
-jest.mock('../../country-pack/kenya/hie-emergency', () => ({
-  ...jest.requireActual('../../country-pack/kenya/hie-emergency'),
-  createKenyaHieEmergencyClaim: jest.fn(),
-  getKenyaHieEmergencyProtocols: jest.fn(),
-  addKenyaHieEmergencyProtocol: jest.fn(),
-  identifyKenyaHieEmergencyPatient: jest.fn(),
-  submitKenyaHieEmergencyClaim: jest.fn(),
+vi.mock('../../country-pack/kenya/hie-emergency', async () => ({
+  ...(await vi.importActual('../../country-pack/kenya/hie-emergency')),
+  createKenyaHieEmergencyClaim: vi.fn(),
+  getKenyaHieEmergencyProtocols: vi.fn(),
+  addKenyaHieEmergencyProtocol: vi.fn(),
+  identifyKenyaHieEmergencyPatient: vi.fn(),
+  submitKenyaHieEmergencyClaim: vi.fn(),
 }));
 
 const app = express();
@@ -54,18 +56,18 @@ describe('Encounter SHA emergency case operation (Kenya)', () => {
         password: 'password!@#',
       })
     );
-    project = await withTestContext(() =>
-      getProjectSystemRepo(registered.project).updateResource<Project>({
+    project = await withTestContext(async () =>
+      (await getProjectSystemRepo(registered.project)).updateResource<Project>({
         ...registered.project,
         setting: [{ name: 'countryPack', valueString: 'kenya' }],
       })
     );
-    (getKenyaAfyaLinkCredentials as jest.Mock).mockReturnValue(credentials);
+    (getKenyaAfyaLinkCredentials as Mock).mockReturnValue(credentials);
     const clinician = await withTestContext(() =>
-      addTestUser(project, {
+      addTestUser(project, { accessPolicy: {
         resourceType: 'AccessPolicy',
         resource: [{ resourceType: 'Encounter' }, { resourceType: 'Patient' }, { resourceType: 'Organization' }],
-      })
+      } })
     );
     token = clinician.accessToken;
   });
@@ -77,16 +79,16 @@ describe('Encounter SHA emergency case operation (Kenya)', () => {
   const repo = (): ReturnType<typeof getProjectSystemRepo> => getProjectSystemRepo(project);
 
   const newCase = async (crId?: string): Promise<{ patient: WithId<Patient>; encounter: WithId<Encounter> }> => {
-    const patient = await withTestContext(() =>
-      repo().createResource<Patient>({
+    const patient = await withTestContext(async () =>
+      (await repo()).createResource<Patient>({
         resourceType: 'Patient',
         meta: { project: project.id },
         name: [{ text: crId ? 'Juma Otieno' : 'Unknown male' }],
         ...(crId ? { identifier: [{ system: KenyaClientRegistryIdSystem, value: crId }] } : {}),
       })
     );
-    const encounter = await withTestContext(() =>
-      repo().createResource<Encounter>({
+    const encounter = await withTestContext(async () =>
+      (await repo()).createResource<Encounter>({
         resourceType: 'Encounter',
         meta: { project: project.id },
         status: 'in-progress',
@@ -124,21 +126,21 @@ describe('Encounter SHA emergency case operation (Kenya)', () => {
 
   test('unidentified patient: create, bill a protocol, identify, submit', async () => {
     const { patient, encounter } = await newCase();
-    (createKenyaHieEmergencyClaim as jest.Mock).mockResolvedValueOnce({
+    (createKenyaHieEmergencyClaim as Mock).mockResolvedValueOnce({
       claimId: 'c1',
       consentToken: 'EMGTOKEN',
       workflowState: 'OPEN',
     });
     const created = await call(encounter.id, 'kenya-sha-emergency', createParams);
     expect(created.status).toBe(200);
-    const [, emergencyCase, consent] = (createKenyaHieEmergencyClaim as jest.Mock).mock.calls[0];
+    const [, emergencyCase, consent] = (createKenyaHieEmergencyClaim as Mock).mock.calls[0];
     expect(consent).toBeUndefined();
     expect(emergencyCase).toMatchObject({ interventionCode: 'SHA-01-005', referenceNumber: 'EMG/1/2026' });
     expect((await visitValue(encounter.id, KenyaShaVisitExtension.identified))?.valueBoolean).toBe(false);
     expect((await visitValue(encounter.id, KenyaShaVisitExtension.claimType))?.valueString).toBe('emergency-case');
 
     // Protocols: only approved ones, within the tariff
-    (getKenyaHieEmergencyProtocols as jest.Mock).mockResolvedValue([
+    (getKenyaHieEmergencyProtocols as Mock).mockResolvedValue([
       {
         protocolCode: 'P-001',
         name: 'Chest X-Ray',
@@ -162,7 +164,7 @@ describe('Encounter SHA emergency case operation (Kenya)', () => {
       { name: 'quantity', valueDecimal: 1 },
     ]);
     expect(unknown.status).toBe(400);
-    (addKenyaHieEmergencyProtocol as jest.Mock).mockResolvedValueOnce({ id: 'line-1' });
+    (addKenyaHieEmergencyProtocol as Mock).mockResolvedValueOnce({ id: 'line-1' });
     const billed = await call(encounter.id, 'kenya-sha-emergency', [
       { name: 'action', valueCode: 'add-protocol' },
       { name: 'protocolCode', valueString: 'P-001' },
@@ -188,8 +190,8 @@ describe('Encounter SHA emergency case operation (Kenya)', () => {
     expect(preauth.status).toBe(400);
 
     // Unidentified submission needs the reason
-    (submitKenyaHieEmergencyClaim as jest.Mock).mockImplementationOnce(
-      jest.requireActual('../../country-pack/kenya/hie-emergency').submitKenyaHieEmergencyClaim
+    (submitKenyaHieEmergencyClaim as Mock).mockImplementationOnce(
+      (await vi.importActual<any>('../../country-pack/kenya/hie-emergency')).submitKenyaHieEmergencyClaim
     );
     const noReason = await call(encounter.id, 'kenya-sha-emergency', [
       { name: 'action', valueCode: 'submit' },
@@ -205,13 +207,13 @@ describe('Encounter SHA emergency case operation (Kenya)', () => {
       { name: 'otp', valueString: '123456' },
     ]);
     expect(noCr.status).toBe(400);
-    await withTestContext(() =>
-      repo().updateResource<Patient>({
+    await withTestContext(async () =>
+      (await repo()).updateResource<Patient>({
         ...patient,
         identifier: [{ system: KenyaClientRegistryIdSystem, value: 'CR555' }],
       })
     );
-    (identifyKenyaHieEmergencyPatient as jest.Mock).mockResolvedValueOnce({ workflowState: 'OPEN' });
+    (identifyKenyaHieEmergencyPatient as Mock).mockResolvedValueOnce({ workflowState: 'OPEN' });
     const identified = await call(encounter.id, 'kenya-sha-emergency', [
       { name: 'action', valueCode: 'identify' },
       { name: 'otp', valueString: '123456' },
@@ -230,14 +232,14 @@ describe('Encounter SHA emergency case operation (Kenya)', () => {
       { crId: 'CR555', otp: '123456' }
     );
 
-    (submitKenyaHieEmergencyClaim as jest.Mock).mockResolvedValueOnce({ workflowState: 'SUBMITTED' });
+    (submitKenyaHieEmergencyClaim as Mock).mockResolvedValueOnce({ workflowState: 'SUBMITTED' });
     const submitted = await call(encounter.id, 'kenya-sha-emergency', [
       { name: 'action', valueCode: 'submit' },
       { name: 'invoiceNumber', valueString: 'EMG/INV/1' },
       { name: 'dischargeReason', valueCode: 'RECOVERED' },
     ]);
     expect(submitted.status).toBe(200);
-    expect((submitKenyaHieEmergencyClaim as jest.Mock).mock.calls.at(-1)[3]).toBe(true);
+    expect((submitKenyaHieEmergencyClaim as Mock).mock.calls.at(-1)?.[3]).toBe(true);
     expect((await visitValue(encounter.id, KenyaShaVisitExtension.dispatch))?.valueString).toBe('submitted');
 
     const after = await call(encounter.id, 'kenya-sha-emergency', [{ name: 'action', valueCode: 'protocols' }]);
@@ -246,13 +248,13 @@ describe('Encounter SHA emergency case operation (Kenya)', () => {
 
   test('identified patient: the OTP and CR ID go with the create', async () => {
     const { encounter } = await newCase('CR777');
-    (createKenyaHieEmergencyClaim as jest.Mock).mockResolvedValueOnce({ claimId: 'c2', consentToken: 'T2' });
+    (createKenyaHieEmergencyClaim as Mock).mockResolvedValueOnce({ claimId: 'c2', consentToken: 'T2' });
     const res = await call(encounter.id, 'kenya-sha-emergency', [
       ...(createParams ?? []),
       { name: 'otp', valueString: '111222' },
     ]);
     expect(res.status).toBe(200);
-    expect((createKenyaHieEmergencyClaim as jest.Mock).mock.calls.at(-1)[2]).toEqual({ crId: 'CR777', otp: '111222' });
+    expect((createKenyaHieEmergencyClaim as Mock).mock.calls.at(-1)?.[2]).toEqual({ crId: 'CR777', otp: '111222' });
     expect((await visitValue(encounter.id, KenyaShaVisitExtension.identified))?.valueBoolean).toBe(true);
 
     const twice = await call(encounter.id, 'kenya-sha-emergency', createParams);

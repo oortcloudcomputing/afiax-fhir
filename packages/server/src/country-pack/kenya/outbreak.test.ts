@@ -21,15 +21,17 @@ import {
   KenyaTaskTypeSystem,
   matchesKenyaOutbreakCode,
 } from './outbreak';
+import type { Mock } from 'vitest';
+import { vi } from 'vitest';
 
-jest.mock('../../email/email', () => ({
-  ...jest.requireActual('../../email/email'),
-  sendEmail: jest.fn(async () => undefined),
+vi.mock('../../email/email', async () => ({
+  ...(await vi.importActual('../../email/email')),
+  sendEmail: vi.fn(async () => undefined),
 }));
 
 // Diagnosis codes are validated against KNHTS on save; this test does not reach the network.
-jest.mock('./knhts', () => ({
-  ...jest.requireActual('./knhts'),
+vi.mock('./knhts', async () => ({
+  ...(await vi.importActual('./knhts')),
   isKnhtsValidationEnabled: () => false,
 }));
 
@@ -100,8 +102,8 @@ describe('Kenya outbreak detection on Condition save (REP-PHE-001)', () => {
       })
     );
     token = registered.accessToken;
-    project = await withTestContext(() =>
-      getProjectSystemRepo(registered.project).updateResource<Project>({
+    project = await withTestContext(async () =>
+      (await getProjectSystemRepo(registered.project)).updateResource<Project>({
         ...registered.project,
         setting: [
           { name: 'countryPack', valueString: 'kenya' },
@@ -109,7 +111,7 @@ describe('Kenya outbreak detection on Condition save (REP-PHE-001)', () => {
         ],
       })
     );
-    const repo = getProjectSystemRepo(project);
+    const repo = await getProjectSystemRepo(project);
     facilityA = await withTestContext(() =>
       repo.createResource<Organization>({
         resourceType: 'Organization',
@@ -131,7 +133,7 @@ describe('Kenya outbreak detection on Condition save (REP-PHE-001)', () => {
   });
 
   beforeEach(() => {
-    (sendEmail as jest.Mock).mockClear();
+    (sendEmail as Mock).mockClear();
   });
 
   async function post<T>(resource: T & { resourceType: string }): Promise<WithId<T>> {
@@ -220,7 +222,7 @@ describe('Kenya outbreak detection on Condition save (REP-PHE-001)', () => {
     expect(event.description).toContain('Measles (ICD-11 1F03): 5 cases in 3 day(s) at Ahero Health Centre');
 
     expect(sendEmail).toHaveBeenCalledTimes(1);
-    const mail = (sendEmail as jest.Mock).mock.calls[0][1];
+    const mail = (sendEmail as Mock).mock.calls[0][1];
     expect(mail.to).toEqual(['dsru@example.go.ke', 'county-surveillance@example.go.ke']);
     expect(mail.subject).toBe('Public health alert: 5 Measles cases in 3 days at Ahero Health Centre');
     // The branded template (oortcloud-email-templates outbreak-alert), HTML and plain text, de-identified
@@ -263,8 +265,8 @@ describe('Kenya outbreak detection on Condition save (REP-PHE-001)', () => {
   });
 
   test('cases saved at the same moment raise a single event', async () => {
-    const facilityC = await withTestContext(() =>
-      getProjectSystemRepo(project).createResource<Organization>({
+    const facilityC = await withTestContext(async () =>
+      (await getProjectSystemRepo(project)).createResource<Organization>({
         resourceType: 'Organization',
         meta: { project: project.id },
         name: 'Kombewa Sub-County Hospital',

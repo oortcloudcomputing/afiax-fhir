@@ -2,7 +2,16 @@
 // SPDX-License-Identifier: Apache-2.0
 import { ActionIcon, CopyButton, Flex, Tooltip } from '@mantine/core';
 import type { InternalSchemaElement } from '@medplum/core';
-import { PropertyType, formatDateTime, formatPeriod, formatTiming, formatWallTime, isEmpty } from '@medplum/core';
+import {
+  formatDateTime,
+  formatPeriod,
+  formatTiming,
+  formatWallTime,
+  isEmpty,
+  isObject,
+  isPrimitiveType,
+  PropertyType,
+} from '@medplum/core';
 import type { ElementDefinitionType } from '@medplum/fhirtypes';
 import { IconCheck, IconCopy, IconEye, IconEyeOff } from '@tabler/icons-react';
 import type { JSX } from 'react';
@@ -94,6 +103,21 @@ export function ResourcePropertyDisplay(props: ResourcePropertyDisplayProps): JS
     );
   }
 
+  // A primitive with only an extension (e.g. data-absent-reason) arrives as a plain object.
+  // String/Number/Boolean wrappers carry both a value and extensions, so render those normally.
+  if (
+    isPrimitiveType(propertyType) &&
+    isObject(value) &&
+    !(value instanceof String || value instanceof Number || value instanceof Boolean)
+  ) {
+    console.warn('Non-standard FHIR data or missing primitive value with extension', {
+      path: props.path,
+      propertyType,
+      value,
+    });
+    return null;
+  }
+
   switch (propertyType) {
     case PropertyType.boolean:
       return <>{value === undefined ? '' : Boolean(value).toString()}</>;
@@ -114,7 +138,7 @@ export function ResourcePropertyDisplay(props: ResourcePropertyDisplayProps): JS
     case PropertyType.uri:
     case PropertyType.url:
     case PropertyType.xhtml:
-      return <>{value}</>;
+      return <>{value?.toString()}</>;
     case PropertyType.canonical:
       return <ReferenceDisplay value={{ reference: value }} link={props.link} />;
     case PropertyType.dateTime:

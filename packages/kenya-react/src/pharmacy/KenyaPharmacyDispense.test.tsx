@@ -7,6 +7,7 @@ import { within } from '@testing-library/react';
 import { act, fireEvent, renderWithMedplum, screen, waitFor } from '../test-utils/render';
 import { buildDispenseLabelsHtml } from './dispense-label';
 import { KenyaPharmacyDispense } from './KenyaPharmacyDispense';
+import { vi } from 'vitest';
 
 async function prescribe(medplum: MockClient, patient: Patient, code: string, text: string): Promise<MedicationRequest> {
   return medplum.createResource<MedicationRequest>({
@@ -52,7 +53,7 @@ describe('KenyaPharmacyDispense', () => {
     const paracetamol = await prescribe(medplum, patient, 'PH10001', 'Paracetamol 500 mg Oral Tablet');
 
     const get = medplum.get.bind(medplum);
-    jest.spyOn(medplum, 'get').mockImplementation(((url: string | URL, options?: unknown) => {
+    vi.spyOn(medplum, 'get').mockImplementation(((url: string | URL, options?: unknown) => {
       const text = String(url);
       if (text.includes('$kenya-dispense-check')) {
         const body: Parameters = {
@@ -63,8 +64,8 @@ describe('KenyaPharmacyDispense', () => {
       }
       return get(url, options as never);
     }) as typeof medplum.get);
-    const post = jest.spyOn(medplum, 'post').mockResolvedValue({ resourceType: 'Parameters' });
-    const fetchFn = jest.fn().mockResolvedValue({
+    const post = vi.spyOn(medplum, 'post').mockResolvedValue({ resourceType: 'Parameters' });
+    const fetchFn = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
       json: async () => ({
@@ -90,8 +91,8 @@ describe('KenyaPharmacyDispense', () => {
         <KenyaPharmacyDispense
           prescriptionIds={[amoxicillin.id as string, paracetamol.id as string]}
           servicesUrl="http://services.test"
-          fetchFn={fetchFn as unknown as typeof fetch}
-          onPick={jest.fn()}
+          fetchFn={fetchFn}
+          onPick={vi.fn()}
         />
       );
     });

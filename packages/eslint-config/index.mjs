@@ -7,12 +7,29 @@ import importPlugin from 'eslint-plugin-import';
 import jsdoc from 'eslint-plugin-jsdoc';
 import noOnlyTestsPlugin from 'eslint-plugin-no-only-tests';
 import reactHooks from 'eslint-plugin-react-hooks';
-import reactRefresh from 'eslint-plugin-react-refresh';
+import reactRefreshPlugin from 'eslint-plugin-react-refresh';
+// eslint-disable-next-line import/no-unresolved -- Node resolves this package export; eslint-plugin-import does not.
 import tseslint from 'typescript-eslint';
+import noTransactionCallbackInvokingRepo from './rules/no-transaction-callback-invoking-repo.mjs';
 
 // Workaround for eslint-plugin-header ESLint 9 compatibility issue.
 // See: https://github.com/Stuk/eslint-plugin-header/issues/57#issuecomment-2378485611
 headerPlugin.rules.header.meta.schema = false;
+
+const medplumPlugin = {
+  rules: {
+    'no-transaction-callback-invoking-repo': noTransactionCallbackInvokingRepo,
+  },
+};
+
+// A later config block's options for a rule replace an earlier one's rather than merging. Every block
+// that sets no-restricted-imports on server files must include this pattern, and one that sets
+// no-restricted-syntax there must repeat the Response.locals selectors below.
+const SET_RESPONSE_REQUEST_CONTEXT_PATTERN = {
+  regex: '(^|/)response-locals$',
+  importNames: ['setResponseRequestContext'],
+  message: 'Only attachRequestContext sets the response request context',
+};
 
 /**
  * Core config applies to all source files.
@@ -143,7 +160,7 @@ export const coreConfig = {
  * @type {import("@eslint/config-helpers").ConfigWithExtends}
  */
 export const tsConfig = {
-  files: ['**/*.ts', '**/*.tsx'],
+  files: ['**/*.ts', '**/*.tsx', '**/*.mts'],
   extends: [
     tseslint.configs.recommended,
     {
@@ -155,7 +172,7 @@ export const tsConfig = {
     },
     tseslint.configs.strict,
     reactHooks.configs.flat.recommended,
-    reactRefresh.configs.recommended,
+    reactRefreshPlugin.configs.recommended,
   ],
   plugins: {
     'no-only-tests': noOnlyTestsPlugin,
@@ -191,7 +208,7 @@ export const tsConfig = {
     '@typescript-eslint/no-unsafe-enum-comparison': 'error',
     '@typescript-eslint/prefer-for-of': 'error',
     '@typescript-eslint/prefer-includes': 'error',
-    '@typescript-eslint/prefer-function-type': 'off', // Docusaurus doesn't play nice with function type style
+    '@typescript-eslint/prefer-function-type': 'error',
     '@typescript-eslint/prefer-literal-enum-member': 'error',
     '@typescript-eslint/prefer-optional-chain': 'error',
     '@typescript-eslint/prefer-reduce-type-parameter': 'error',
@@ -279,20 +296,17 @@ export const medplumEslintConfig = [
       'coverage',
       'dist',
       'node_modules',
-      'packages/docs/build/',
-      'packages/docs/markdown-to-mdx.cjs',
-      'packages/docs/docusaurus.config.js',
-      'packages/docs/sidebars.js',
+      'packages/docs/public/',
       'packages/eslint-config/index.cjs',
       'packages/expo-medplum-polyfills/build',
       'packages/generator/output/',
-      'packages/react/.storybook/',
+      'packages/storybook/.storybook/',
+      'packages/storybook/storybook-static',
       'package-lock.json',
       '**/.turbo',
       '**/coverage/',
       '**/dist/',
       '**/node_modules/',
-      '**/babel.config.*',
       '**/jest.sequencer.*',
       '**/postcss.config.*',
       '**/rollup.config.*',
@@ -303,4 +317,81 @@ export const medplumEslintConfig = [
   },
   coreConfig,
   tsConfig,
+  {
+    files: ['packages/fhir-router/**/*.ts', 'packages/server/**/*.ts'],
+    plugins: {
+      medplum: medplumPlugin,
+    },
+    rules: {
+      'medplum/no-transaction-callback-invoking-repo': 'error',
+    },
+  },
+  {
+    // attachRequestContext is the one place a request's context is set on its response.
+    files: ['packages/server/src/**/*.ts'],
+    ignores: ['packages/server/src/context.ts'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [SET_RESPONSE_REQUEST_CONTEXT_PATTERN] }],
+    },
+  },
+  {
+    // Workers act as a job's user only via runJobInAuthenticatedContext. runInAuthenticatedContext
+    // alone would retry a job whose auth state was revoked instead of failing it; the other imports
+    // skip the revocation check entirely.
+    files: ['packages/server/src/workers/**/*.ts'],
+    ignores: ['packages/server/src/workers/utils.ts', '**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '(^|/)context$',
+              importNames: ['runInAuthenticatedContext', 'AuthenticatedRequestContext'],
+              message: 'Use runJobInAuthenticatedContext',
+            },
+            {
+              regex: '(^|/)fhir/accesspolicy$',
+              importNames: ['getRepoForLogin'],
+              message: 'Use runJobInAuthenticatedContext',
+            },
+            {
+              regex: '(^|/)request-context-store$',
+              importNames: ['requestContextStore'],
+              message: 'Use runJobInAuthenticatedContext or tryRunInRequestContext',
+            },
+            SET_RESPONSE_REQUEST_CONTEXT_PATTERN,
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // Response.locals is untyped, so each key is read and written only through typed accessors.
+    files: ['packages/server/src/**/*.ts'],
+    ignores: ['packages/server/src/response-locals.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "MemberExpression[property.name='locals'], MemberExpression[property.value='locals']",
+          message: 'Use the accessors in packages/server/src/response-locals.ts',
+        },
+        {
+          selector: "ObjectPattern > Property[key.name='locals']",
+          message: 'Use the accessors in packages/server/src/response-locals.ts',
+        },
+      ],
+    },
+  },
+  /**
+   * vite.config.ts and vitest.config.ts are often outside package tsconfig include (e.g. rootDir src);
+   * skip type-aware parsing.
+   *
+   * we don't need type checking for vite.config.{ts,mts} or vitest.config.{ts,mts} files
+   */
+  {
+    files: ['**/vite.config.{ts,mts}', '**/vite.*.config.ts', '**/vitest.config.{ts,mts}'],
+    extends: [tseslint.configs.disableTypeChecked],
+  },
 ];

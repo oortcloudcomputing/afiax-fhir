@@ -9,80 +9,100 @@ import {
   forbidden,
   getReferenceString,
   normalizeErrorString,
+  notFound,
   OperationOutcomeError,
   Operator,
 } from '@medplum/core';
 import type { FhirRequest, FhirResponse } from '@medplum/fhir-router';
-import type { OperationDefinition, Project, ProjectMembership, ResourceType, User } from '@medplum/fhirtypes';
+import type { Project, ProjectMembership, ResourceType, User,
+  UserSecurityRequest,
+} from '@medplum/fhirtypes';
+import { retireAllSecurityRequests } from '../../auth/securityrequest';
+import { revokeUserLogins } from '../../auth/setpassword';
 import { verifyEmail } from '../../auth/verifyemail';
 import { getConfig } from '../../config/loader';
 import { getAuthenticatedContext } from '../../context';
 import { sendEmail } from '../../email/email';
+import { getLogger } from '../../logger';
+import { readIfPresent } from '../../util/not-found';
+import { membershipProfileTypes, readMembershipReference } from '../projectmembership';
+import type { Repository } from '../repo';
+import { getGlobalSystemRepo, getProjectSystemRepo } from '../repo';
+import { makeOperationDefinition } from './definitions';
 import type { ActingPerson } from '../../email/helpers';
 import { formatEmailTime, getActingPerson, getAppLink, getSupportEmail, maskEmail } from '../../email/helpers';
 import { renderEmail } from '../../email/templates';
-import { getLogger } from '../../logger';
-import { getProjectSystemRepo } from '../repo';
 import { parseInputParameters } from './utils/parameters';
 
-const op: OperationDefinition = {
-  resourceType: 'OperationDefinition',
-  name: 'update-user-email',
-  status: 'active',
-  kind: 'operation',
-  code: 'update-email',
-  experimental: true,
-  system: false,
-  type: false,
-  instance: true,
-  resource: ['User'],
-  parameter: [
-    {
-      use: 'in',
-      name: 'email',
-      type: 'string',
-      min: 1,
-      max: '1',
-      documentation: 'The new email to be set on the User',
-    },
-    {
-      use: 'in',
-      name: 'updateProfileTelecom',
-      type: 'boolean',
-      min: 0,
-      max: '1',
-      documentation: 'If true, add the new email to the associated profile resource',
-    },
-    {
-      use: 'in',
-      name: 'skipEmailVerification',
-      type: 'boolean',
-      min: 0,
-      max: '1',
-      documentation: 'If true, do not send the verification email and mark the email as non-verified',
-    },
-    {
-      use: 'out',
-      name: 'return',
-      type: 'User',
-      min: 1,
-      max: '1',
-      documentation: 'The updated User resource',
-    },
-  ],
-};
+const op = makeOperationDefinition(
+  { scope: 'instance', resource: 'User' },
+  {
+    name: 'update-user-email',
+    code: 'update-email',
+    parameter: [
+      {
+        use: 'in',
+        name: 'email',
+        type: 'string',
+        min: 1,
+        max: '1',
+        documentation: 'The new email to be set on the User',
+      },
+      {
+        use: 'in',
+        name: 'updateProfileTelecom',
+        type: 'boolean',
+        min: 0,
+        max: '1',
+        documentation: 'If true, add the new email to the associated profile resource',
+      },
+      {
+        use: 'in',
+        name: 'skipEmailVerification',
+        type: 'boolean',
+        min: 0,
+        max: '1',
+        documentation: 'If true, do not send the verification email and mark the email as non-verified',
+      },
+      {
+        use: 'in',
+        name: 'sendEmail',
+        type: 'boolean',
+        min: 0,
+        max: '1',
+        documentation:
+          'If false, create the email verification request but do not send the built-in verification email. Default true.',
+      },
+      {
+        use: 'out',
+        name: 'return',
+        type: 'User',
+        min: 1,
+        max: '1',
+        documentation: 'The updated User resource',
+      },
+    ],
+  }
+);
 
 type InputParams = {
   email: string;
   updateProfileTelecom?: boolean;
   skipEmailVerification?: boolean;
+  sendEmail?: boolean;
 };
+
+interface EmailChange {
+  readonly oldEmail: string | undefined;
+  readonly changedBy: ActingPerson | undefined;
+  readonly changedAt: string;
+}
 
 const profileTypesWithTelecom: ResourceType[] = ['Patient', 'Practitioner', 'RelatedPerson'];
 
 export async function updateUserEmailOperation(req: FhirRequest): Promise<FhirResponse> {
   const ctx = getAuthenticatedContext();
-  const { project, membership } = ctx;
+  const { project, membership, repo } = ctx;
   if (!project.superAdmin && !membership.admin) {
     return [forbidden];
   }
@@ -92,106 +112,221 @@ export async function updateUserEmailOperation(req: FhirRequest): Promise<FhirRe
 
   const changedBy = await getActingPerson(ctx);
   const changedAt = formatEmailTime(new Date());
-  const { user, oldEmail } = await updateUser(id, params, project, changedBy, changedAt);
+  const { user, oldEmail, verification } = await updateUser(id, params, project);
+  const change = { oldEmail, changedBy, changedAt };
+  await notifyPreviousAddress(user, params.email, project, change);
 
-  // Tell the previous address, after the change is saved: if someone else made it, this is how the
-  // account holder finds out. Best effort: a mail failure must not undo a saved change.
-  if (oldEmail && oldEmail !== user.email) {
+  // After commit, because the transaction may be retried or rolled back.
+  if (verification && params.sendEmail !== false) {
     try {
-      const { subject, html, text } = renderEmail('email-change-notice', {
-        firstName: user.firstName,
-        newEmailMasked: maskEmail(params.email),
-        changedByName: changedBy?.name,
-        projectName: project.superAdmin ? undefined : project.name,
-        changedAt,
-        supportEmail: getSupportEmail(),
-      });
-      await sendEmail(getProjectSystemRepo(project), { to: oldEmail, subject, html, text });
+      await sendVerificationEmail(
+        verification.id,
+        verification.secret,
+        user,
+        project,
+        await getProjectSystemRepo(project),
+        change
+      );
     } catch (err) {
-      getLogger().error('Email change notice to the previous address not sent', {
-        user: id,
-        error: normalizeErrorString(err),
+      // The change is already committed, so say so rather than surface a bare send error
+      getLogger().warn('Verification email failed', { userId: user.id, err: normalizeErrorString(err) });
+      throw new OperationOutcomeError({
+        resourceType: 'OperationOutcome',
+        issue: [
+          {
+            severity: 'error',
+            code: 'exception',
+            details: { text: 'Email updated, but the verification email could not be sent' },
+          },
+        ],
       });
     }
   }
-  return [allOk, user];
+
+  // Older Users lack `meta.project`, which the caller's view filters on; ownership was established by `user.project`
+  const owned = user.project?.reference === getReferenceString(project) && !user.meta?.project;
+  return [allOk, await repo.toCallerView(owned ? { ...user, meta: { ...user.meta, project: project.id } } : user)];
+}
+
+/**
+ * Tells the previous address, once the change is saved: if someone else made it, this is how the account
+ * holder finds out. Best effort: a mail failure must not undo a saved change.
+ * @param user - The updated user.
+ * @param newEmail - The new email address.
+ * @param project - The caller's project.
+ * @param change - Who changed the address, from what, and when.
+ */
+async function notifyPreviousAddress(
+  user: WithId<User>,
+  newEmail: string,
+  project: WithId<Project>,
+  change: EmailChange
+): Promise<void> {
+  const { oldEmail, changedBy, changedAt } = change;
+  if (!oldEmail || oldEmail === user.email) {
+    return;
+  }
+  try {
+    const { subject, html, text } = renderEmail('email-change-notice', {
+      firstName: user.firstName,
+      newEmailMasked: maskEmail(newEmail),
+      changedByName: changedBy?.name,
+      projectName: project.superAdmin ? undefined : project.name,
+      changedAt,
+      supportEmail: getSupportEmail(),
+    });
+    await sendEmail(await getProjectSystemRepo(project), { to: oldEmail, subject, html, text });
+  } catch (err) {
+    getLogger().error('Email change notice to the previous address not sent', {
+      user: user.id,
+      error: normalizeErrorString(err),
+    });
+  }
 }
 
 async function updateUser(
   userId: string,
   params: InputParams,
-  project: WithId<Project>,
-  changedBy: ActingPerson | undefined,
-  changedAt: string
-): Promise<{ user: User; oldEmail: string | undefined }> {
-  const systemRepo = getProjectSystemRepo(project);
-  return systemRepo.withTransaction(async () => {
-    let user = await systemRepo.readResource<User>('User', userId);
-    if (!project.superAdmin && user.project?.reference !== getReferenceString(project)) {
-      throw new OperationOutcomeError(forbidden);
-    }
-    if (params.updateProfileTelecom && !user.project) {
-      throw new OperationOutcomeError(badRequest('Cannot update profile of server-scoped User'));
-    }
+  project: WithId<Project>
+): Promise<{
+  user: WithId<User>;
+  oldEmail: string | undefined;
+  verification: WithId<UserSecurityRequest> | undefined;
+}> {
+  const systemRepo = await getProjectSystemRepo(project);
+  return systemRepo.withTransaction(
+    async (txRepo) => {
+      // Ownership of a User is its `project` element; `meta.project` is missing on older Users, so the
+      // repository's project filter cannot authorize them. A User the caller does not own answers like a
+      // missing one, except a server-scoped member of the caller's project, which the caller already knows
+      // through that membership.
+      let user = await readIfPresent(() => txRepo.readResource<User>('User', userId));
+      if (!user) {
+        throw new OperationOutcomeError(notFound);
+      }
+      if (!project.superAdmin && user.project?.reference !== getReferenceString(project)) {
+        const member =
+          !user.project &&
+          (await txRepo.searchOne<ProjectMembership>({
+            resourceType: 'ProjectMembership',
+            filters: [
+              { code: 'project', operator: Operator.EQUALS, value: getReferenceString(project) },
+              { code: 'user', operator: Operator.EQUALS, value: getReferenceString(user) },
+            ],
+          }));
+        throw new OperationOutcomeError(member ? forbidden : notFound);
+      }
+      if (params.updateProfileTelecom && !user.project) {
+        throw new OperationOutcomeError(badRequest('Cannot update profile of server-scoped User'));
+      }
 
-    const oldEmail = user.email;
-    user.email = params.email;
-    user.emailVerified = false;
-    user = await systemRepo.updateResource(user);
+      const oldEmail = user.email;
+      const newEmail = params.email.toLowerCase();
+      user.email = newEmail;
+      user.emailVerified = false;
+      user = await txRepo.updateResource(user);
 
-    if (!params.skipEmailVerification) {
-      const { id, secret } = await verifyEmail(user);
-      const url = concatUrls(getConfig().appBaseUrl, `verifyemail/${id}/${secret}`);
+      await retireAllSecurityRequests(txRepo, user); // existing requests were issued for previous address
+      await revokeUserLogins(txRepo, user);
 
-      // Content and wording: specs/email-change.md in oortcloud-email-templates.
-      const signIn = getAppLink('signin');
-      const { subject, html, text } = renderEmail('email-change-verify', {
-        firstName: user.firstName,
-        newEmail: params.email,
-        oldEmailMasked: oldEmail ? maskEmail(oldEmail) : undefined,
-        changedByName: changedBy?.name,
-        projectName: project.superAdmin ? undefined : project.name,
-        changedAt,
-        verifyUrl: url,
-        signInUrl: signIn.url,
-        signInHost: signIn.display,
-        oldNotified: !!oldEmail && oldEmail !== params.email,
-        supportEmail: getSupportEmail(),
-      });
-      await sendEmail(systemRepo, { to: params.email, subject, html, text });
-    }
+      const verification = params.skipEmailVerification ? undefined : await verifyEmail(txRepo, user);
 
-    if (params.updateProfileTelecom && user.project?.reference) {
-      // Get membership for Project-scoped User
-      const membership = await systemRepo.searchOne<ProjectMembership>({
-        resourceType: 'ProjectMembership',
-        filters: [
-          { code: 'user', operator: Operator.EQUALS, value: getReferenceString(user) },
-          { code: 'project', operator: Operator.EQUALS, value: user.project.reference },
-        ],
-      });
+      if (params.updateProfileTelecom && user.project?.reference) {
+        // Get membership for Project-scoped User
+        const membership = await txRepo.searchOne<ProjectMembership>({
+          resourceType: 'ProjectMembership',
+          filters: [
+            { code: 'user', operator: Operator.EQUALS, value: getReferenceString(user) },
+            { code: 'project', operator: Operator.EQUALS, value: user.project.reference },
+          ],
+        });
 
-      if (membership) {
-        const profile = await systemRepo.readReference(membership.profile);
-        if (profileTypesWithTelecom.includes(profile.resourceType)) {
-          let telecom = (profile as ProfileResource).telecom;
-          // Add new email if not already present
-          if (!telecom?.some((contact) => contact.system === 'email' && contact.value === params.email)) {
-            telecom = append(telecom, { use: 'work', system: 'email', value: params.email });
+        if (membership) {
+          const profile = await readMembershipReference(
+            txRepo,
+            membership.project,
+            membership.profile,
+            membershipProfileTypes
+          );
+          if (profileTypesWithTelecom.includes(profile.resourceType)) {
+            await updateProfileTelecom(txRepo, profile as WithId<ProfileResource>, oldEmail, newEmail);
           }
-
-          // Mark instances of the previous email as old
-          const previous = telecom.find((contact) => contact.value === oldEmail && contact.system === 'email');
-          if (previous) {
-            previous.use = 'old';
-          }
-          (profile as ProfileResource).telecom = telecom;
-
-          await systemRepo.updateResource(profile);
         }
       }
-    }
 
-    return { user, oldEmail };
+      return { user, verification, oldEmail };
+    },
+    {
+      resourceTypes: ['Login', 'ProjectMembership', 'User', 'UserSecurityRequest', ...profileTypesWithTelecom],
+      source: 'updateUserEmail.updateUser',
+    }
+  );
+}
+
+async function updateProfileTelecom(
+  repo: Repository,
+  profile: WithId<ProfileResource>,
+  oldEmail: string | undefined,
+  newEmail: string
+): Promise<WithId<ProfileResource>> {
+  let telecom = profile.telecom;
+  // Add new email if not already present
+  if (!telecom?.some((contact) => contact.system === 'email' && contact.value === newEmail)) {
+    telecom = append(telecom, { use: 'work', system: 'email', value: newEmail });
+  }
+
+  // Mark instances of the previous email as old
+  if (oldEmail && oldEmail !== newEmail) {
+    for (const contact of telecom) {
+      if (contact.system === 'email' && contact.value === oldEmail) {
+        contact.use = 'old';
+      }
+    }
+  }
+  profile.telecom = telecom;
+
+  return repo.updateResource(profile);
+}
+
+async function sendVerificationEmail(
+  id: string,
+  secret: string,
+  user: WithId<User>,
+  project: WithId<Project>,
+  repo: Repository,
+  change: EmailChange
+): Promise<void> {
+  const url = concatUrls(getConfig().appBaseUrl, `verifyemail/${id}/${secret}`);
+
+  // Use the target user's own project for project-level SMTP configuration.
+  // A super admin may be operating across projects, so the caller's project is not authoritative.
+  let emailProject: WithId<Project> | undefined;
+  if (user.project) {
+    emailProject =
+      user.project.reference === getReferenceString(project)
+        ? project
+        : await getGlobalSystemRepo().readReference<Project>(user.project);
+  }
+
+  // Content and wording: specs/email-change.md in oortcloud-email-templates.
+  const { oldEmail, changedBy, changedAt } = change;
+  const signIn = getAppLink('signin');
+  const { subject, html, text } = renderEmail('email-change-verify', {
+    firstName: user.firstName,
+    newEmail: user.email,
+    oldEmailMasked: oldEmail ? maskEmail(oldEmail) : undefined,
+    changedByName: changedBy?.name,
+    projectName: project.superAdmin ? undefined : project.name,
+    changedAt,
+    verifyUrl: url,
+    signInUrl: signIn.url,
+    signInHost: signIn.display,
+    oldNotified: !!oldEmail && oldEmail !== user.email,
+    supportEmail: getSupportEmail(),
   });
+  await sendEmail(
+    repo,
+    { to: user.email, subject, html, text },
+    emailProject
+  );
 }

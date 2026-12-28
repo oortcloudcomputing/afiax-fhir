@@ -37,11 +37,11 @@ export interface CcdaPatientRole {
 export interface CcdaAddr {
   '@_use'?: 'HP' | 'WP';
   '@_nullFlavor'?: 'UNK';
-  streetAddressLine?: string[];
-  city?: string;
-  state?: string;
-  postalCode?: string;
-  country?: string;
+  streetAddressLine?: (string | CcdaText)[];
+  city?: string | CcdaText;
+  state?: string | CcdaText;
+  postalCode?: string | CcdaText;
+  country?: string | CcdaText;
 }
 
 export interface CcdaPatient {
@@ -290,9 +290,11 @@ export interface CcdaSubstanceAdministration {
 }
 
 export interface CcdaQuantity {
-  '@_xsi:type'?: 'PQ' | 'CO';
+  '@_xsi:type'?: 'PQ' | 'CO' | 'IVL_PQ';
   '@_value'?: string;
   '@_unit'?: string;
+  low?: CcdaQuantity;
+  high?: CcdaQuantity;
 }
 
 export interface CcdaInteger {

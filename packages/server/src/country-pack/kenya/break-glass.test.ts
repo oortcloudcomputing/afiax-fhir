@@ -4,20 +4,22 @@ import type { Flag, Patient, Project } from '@medplum/fhirtypes';
 import { loadTestConfig } from '../../config/loader';
 import { handleBreakGlassAccess } from './break-glass';
 
-jest.mock('../../util/auditevent', () => ({
-  ...jest.requireActual('../../util/auditevent'),
-  createAuditEvent: jest.fn(() => ({ resourceType: 'AuditEvent', entity: [], purposeOfEvent: [] })),
-  logAuditEvent: jest.fn(),
+vi.mock('../../util/auditevent', async () => ({
+  ...(await vi.importActual('../../util/auditevent')),
+  createAuditEvent: vi.fn(() => ({ resourceType: 'AuditEvent', entity: [], purposeOfEvent: [] })),
+  logAuditEvent: vi.fn(),
   AuditEventOutcome: { Success: '0', MajorFailure: '12' },
   RestfulOperationType: { code: 'rest', system: 'http://terminology.hl7.org/CodeSystem/audit-event-type' },
   OperationInteraction: { code: 'operation', system: 'http://hl7.org/fhir/restful-interaction' },
 }));
 
-jest.mock('../../email/email', () => ({
-  sendEmail: jest.fn(async () => undefined),
+vi.mock('../../email/email', () => ({
+  sendEmail: vi.fn(async () => undefined),
 }));
 
 import { sendEmail } from '../../email/email';
+import type { Mock } from 'vitest';
+import { vi } from 'vitest';
 
 const mockPatient: Patient & { id: string } = {
   resourceType: 'Patient',
@@ -34,23 +36,23 @@ const mockProject: Project = {
 
 function buildCtx(
   overrides?: Partial<{
-    createResource: jest.Mock;
-    updateResource: jest.Mock;
-    readResource: jest.Mock;
+    createResource: Mock;
+    updateResource: Mock;
+    readResource: Mock;
   }>
 ): any {
   return {
     project: mockProject,
     profile: { reference: 'Practitioner/prac-1' },
     membership: { profile: { reference: 'Practitioner/prac-1' }, user: { reference: 'User/user-1' } },
-    logger: { warn: jest.fn() },
+    logger: { warn: vi.fn() },
     repo: {},
     systemRepo: {
       createResource:
-        overrides?.createResource ?? jest.fn(async (r: any) => ({ ...r, id: `${r.resourceType}-1`.toLowerCase() })),
-      updateResource: overrides?.updateResource ?? jest.fn(async (r: any) => r),
-      readResource: overrides?.readResource ?? jest.fn(async () => mockProject),
-      readReference: jest.fn(async (ref: { reference: string }) =>
+        overrides?.createResource ?? vi.fn(async (r: any) => ({ ...r, id: `${r.resourceType}-1`.toLowerCase() })),
+      updateResource: overrides?.updateResource ?? vi.fn(async (r: any) => r),
+      readResource: overrides?.readResource ?? vi.fn(async () => mockProject),
+      readReference: vi.fn(async (ref: { reference: string }) =>
         ref.reference.startsWith('Practitioner/')
           ? { resourceType: 'Practitioner', name: [{ prefix: ['Dr'], given: ['Peter'], family: 'Mwangi' }] }
           : { resourceType: 'User', email: 'peter@example.com' }
@@ -64,11 +66,11 @@ describe('handleBreakGlassAccess', () => {
     await loadTestConfig();
   });
 
-  beforeEach(() => (sendEmail as jest.Mock).mockClear());
+  beforeEach(() => (sendEmail as Mock).mockClear());
 
   test('creates Flag, persists extension on Patient, and sends alert email', async () => {
-    const createResource = jest.fn(async (r: any) => ({ ...r, id: 'res-1' }));
-    const updateResource = jest.fn(async (r: any) => r);
+    const createResource = vi.fn(async (r: any) => ({ ...r, id: 'res-1' }));
+    const updateResource = vi.fn(async (r: any) => r);
     const ctx = buildCtx({ createResource, updateResource });
 
     const result = await handleBreakGlassAccess({
@@ -108,7 +110,7 @@ describe('handleBreakGlassAccess', () => {
 
     // Alert email sent
     expect(sendEmail).toHaveBeenCalledTimes(1);
-    const emailCall = (sendEmail as jest.Mock).mock.calls[0][1];
+    const emailCall = (sendEmail as Mock).mock.calls[0][1];
     expect(emailCall.subject).toBe('Security alert: emergency access used at Test Clinic');
     expect(emailCall.text).toContain('Dr Peter Mwangi used emergency');
     expect(emailCall.text).toContain('corr-1');
@@ -150,7 +152,7 @@ describe('handleBreakGlassAccess', () => {
   });
 
   test('returns error and does not send alert when Flag creation fails', async () => {
-    const createResource = jest
+    const createResource = vi
       .fn()
       .mockRejectedValueOnce(new Error('DB write failed'))
       .mockResolvedValue({ resourceType: 'AuditEvent', id: 'ae-1' });
@@ -170,7 +172,7 @@ describe('handleBreakGlassAccess', () => {
   });
 
   test('succeeds even when alert email fails — break-glass must not block emergency access', async () => {
-    (sendEmail as jest.Mock).mockRejectedValueOnce(new Error('SMTP down'));
+    (sendEmail as Mock).mockRejectedValueOnce(new Error('SMTP down'));
     const ctx = buildCtx();
 
     const result = await handleBreakGlassAccess({
@@ -187,7 +189,7 @@ describe('handleBreakGlassAccess', () => {
 
   test('uses custom security alert email from project setting', async () => {
     const ctx = buildCtx();
-    ctx.systemRepo.readResource = jest.fn(async () => ({
+    ctx.systemRepo.readResource = vi.fn(async () => ({
       ...mockProject,
       setting: [
         { name: 'countryPack', valueString: 'kenya' },
@@ -202,7 +204,7 @@ describe('handleBreakGlassAccess', () => {
       correlationId: 'corr-6',
     });
 
-    const emailCall = (sendEmail as jest.Mock).mock.calls[0][1];
+    const emailCall = (sendEmail as Mock).mock.calls[0][1];
     expect(emailCall.to).toBe('privacy@clinic.ke');
   });
 });

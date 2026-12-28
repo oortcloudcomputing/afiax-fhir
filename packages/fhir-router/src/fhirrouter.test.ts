@@ -145,11 +145,11 @@ describe('FHIR Router', () => {
     );
     expect(res1).toMatchObject(created);
     if (!patient) {
-      fail('Expected patient to be defined');
+      expect.fail('Expected patient to be defined');
     }
     const expectedVersion = patient.meta?.versionId;
     if (!expectedVersion) {
-      fail('Expected version to be defined');
+      expect.fail('Expected version to be defined');
     }
 
     const [res2, updatedPatient] = await router.handleRequest(
@@ -181,7 +181,7 @@ describe('FHIR Router', () => {
     );
     expect(res1).toMatchObject(created);
     if (!patient) {
-      fail('Expected patient to be defined');
+      expect.fail('Expected patient to be defined');
     }
 
     const [res2] = await router.handleRequest(
@@ -200,6 +200,25 @@ describe('FHIR Router', () => {
       repo
     );
     expect(res2).toMatchObject(preconditionFailed);
+  });
+
+  test('Delete with precondition', async () => {
+    const patient = await repo.createResource<Patient>({ resourceType: 'Patient' });
+
+    const [res1] = await router.handleRequest(
+      { ...makeSimpleRequest('DELETE', `/Patient/${patient.id}`), headers: { 'if-match': 'W/"incorrect"' } },
+      repo
+    );
+    expect(res1).toMatchObject(preconditionFailed);
+
+    const [res2] = await router.handleRequest(
+      {
+        ...makeSimpleRequest('DELETE', `/Patient/${patient.id}`),
+        headers: { 'if-match': `W/"${patient.meta?.versionId}"` },
+      },
+      repo
+    );
+    expect(res2).toMatchObject(allOk);
   });
 
   test('Search by post', async () => {
@@ -296,8 +315,22 @@ describe('FHIR Router', () => {
       makeSimpleRequest('PATCH', `/Patient/${patient?.id}`, { foo: 'bar' }),
       repo
     );
-    expect(res4).toMatchObject(badRequest('Patch body must be an array'));
+    expect(res4).toMatchObject(badRequest('Invalid patch body'));
     expect(patient4).toBeUndefined();
+
+    const [res5, patient5] = await router.handleRequest(
+      makeSimpleRequest('PATCH', `/Patient/${patient?.id}`, [{ op: 'replace', path: '/resourceType', value: 'Basic' }]),
+      repo
+    );
+    expect(res5).toMatchObject(badRequest('Patch cannot change resource type'));
+    expect(patient5).toBeUndefined();
+
+    const [res6, patient6] = await router.handleRequest(
+      makeSimpleRequest('PATCH', `/Patient/${patient?.id}`, [{ op: 'replace', path: '/id', value: randomUUID() }]),
+      repo
+    );
+    expect(res6).toMatchObject(badRequest('Patch cannot change resource ID'));
+    expect(patient6).toBeUndefined();
   });
 
   test('Conditional PATCH', async () => {
@@ -440,14 +473,14 @@ describe('FHIR Router', () => {
         body: patient,
         params: {},
         query: {
-          _account: 'Organization/123',
+          _account: 'Organization/125',
         },
       },
       repo
     );
     expect(res).toMatchObject(created);
     expect(resource).toMatchObject(patient);
-    expect(resource?.meta?.account?.reference).toStrictEqual('Organization/123');
+    expect(resource?.meta?.account?.reference).toStrictEqual('Organization/125');
   });
 
   test('Custom system-level operation returns not found', async () => {

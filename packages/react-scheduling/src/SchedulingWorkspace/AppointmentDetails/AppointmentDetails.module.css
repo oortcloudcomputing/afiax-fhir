@@ -1,0 +1,9 @@
+/* AppointmentDetails.module.css */
+
+.details {
+  flex: 1;
+}
+
+.actions {
+  margin-top: auto;
+}

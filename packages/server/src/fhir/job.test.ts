@@ -1,15 +1,16 @@
 // SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
 // SPDX-License-Identifier: Apache-2.0
-import { ContentType } from '@medplum/core';
-import type { AsyncJob } from '@medplum/fhirtypes';
-import { randomUUID } from 'crypto';
+import { ContentType, createReference, getReferenceString, Logger } from '@medplum/core';
+import type { AsyncJob, Binary } from '@medplum/fhirtypes';
 import express from 'express';
 import request from 'supertest';
+import { vi } from 'vitest';
 import { initApp, shutdownApp } from '../app';
 import { loadTestConfig } from '../config/loader';
-import { createTestProject, waitForAsyncJob, withTestContext } from '../test.setup';
+import { runInAuthenticatedContext } from '../context';
+import { addTestUser, createTestProject, waitForAsyncJob, withTestContext } from '../test.setup';
 import { AsyncJobExecutor } from './operations/utils/asyncjobexecutor';
-import { Repository } from './repo';
+import { getProjectSystemRepo } from './repo';
 
 const app = express();
 
@@ -27,14 +28,9 @@ describe('Job status', () => {
   });
 
   beforeEach(async () => {
-    const testProject = await createTestProject({ withAccessToken: true });
+    const testProject = await createTestProject({ withAccessToken: true, withRepo: true });
     accessToken = testProject.accessToken;
-    asyncJobManager = new AsyncJobExecutor(
-      new Repository({
-        projects: [testProject.project],
-        author: { reference: 'User/' + randomUUID() },
-      })
-    );
+    asyncJobManager = new AsyncJobExecutor(testProject.repo);
   });
 
   test('in progress', () =>
@@ -45,7 +41,7 @@ describe('Job status', () => {
         .get(`/fhir/R4/job/${job.id}/status`)
         .set('Authorization', 'Bearer ' + accessToken);
 
-      expect(res.status).toBe(202);
+      expect(res).toHaveStatus(202);
       expect(res.get('Content-Type')).toStrictEqual('application/fhir+json; charset=utf-8');
       expect(res.body).toStrictEqual(expect.objectContaining({ id: job.id, request: job.request, status: 'accepted' }));
     }));
@@ -53,7 +49,7 @@ describe('Job status', () => {
   test('completed', () =>
     withTestContext(async () => {
       const job = await asyncJobManager.init('http://example.com');
-      const callback = jest.fn();
+      const callback = vi.fn();
 
       asyncJobManager.start(async () => {
         callback();
@@ -67,7 +63,7 @@ describe('Job status', () => {
         .get(`/fhir/R4/job/${job.id}/status`)
         .set('Authorization', 'Bearer ' + accessToken);
 
-      expect(res.status).toBe(200);
+      expect(res).toHaveStatus(200);
       expect(res.get('Content-Type')).toStrictEqual('application/fhir+json; charset=utf-8');
       expect(res.body).toStrictEqual(
         expect.objectContaining({ id: job.id, request: job.request, status: 'completed' })
@@ -81,14 +77,14 @@ describe('Job status', () => {
       const res1 = await request(app)
         .get(`/fhir/R4/job/${job.id}/status`)
         .set('Authorization', 'Bearer ' + accessToken);
-      expect(res1.status).toStrictEqual(202);
+      expect(res1).toHaveStatus(202);
       expect(res1.body?.status).toStrictEqual('accepted');
 
       // Cancel the job
       const res2 = await request(app)
         .delete(`/fhir/R4/job/${job.id}/status`)
         .set('Authorization', 'Bearer ' + accessToken);
-      expect(res2.status).toStrictEqual(202);
+      expect(res2).toHaveStatus(202);
       expect(res2.body).toMatchObject({
         resourceType: 'OperationOutcome',
         id: 'accepted',
@@ -109,7 +105,7 @@ describe('Job status', () => {
         .set('Authorization', 'Bearer ' + accessToken)
         .set('Content-Type', ContentType.FHIR_JSON);
 
-      expect(res3.status).toStrictEqual(200);
+      expect(res3).toHaveStatus(200);
       expect(res3.body).toMatchObject<AsyncJob>({
         id: job.id,
         resourceType: 'AsyncJob',
@@ -117,12 +113,23 @@ describe('Job status', () => {
         requestTime: job.requestTime,
         request: 'http://example.com',
       });
+
+      // Verify the status polling endpoint returns 200 (not 202) for cancelled jobs
+      // so that the client stops polling (fixes #5575)
+      const res4 = await request(app)
+        .get(`/fhir/R4/job/${job.id}/status`)
+        .set('Authorization', 'Bearer ' + accessToken);
+
+      expect(res4).toHaveStatus(200);
+      expect(res4.body).toStrictEqual(
+        expect.objectContaining({ id: job.id, request: job.request, status: 'cancelled' })
+      );
     }));
 
   test('Cancel -- error (job already completed)', () =>
     withTestContext(async () => {
       const job = await asyncJobManager.init('http://example.com');
-      const callback = jest.fn();
+      const callback = vi.fn();
 
       asyncJobManager.start(async () => {
         callback();
@@ -136,7 +143,7 @@ describe('Job status', () => {
         .get(`/fhir/R4/job/${job.id}/status`)
         .set('Authorization', 'Bearer ' + accessToken);
 
-      expect(res.status).toBe(200);
+      expect(res).toHaveStatus(200);
       expect(res.get('Content-Type')).toStrictEqual('application/fhir+json; charset=utf-8');
       expect(res.body).toStrictEqual(
         expect.objectContaining({ id: job.id, request: job.request, status: 'completed' })
@@ -147,7 +154,7 @@ describe('Job status', () => {
         .delete(`/fhir/R4/job/${job.id}/status`)
         .set('Authorization', 'Bearer ' + accessToken);
 
-      expect(res2.status).toBe(400);
+      expect(res2).toHaveStatus(400);
       expect(res2.get('Content-Type')).toStrictEqual('application/fhir+json; charset=utf-8');
       expect(res2.body).toMatchObject({
         resourceType: 'OperationOutcome',
@@ -162,4 +169,59 @@ describe('Job status', () => {
         ],
       });
     }));
+
+  test('Job access by other members is logged', async () => {
+    const { project, login, membership, client, repo, accessToken } = await createTestProject({
+      withClient: true,
+      withAccessToken: true,
+      withRepo: true,
+    });
+    const exec = new AsyncJobExecutor(repo);
+    const authState = { login, project, membership, userConfig: { resourceType: 'UserConfiguration' } } as const;
+    const job = await runInAuthenticatedContext(authState, undefined, undefined, undefined, () =>
+      exec.init('http://example.com/')
+    );
+    expect(job.requester?.reference).toStrictEqual(getReferenceString(client));
+    await exec.completeJob();
+    const otherMember = await addTestUser(project);
+    const binaryReader = await addTestUser(project);
+    const binary = await (
+      await getProjectSystemRepo(project)
+    ).createResource<Binary>({
+      resourceType: 'Binary',
+      contentType: ContentType.TEXT,
+      securityContext: createReference(job),
+      meta: { project: project.id },
+    });
+
+    const warnSpy = vi.spyOn(Logger.prototype, 'warn');
+    try {
+      for (const [token, path] of [
+        [accessToken, `/fhir/R4/job/${job.id}/status`],
+        [otherMember.accessToken, `/fhir/R4/AsyncJob/${job.id}`],
+        [otherMember.accessToken, `/fhir/R4/job/${job.id}/status`],
+        [otherMember.accessToken, `/fhir/R4/job/${job.id}/status`],
+        [binaryReader.accessToken, `/fhir/R4/Binary/${binary.id}`],
+      ] as const) {
+        const res = await request(app)
+          .get(path)
+          .set('Authorization', 'Bearer ' + token)
+          .set('Accept', ContentType.FHIR_JSON);
+        expect(res).toHaveStatus(200);
+      }
+
+      const calls = warnSpy.mock.calls.filter(([msg]) => msg === 'AsyncJob accessed by another user');
+      expect(calls.map(([, data]) => data)).toStrictEqual(
+        [otherMember, binaryReader].map((member) => ({
+          asyncJobId: job.id,
+          projectId: project.id,
+          requester: getReferenceString(client),
+          reader: getReferenceString(member.profile),
+          suppressed: 0,
+        }))
+      );
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
 });

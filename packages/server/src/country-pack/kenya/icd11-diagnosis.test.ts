@@ -1,14 +1,16 @@
 // SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
 // SPDX-License-Identifier: AGPL-3.0-only
+import type { WithId } from '@medplum/core';
 import { KenyaIcd10System, KenyaIcd11System, OperationOutcomeError } from '@medplum/core';
 import type { Claim, Condition, Project } from '@medplum/fhirtypes';
 import { initAppServices, shutdownApp } from '../../app';
 import { getConfig, loadTestConfig } from '../../config/loader';
 import type { Repository } from '../../fhir/repo';
-import { getGlobalSystemRepo } from '../../fhir/repo';
+import { getProjectSystemRepo } from '../../fhir/repo';
 import { createTestProject, withTestContext } from '../../test.setup';
 import { enforceKenyaIcd11Diagnosis } from './icd11-diagnosis';
 import type { KnhtsLookupResult } from './knhts';
+import { vi } from 'vitest';
 
 const kenyaProject = (enforcement?: string): Project => ({
   resourceType: 'Project',
@@ -137,7 +139,7 @@ describe('enforceKenyaIcd11Diagnosis', () => {
         ...icd11Condition,
         code: { coding: [{ system: KenyaIcd11System, code: '1A00&XN6S0' }] },
       };
-      const lookup = jest.fn(lookupOf({ '1A00': true }));
+      const lookup = vi.fn(lookupOf({ '1A00': true }));
       await expect(enforceKenyaIcd11Diagnosis(kenyaProject(), condition, undefined, false, lookup)).rejects.toThrow(
         'XN6S0'
       );
@@ -160,7 +162,7 @@ describe('enforceKenyaIcd11Diagnosis', () => {
 
     test('is not consulted when validation is disabled', async () => {
       getConfig().knhtsValidation = false;
-      const lookup = jest.fn(lookupOf({}));
+      const lookup = vi.fn(lookupOf({}));
       await expect(
         enforceKenyaIcd11Diagnosis(kenyaProject(), icd11Condition, undefined, false, lookup)
       ).resolves.toBeUndefined();
@@ -210,7 +212,7 @@ describe('Kenya ICD-11 diagnosis rule in the repository write path', () => {
 
   test('allows status updates to a legacy ICD-10-only Condition', () =>
     withTestContext(async () => {
-      const legacy = await getGlobalSystemRepo().createResource<Condition>({
+      const legacy = await (await getProjectSystemRepo(repo.currentProject() as WithId<Project>)).createResource<Condition>({
         ...icd10OnlyCondition,
         meta: { project: repo.currentProject()?.id },
       });

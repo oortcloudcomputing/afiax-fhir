@@ -75,8 +75,8 @@ describe('Measure/$kenya-evaluate-measure (DHA FUNC-QUAL-001)', () => {
       })
     );
     token = registered.accessToken;
-    project = await withTestContext(() =>
-      getProjectSystemRepo(registered.project).updateResource<Project>({
+    project = await withTestContext(async () =>
+      (await getProjectSystemRepo(registered.project)).updateResource<Project>({
         ...registered.project,
         setting: [{ name: 'countryPack', valueString: 'kenya' }],
       })

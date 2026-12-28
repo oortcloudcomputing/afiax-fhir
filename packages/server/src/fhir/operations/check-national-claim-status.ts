@@ -207,7 +207,7 @@ async function createClaimStatusAuditEvent(
   const auditEvent = createAuditEvent(
     RestfulOperationType,
     OperationInteraction,
-    ctx.project.id,
+    ctx.project,
     ctx.profile,
     undefined,
     outcome,

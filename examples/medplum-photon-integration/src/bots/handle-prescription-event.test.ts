@@ -15,6 +15,15 @@ import type {
 import { handleCreatePrescription, handler, handleUpdatePrescription } from './handle-prescription-event';
 import { getExistingMedicationRequest } from './utils';
 
+vi.mock('./utils.ts', async () => {
+  const actualModule = await vi.importActual('./utils.ts');
+  return {
+    ...actualModule,
+    verifyEvent: vi.fn().mockImplementation(() => true),
+    handlePhotonAuth: vi.fn().mockImplementation(() => 'example-auth-token'),
+  };
+});
+
 describe('Prescription webhooks', async () => {
   beforeAll(() => {
     indexStructureDefinitionBundle(readJson('fhir/r4/profiles-types.json') as Bundle);
@@ -22,15 +31,6 @@ describe('Prescription webhooks', async () => {
     for (const filename of SEARCH_PARAMETER_BUNDLE_FILES) {
       indexSearchParameterBundle(readJson(filename) as Bundle<SearchParameter>);
     }
-  });
-
-  vi.mock('./utils.ts', async () => {
-    const actualModule = await vi.importActual('./utils.ts');
-    return {
-      ...actualModule,
-      verifyEvent: vi.fn().mockImplementation(() => true),
-      handlePhotonAuth: vi.fn().mockImplementation(() => 'example-auth-token'),
-    };
   });
 
   const bot: Reference<Bot> = { reference: 'Bot/123' };
@@ -111,7 +111,7 @@ describe('Prescription webhooks', async () => {
       ...depletedEvent,
     };
 
-    prescriptionDepletedEvent.data.externalId = existingRequest.id as string;
+    prescriptionDepletedEvent.data.externalId = existingRequest.id;
 
     const updatedPrescription = await handler(medplum, {
       bot,
@@ -138,7 +138,7 @@ describe('Prescription webhooks', async () => {
       ...expiredEvent,
     };
 
-    prescriptionExpiredEvent.data.externalId = existingRequest.id as string;
+    prescriptionExpiredEvent.data.externalId = existingRequest.id;
 
     const updatedPrescription = await handler(medplum, {
       bot,
@@ -397,7 +397,7 @@ describe('Prescription webhooks', async () => {
       source: 'org:org_KzSVZBQixLRkqj5d',
       data: {
         id: 'rx_01G8AGBC91W1042CDRB19545EC',
-        externalId: existingPrescription.id as string,
+        externalId: existingPrescription.id,
         patient: {
           id: 'pat_ieUv67viS0lG18JN',
           externalId: '1234',

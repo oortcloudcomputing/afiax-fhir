@@ -56,7 +56,7 @@ export function initKafkaProducer(config: MedplumKafkaConfig): void {
   });
 
   state.topic = config.auditTopic ?? 'audit.events';
-  state.producer = kafka.producer({ allowAutoTopicCreation: false }) as KafkaProducer;
+  state.producer = kafka.producer({ allowAutoTopicCreation: false });
 
   state.producer.connect().catch((err: Error) => {
     console.error('[kafka] Producer connect failed:', err.message);

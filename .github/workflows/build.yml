@@ -17,7 +17,7 @@ permissions:
 jobs:
   build:
     name: Build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
       pull-requests: write
@@ -30,15 +30,21 @@ jobs:
       SECRETS_TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
 
     steps:
-      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@395ad3262231945c25e8478fd5baf05154b1d79f # v6.1.0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ matrix.node-version }}
           registry-url: 'https://registry.npmjs.org'
+          # After v6, the default for `package-manager-cache` is true. We however, have historically used caching with a fallback which is not supported by the setup-node action
+          # See: https://github.com/actions/setup-node/issues/328
+          package-manager-cache: false
+      - name: Install npm from packageManager
+        uses: ./.github/actions/install-npm
       - name: Cache node modules
-        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         env:
           cache-name: cache-node-modules
         with:
@@ -69,13 +75,14 @@ jobs:
         env:
           MEDPLUM_BASE_URL: '__MEDPLUM_BASE_URL__'
           MEDPLUM_CLIENT_ID: '__MEDPLUM_CLIENT_ID__'
+          FOOMEDICAL_PROJECT_ID: '__FOOMEDICAL_PROJECT_ID__'
           MEDPLUM_REGISTER_ENABLED: '__MEDPLUM_REGISTER_ENABLED__'
           GOOGLE_CLIENT_ID: '__GOOGLE_CLIENT_ID__'
           RECAPTCHA_SITE_KEY: '__RECAPTCHA_SITE_KEY__'
 
   eslint:
     name: Run eslint
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     needs: [build]
     env:
@@ -84,15 +91,21 @@ jobs:
       eslint_errs: ${{ steps.fmt.outputs.eslint_errs }}
 
     steps:
-      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@395ad3262231945c25e8478fd5baf05154b1d79f # v6.1.0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24'
           registry-url: 'https://registry.npmjs.org'
+          # After v6, the default for `package-manager-cache` is true. We however, have historically used caching with a fallback which is not supported by the setup-node action
+          # See: https://github.com/actions/setup-node/issues/328
+          package-manager-cache: false
+      - name: Install npm from packageManager
+        uses: ./.github/actions/install-npm
       - name: Cache node modules
-        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         env:
           cache-name: cache-node-modules
         with:
@@ -122,7 +135,7 @@ jobs:
         id: fmt
         run: |
           rm -f .failed
-          npm run lint 2> eslint.err > eslint1.err || echo 'failed' > .failed 
+          npm run lint 2> eslint.err > eslint1.err || echo 'failed' > .failed
 
           if [ -s .failed ]; then
             delimiter="$(openssl rand -hex 8)"
@@ -152,24 +165,37 @@ jobs:
           exit 1
 
   test:
-    name: Run tests
-    runs-on: ubuntu-latest
+    # Explicit name keeps required check names stable across datastore version bumps
+    name: Run tests (${{ matrix.node-version }}, ${{ matrix.pg-version }}, ${{ matrix.datastore }})
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     needs: [build]
     strategy:
       matrix:
         node-version: [22, 24]
         pg-version: [14, 18]
-        redis-version: [7]
+        datastore: [valkey, redis]
+        include:
+          - datastore: valkey
+            datastore-image: 'valkey/valkey:8.1.11'
+          - datastore: redis
+            datastore-image: 'redis:7'
+    permissions:
+      pull-requests: write # for coveralls to create coverage comments
     env:
       NODE_OPTIONS: --max-old-space-size=8192
       NODE_VERSION: ${{ matrix.node-version }}
       PG_VERSION: ${{ matrix.pg-version }}
-      REDIS_VERSION: ${{ matrix.redis-version }}
       SECRETS_TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
+      # Vitest defaults to one worker per core minus one; with coverage on 16 cores, that
+      # contention pushes CPU-bound tests past their timeouts. Each non-serial vite config reads
+      # this (falling back to 75%), so serial packages (agent, hl7, cdk) keep maxWorkers: 1.
+      TEST_MAX_WORKERS: '75%'
     services:
       postgres:
         image: postgres:${{ matrix.pg-version }}
+        # Fork PRs don't get secrets; empty username/password (or null) fail template validation, so fall back to an empty mapping
+        credentials: ${{ secrets.DOCKERHUB_USERNAME && fromJSON(format('{{"username":{0},"password":{1}}}', toJSON(secrets.DOCKERHUB_USERNAME), toJSON(secrets.DOCKERHUB_TOKEN))) || fromJSON('{}') }}
         env:
           POSTGRES_DB: medplum
           POSTGRES_USER: medplum
@@ -182,9 +208,13 @@ jobs:
         ports:
           - 5432:5432
       redis:
-        image: redis:${{ matrix.redis-version }}
+        image: ${{ matrix.datastore-image }}
+        # Fork PRs don't get secrets; empty username/password (or null) fail template validation, so fall back to an empty mapping
+        credentials: ${{ secrets.DOCKERHUB_USERNAME && fromJSON(format('{{"username":{0},"password":{1}}}', toJSON(secrets.DOCKERHUB_USERNAME), toJSON(secrets.DOCKERHUB_TOKEN))) || fromJSON('{}') }}
+        # The Valkey image ships redis-server/redis-cli symlinks, so one command and health check serve both images
+        command: redis-server --requirepass medplum
         options: >-
-          --health-cmd "redis-cli ping"
+          --health-cmd "redis-cli --no-auth-warning -a medplum ping"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -192,15 +222,21 @@ jobs:
           - 6379:6379
 
     steps:
-      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@395ad3262231945c25e8478fd5baf05154b1d79f # v6.1.0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ matrix.node-version }}
           registry-url: 'https://registry.npmjs.org'
+          # After v6, the default for `package-manager-cache` is true. We however, have historically used caching with a fallback which is not supported by the setup-node action
+          # See: https://github.com/actions/setup-node/issues/328
+          package-manager-cache: false
+      - name: Install npm from packageManager
+        uses: ./.github/actions/install-npm
       - name: Cache node modules
-        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         env:
           cache-name: cache-node-modules
         with:
@@ -238,24 +274,83 @@ jobs:
         env:
           POSTGRES_HOST: localhost
           POSTGRES_PORT: 5432
-          REDIS_PASSWORD_DISABLED_IN_TESTS: 1
+          SERVER_TEST_CACHE_KEY: NODE${{ matrix.node-version }}-PG${{ matrix.pg-version }}-${{ matrix.datastore }}
+          NO_COVERAGE: ${{ case(matrix.node-version == 22 && matrix.pg-version == 14 && matrix.datastore == 'valkey', '', '1') }}
+
       - name: Coveralls GitHub Action
-        if: ${{ matrix.node-version == 22 && matrix.pg-version == 14 && matrix.redis-version == 7 }}
+        if: ${{ matrix.node-version == 22 && matrix.pg-version == 14 && matrix.datastore == 'valkey' }}
         continue-on-error: true
-        uses: coverallsapp/github-action@09b709cf6a16e30b0808ba050c7a6e8a5ef13f8d # master
+        uses: coverallsapp/github-action@8d6379e14d29928660c4ba802d8e85393440b329 # v2.3.8
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
+          file: coverage/lcov.info
       - name: SonarCloud Scan
-        if: ${{ matrix.node-version == 22 && matrix.pg-version == 14 && matrix.redis-version == 7 }}
+        # Skip on fork PRs (SONAR_TOKEN is unavailable to forks). Still runs on push to
+        # main and merge_group; for pull_request events, only runs when the PR head is on
+        # this repo rather than a fork.
+        if: ${{ !github.event.pull_request.head.repo.fork && matrix.node-version == 22 && matrix.pg-version == 14 && matrix.datastore == 'valkey' }}
         continue-on-error: true
-        uses: SonarSource/sonarqube-scan-action@01850e2590cc09ed26831056406ae1525aa41ad5 # master
+        uses: SonarSource/sonarqube-scan-action@1009b05c32072ad95b6242fa54530fbff21bfc91 # master
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
+  test-examples:
+    name: Run example tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    needs: [build]
+    strategy:
+      matrix:
+        node-version: [22, 24]
+    env:
+      NODE_OPTIONS: --max-old-space-size=8192
+      NODE_VERSION: ${{ matrix.node-version }}
+      SECRETS_TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ matrix.node-version }}
+          registry-url: 'https://registry.npmjs.org'
+          # After v6, the default for `package-manager-cache` is true. We however, have historically used caching with a fallback which is not supported by the setup-node action
+          # See: https://github.com/actions/setup-node/issues/328
+          package-manager-cache: false
+      - name: Install npm from packageManager
+        uses: ./.github/actions/install-npm
+      - name: Cache node modules
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        env:
+          cache-name: cache-node-modules
+        with:
+          path: ~/.npm
+          key: ${{ runner.os }}-build-${{ env.cache-name }}-${{ hashFiles('**/package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-build-${{ env.cache-name }}-
+            ${{ runner.os }}-build-
+            ${{ runner.os }}-
+      - id: install
+        name: Install deps
+        run: npm ci
+      - name: Setup TurboRepo
+        # Conditionally setup turborepo
+        # In the past, turborepo would silently ignore empty environment variables
+        # This is no longer the case, so we need to check if the secret is set
+        # You cannot use `if: ${{ secrets.TURBO_TOKEN != '' }}` because secrets are not available in the `if` condition
+        if: ${{ env.SECRETS_TURBO_TOKEN != '' }}
+        run: |
+          echo "TURBO_TOKEN=${{ secrets.TURBO_TOKEN }}" >> $GITHUB_ENV
+          echo "TURBO_TEAM=${{ secrets.TURBO_TEAM }}" >> $GITHUB_ENV
+          echo "TURBO_CACHE=remote:rw" >> $GITHUB_ENV
+      - name: Test Examples
+        run: ./scripts/test-examples.sh
+
   e2e:
-    name: Run e2e tests
-    # Playwright 1.58 can't install Chromium on ubuntu-latest (26.04). Unpin after upgrading Playwright.
+    name: Run e2e tests (${{ matrix.node-version }}, ${{ matrix.pg-version }}, ${{ matrix.datastore }})
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     needs: [build]
@@ -263,16 +358,22 @@ jobs:
       matrix:
         node-version: [22, 24]
         pg-version: [14, 18]
-        redis-version: [7]
+        datastore: [valkey, redis]
+        include:
+          - datastore: valkey
+            datastore-image: 'valkey/valkey:8.1.11'
+          - datastore: redis
+            datastore-image: 'redis:7'
     env:
       NODE_OPTIONS: --max-old-space-size=8192
       NODE_VERSION: ${{ matrix.node-version }}
       PG_VERSION: ${{ matrix.pg-version }}
-      REDIS_VERSION: ${{ matrix.redis-version }}
       SECRETS_TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
     services:
       postgres:
         image: postgres:${{ matrix.pg-version }}
+        # Fork PRs don't get secrets; empty username/password (or null) fail template validation, so fall back to an empty mapping
+        credentials: ${{ secrets.DOCKERHUB_USERNAME && fromJSON(format('{{"username":{0},"password":{1}}}', toJSON(secrets.DOCKERHUB_USERNAME), toJSON(secrets.DOCKERHUB_TOKEN))) || fromJSON('{}') }}
         env:
           POSTGRES_DB: medplum
           POSTGRES_USER: medplum
@@ -285,9 +386,13 @@ jobs:
         ports:
           - 5432:5432
       redis:
-        image: redis:${{ matrix.redis-version }}
+        image: ${{ matrix.datastore-image }}
+        # Fork PRs don't get secrets; empty username/password (or null) fail template validation, so fall back to an empty mapping
+        credentials: ${{ secrets.DOCKERHUB_USERNAME && fromJSON(format('{{"username":{0},"password":{1}}}', toJSON(secrets.DOCKERHUB_USERNAME), toJSON(secrets.DOCKERHUB_TOKEN))) || fromJSON('{}') }}
+        # The Valkey image ships redis-server/redis-cli symlinks, so one command and health check serve both images
+        command: redis-server --requirepass medplum
         options: >-
-          --health-cmd "redis-cli ping"
+          --health-cmd "redis-cli --no-auth-warning -a medplum ping"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -295,15 +400,21 @@ jobs:
           - 6379:6379
 
     steps:
-      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@395ad3262231945c25e8478fd5baf05154b1d79f # v6.1.0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ matrix.node-version }}
           registry-url: 'https://registry.npmjs.org'
+          # After v6, the default for `package-manager-cache` is true. We however, have historically used caching with a fallback which is not supported by the setup-node action
+          # See: https://github.com/actions/setup-node/issues/328
+          package-manager-cache: false
+      - name: Install npm from packageManager
+        uses: ./.github/actions/install-npm
       - name: Cache node modules
-        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         env:
           cache-name: cache-node-modules
         with:
@@ -340,6 +451,41 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Build Medplum
         run: npm run build:fast
+      - name: Smoke test npm run dev
+        run: |
+          pushd packages/server
+          setsid npm run dev > server-dev.log 2>&1 &
+          SERVER_PID=$!
+          popd
+
+          MAX_RETRIES=24
+          RETRY_COUNT=0
+
+          until curl -s -f http://localhost:8103/healthcheck > /dev/null; do
+            if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+              echo "Dev server process exited before healthcheck passed."
+              cat packages/server/server-dev.log
+              exit 1
+            fi
+
+            if [ $RETRY_COUNT -ge $MAX_RETRIES ]; then
+              echo "Max retries reached. Dev server not ready."
+              cat packages/server/server-dev.log
+              kill -- "-$SERVER_PID" 2>/dev/null || true
+              exit 1
+            fi
+
+            RETRY_COUNT=$((RETRY_COUNT + 1))
+            echo "Waiting for healthcheck... (Attempt $RETRY_COUNT/$MAX_RETRIES)"
+            sleep 5
+          done
+
+          echo "Healthcheck passed. Stopping dev server."
+          kill -- "-$SERVER_PID" 2>/dev/null || true
+          # wait only reaps the shell child; descendants may still hold port 8103
+          wait "$SERVER_PID" 2>/dev/null || true
+          # last resort if something is still listening
+          kill -9 -- "-$SERVER_PID" 2>/dev/null || true
       - name: Start server and app
         run: |
           pushd packages/server
@@ -348,8 +494,6 @@ jobs:
           pushd packages/app
           npm run preview > app.log 2>&1 &
           popd
-        env:
-          REDIS_PASSWORD_DISABLED_IN_TESTS: 1
       - name: Wait for deployment to be ready
         run: |
           # Add retry mechanism for deployment readiness check
@@ -362,7 +506,7 @@ jobs:
               cat packages/server/server.log
               exit 1
             fi
-            
+
             RETRY_COUNT=$((RETRY_COUNT + 1))
             echo "Waiting for deployment to be ready... (Attempt $RETRY_COUNT/$MAX_RETRIES)"
             sleep 30
@@ -374,10 +518,10 @@ jobs:
           npm run test:smoke
           popd
       - name: Upload test results
-        if: ${{ failure() || (matrix.node-version == 22 && matrix.pg-version == 14 && matrix.redis-version == 7) }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ failure() || (matrix.node-version == 22 && matrix.pg-version == 14 && matrix.datastore == 'valkey') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-test-results-node-${{ matrix.node-version }}-pg-${{ matrix.pg-version }}-redis-${{ matrix.redis-version }}
+          name: e2e-test-results-node-${{ matrix.node-version }}-pg-${{ matrix.pg-version }}-${{ matrix.datastore }}
           path: |
             packages/e2e/playwright-report/
             packages/e2e/test-results/
@@ -385,7 +529,7 @@ jobs:
 
   build-docs:
     name: Build the docs
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
       pull-requests: write
@@ -395,15 +539,21 @@ jobs:
       SECRETS_TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
 
     steps:
-      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@395ad3262231945c25e8478fd5baf05154b1d79f # v6.1.0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           registry-url: 'https://registry.npmjs.org'
+          # After v6, the default for `package-manager-cache` is true. We however, have historically used caching with a fallback which is not supported by the setup-node action
+          # See: https://github.com/actions/setup-node/issues/328
+          package-manager-cache: false
+      - name: Install npm from packageManager
+        uses: ./.github/actions/install-npm
       - name: Cache node modules
-        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         env:
           cache-name: cache-node-modules
         with:
@@ -428,6 +578,7 @@ jobs:
         env:
           MEDPLUM_BASE_URL: '__MEDPLUM_BASE_URL__'
           MEDPLUM_CLIENT_ID: '__MEDPLUM_CLIENT_ID__'
+          FOOMEDICAL_PROJECT_ID: '__FOOMEDICAL_PROJECT_ID__'
           MEDPLUM_REGISTER_ENABLED: '__MEDPLUM_REGISTER_ENABLED__'
           GOOGLE_CLIENT_ID: '__GOOGLE_CLIENT_ID__'
           RECAPTCHA_SITE_KEY: '__RECAPTCHA_SITE_KEY__'

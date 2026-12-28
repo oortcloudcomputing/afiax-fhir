@@ -439,7 +439,7 @@ export async function releaseLabResult(
   const performer = me(medplum);
   const context: LabResultContext = {
     order: { reference: `ServiceRequest/${order.id}` },
-    subject: (order.subject ?? item.task.for) as Observation['subject'],
+    subject: (order.subject ?? item.task.for),
     encounter: order.encounter ?? item.task.encounter,
     specimen: specimenRef,
     performer,
@@ -490,7 +490,7 @@ export async function releaseLabResult(
       encounter: context.encounter,
       about: [createReference(report)],
       sender: performer as Communication['sender'],
-      recipient: [requester as NonNullable<Communication['recipient']>[number]],
+      recipient: [requester],
       sent: now.toISOString(),
       topic: { text: `Critical result: ${labTestName(item)}` },
       payload: [{ contentString: `CRITICAL ${labTestName(item)}: ${values}. Please review the patient now.` }],

@@ -161,7 +161,7 @@ export async function saveKenyaOrderFavourites(
     code: {
       coding: [{ system: KenyaUserPreferenceSystem, code: KenyaOrderFavouritesCode, display: 'Order favourites' }],
     },
-    author: profile ? (createReference(profile) as Basic['author']) : undefined,
+    author: profile ? (createReference(profile)) : undefined,
     extension,
   });
 }

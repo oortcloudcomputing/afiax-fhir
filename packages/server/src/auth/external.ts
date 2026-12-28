@@ -2,23 +2,31 @@
 // SPDX-License-Identifier: Apache-2.0
 import {
   badRequest,
+  concatUrls,
   ContentType,
   encodeBase64,
+  isString,
   OAuthGrantType,
   OAuthTokenAuthMethod,
   OperationOutcomeError,
   parseJWTPayload,
+  resolveId,
 } from '@medplum/core';
-import type { ClientApplication, IdentityProvider } from '@medplum/fhirtypes';
+import type { ClientApplication, DomainConfiguration, IdentityProvider, Project, User } from '@medplum/fhirtypes';
 import type { Request, Response } from 'express';
-import fetch from 'node-fetch';
-import { randomUUID } from 'node:crypto';
+import { body } from 'express-validator';
+import { createRemoteJWKSet, customFetch, jwtVerify } from 'jose';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { getConfig } from '../config/loader';
 import { sendOutcome } from '../fhir/outcomes';
-import { globalLogger } from '../logger';
+import { getGlobalSystemRepo } from '../fhir/repo';
+import { getLogger, globalLogger } from '../logger';
 import { getClientRedirectUri } from '../oauth/clients';
 import type { CodeChallengeMethod } from '../oauth/utils';
-import { getClientApplication, tryLogin } from '../oauth/utils';
+import { getClientApplication, hashCode, isExternalEmailUnverified, tryLogin } from '../oauth/utils';
+import { getCacheRedis } from '../redis';
+import { getProjectScopedUrl, safeFetch } from '../util/url';
+import { makeValidationMiddleware } from '../util/validator';
 import { AFIAX_IAM_DOMAIN, getAllowedSignInPage } from './iam';
 import { getDomainConfiguration } from './method';
 
@@ -29,6 +37,7 @@ import { getDomainConfiguration } from './method';
 
 export interface ExternalAuthState {
   domain?: string;
+  issuer?: string;
   projectId?: string;
   clientId?: string;
   scope?: string;
@@ -37,51 +46,202 @@ export interface ExternalAuthState {
   codeChallenge?: string;
   codeChallengeMethod?: CodeChallengeMethod;
   redirectUri?: string;
+  returnTo?: string;
+}
+
+const EXTERNAL_AUTH_STATE_FIELDS = [
+  'domain',
+  'issuer',
+  'projectId',
+  'clientId',
+  'scope',
+  'nonce',
+  'launch',
+  'codeChallenge',
+  'codeChallengeMethod',
+  'redirectUri',
+  'returnTo',
+] as const;
+
+/** Long enough for a slow sign-in at the identity provider, such as one with MFA. */
+export const EXTERNAL_AUTH_STATE_TTL_SECONDS = 10 * 60;
+const MAX_EXTERNAL_AUTH_STATE_FIELD_LENGTH = 4096;
+
+interface ExternalAuthStateRecord {
+  loginRequest: ExternalAuthState;
+  /** Sent as `code_verifier` to the identity provider token endpoint when `usePkce` is set. */
+  idpVerifier?: string;
+  /** Undefined for the shared `/auth/external` callback. */
+  callbackClientId?: string;
+}
+
+type IdentitySource = NonNullable<IdentityProvider['identitySource']>;
+type IdentityMappingMode = NonNullable<IdentityProvider['identityMappingMode']>;
+
+export interface ExternalLoginIdentity {
+  email?: string;
+  externalId?: string;
+}
+
+export const externalStartValidator = makeValidationMiddleware([
+  body([...EXTERNAL_AUTH_STATE_FIELDS])
+    .optional()
+    .isString()
+    .isLength({ max: MAX_EXTERNAL_AUTH_STATE_FIELD_LENGTH }),
+  body('codeChallenge').notEmpty().withMessage('Missing code challenge'),
+  body('codeChallengeMethod').isIn(['S256', 'plain']).withMessage('Invalid code challenge method'),
+]);
+
+/**
+ * Starts sign in with an external identity provider: stores the login request under a random `state` and returns
+ * the identity provider authorize URL. The callback trusts only the stored request, not its own URL.
+ * @param req - The HTTP request.
+ * @param res - The HTTP response.
+ */
+export async function externalStartHandler(req: Request, res: Response): Promise<void> {
+  const loginRequest: ExternalAuthState = {};
+  for (const field of EXTERNAL_AUTH_STATE_FIELDS) {
+    if (req.body[field] !== undefined) {
+      (loginRequest as Record<string, string>)[field] = req.body[field];
+    }
+  }
+
+  // Client identity providers use the per-client callback, unless allowed on the shared callback
+  let callbackClientId: string | undefined;
+  if (loginRequest.clientId) {
+    const client = await getClientApplication(loginRequest.clientId);
+    if (client.identityProvider && !(await isLegacyExternalAuthAllowed(client))) {
+      callbackClientId = loginRequest.clientId;
+    }
+  }
+
+  let domainConfig: DomainConfiguration | undefined;
+  if (loginRequest.domain && callbackClientId === undefined) {
+    domainConfig = await getDomainConfiguration(loginRequest.domain);
+  }
+
+  const { idp, client } = await getIdentityProvider(loginRequest, domainConfig, callbackClientId);
+  if (!idp?.authorizeUrl || !idp.clientId) {
+    sendOutcome(res, badRequest('Identity provider not found'));
+    return;
+  }
+
+  let url: URL;
+  try {
+    url = new URL(idp.authorizeUrl);
+  } catch {
+    sendOutcome(res, badRequest('Invalid authorize URL for external identity provider'));
+    return;
+  }
+
+  const state = randomBytes(32).toString('base64url');
+  const idpVerifier = idp.usePkce ? randomBytes(32).toString('base64url') : undefined;
+  const record: ExternalAuthStateRecord = { loginRequest, idpVerifier, callbackClientId };
+  await getCacheRedis().set(
+    getExternalAuthStateKey(state),
+    JSON.stringify(record),
+    'EX',
+    EXTERNAL_AUTH_STATE_TTL_SECONDS
+  );
+
+  url.searchParams.set('response_type', 'code');
+  url.searchParams.set('client_id', idp.clientId);
+  url.searchParams.set('redirect_uri', getExternalCallbackUrl(req, callbackClientId));
+  // Matches the scope sent by `getExternalAuthRedirectUri` (client) and `isExternalAuth` (domain)
+  url.searchParams.set('scope', (client?.identityProvider ? loginRequest.scope : undefined) ?? 'openid profile email');
+  url.searchParams.set('state', state);
+  if (idpVerifier) {
+    url.searchParams.set('code_challenge', hashCode(idpVerifier));
+    url.searchParams.set('code_challenge_method', 'S256');
+  }
+
+  res.status(200).json({ url: url.toString() });
 }
 
 export async function externalCallbackHandler(req: Request, res: Response): Promise<void> {
+  // Set when the identity provider redirected to the per-client callback path /auth/external/:clientId
+  const callbackClientId = req.params.clientId as string | undefined;
+
   const code = req.query.code as string;
   if (!code) {
     sendOutcome(res, badRequest('Missing code'));
     return;
   }
 
-  const state = req.query.state as string;
-  if (!state) {
+  const state = req.query.state;
+  if (!isString(state) || !state) {
     sendOutcome(res, badRequest('Missing state'));
     return;
   }
 
+  // JSON state is the legacy form built by the browser; any other state was issued by externalStartHandler
+  const jsonState = state.startsWith('{');
   let body: ExternalAuthState;
-  try {
-    body = JSON.parse(state);
-  } catch {
-    sendOutcome(res, badRequest('Invalid state'));
+  let idpVerifier: string | undefined;
+  if (jsonState) {
+    try {
+      body = JSON.parse(state);
+    } catch {
+      sendOutcome(res, badRequest('Invalid state'));
+      return;
+    }
+    // Legacy JSON state comes straight from the query string, so check the domain type before string operations
+    if (body.domain !== undefined && !isString(body.domain)) {
+      sendOutcome(res, badRequest('Invalid state'));
+      return;
+    }
+    idpVerifier = body.codeChallenge;
+  } else {
+    // Single use
+    const value = await getCacheRedis().getdel(getExternalAuthStateKey(state));
+    if (!value) {
+      sendOutcome(res, badRequest('Invalid state'));
+      return;
+    }
+    const record = JSON.parse(value) as ExternalAuthStateRecord;
+    if (record.callbackClientId !== callbackClientId) {
+      sendOutcome(res, badRequest('Invalid client'));
+      return;
+    }
+    body = record.loginRequest;
+    idpVerifier = record.idpVerifier;
+  }
+
+  if (callbackClientId !== undefined && body.clientId !== callbackClientId) {
+    sendOutcome(res, badRequest('Invalid client'));
     return;
   }
 
-  const { idp, client } = await getIdentityProvider(body);
+  // The per-client path only uses its client's identity provider and redirect URIs
+  let domainConfig: DomainConfiguration | undefined;
+  if (body.domain && callbackClientId === undefined) {
+    domainConfig = await getDomainConfiguration(body.domain);
+  }
+
+  const { idp, client } = await getIdentityProvider(body, domainConfig, callbackClientId);
   if (!idp) {
     sendOutcome(res, badRequest('Identity provider not found'));
     return;
   }
 
-  const userInfo = await verifyExternalCode(idp, code, body.codeChallenge);
+  // RFC 9207: if the identity provider reports its issuer, it must match the configured issuer
+  const iss = req.query.iss;
+  if (iss !== undefined && idp.issuer && iss !== idp.issuer) {
+    sendOutcome(res, badRequest('Invalid issuer'));
+    return;
+  }
 
-  let email: string | undefined = undefined;
-  let externalId: string | undefined = undefined;
-  if (idp.useSubject) {
-    externalId = userInfo.sub as string | undefined;
-    if (!externalId) {
-      sendOutcome(res, badRequest('External token does not contain subject'));
+  const userInfo = await verifyExternalCode(idp, code, idpVerifier, getExternalCallbackUrl(req, callbackClientId));
+
+  let identity: ExternalLoginIdentity;
+  try {
+    identity = await resolveExternalLoginIdentity(idp, userInfo);
+  } catch (err) {
+    if (err instanceof OperationOutcomeError) {
+      sendOutcome(res, err.outcome);
       return;
     }
-  } else {
-    email = (userInfo.email as string | undefined)?.toLowerCase();
-    if (!email) {
-      sendOutcome(res, badRequest('External token does not contain email address'));
-      return;
-    }
+    throw err;
   }
 
   if (body.domain === AFIAX_IAM_DOMAIN) {
@@ -90,7 +250,7 @@ export async function externalCallbackHandler(req: Request, res: Response): Prom
       sendOutcome(res, badRequest('Afiax IAM has not verified this email address'));
       return;
     }
-  } else if (body.domain && !email?.endsWith('@' + body.domain)) {
+  } else if (body.domain && !identity.email?.endsWith('@' + body.domain.toLowerCase())) {
     sendOutcome(res, badRequest('Email address does not match domain'));
     return;
   }
@@ -106,11 +266,11 @@ export async function externalCallbackHandler(req: Request, res: Response): Prom
 
   const login = await tryLogin({
     authMethod: 'external',
-    email,
-    externalId,
-    projectId: projectId,
+    email: identity.email,
+    externalId: identity.externalId,
+    projectId,
     clientId: body.clientId,
-    scope: body.scope ?? 'openid offline',
+    scope: body.scope ?? 'openid offline_access',
     nonce: body.nonce ?? randomUUID(),
     launchId: body.launch,
     codeChallenge: body.codeChallenge,
@@ -119,14 +279,36 @@ export async function externalCallbackHandler(req: Request, res: Response): Prom
     userAgent: req.get('User-Agent'),
   });
 
+  if (callbackClientId === undefined && client?.identityProvider) {
+    getLogger().warn('Client identity provider signed in through the shared external auth callback', {
+      clientId: client.id,
+      projectId: client.meta?.project,
+    });
+  }
+
+  if (jsonState) {
+    getLogger().warn('External auth signed in with JSON state', {
+      clientId: body.clientId,
+      projectId,
+      domain: body.domain,
+      issuer: idp.issuer,
+      callback: callbackClientId === undefined ? 'shared' : 'per-client',
+    });
+  }
+
+  // The identity provider authenticated the user, which is the control this flag records.
+  await getGlobalSystemRepo().patchResource<User>('User', resolveId(login.user) as string, [
+    { op: 'add', path: '/emailVerified', value: true },
+  ]);
+
   if (login.membership && body.redirectUri && client) {
-    // Exact match only (GHSA-m44r-7c5h-m6mj): a prefix match let a lookalike host such as
-    // https://provider.afiax.africa.attacker.example receive the sign-in code.
+    // Get the redirect URI from the client application
     const redirectUri = getClientRedirectUri(client, body.redirectUri);
     if (!redirectUri) {
       sendOutcome(res, badRequest('Invalid redirect URI'));
       return;
     }
+
     const redirectUrl = new URL(redirectUri);
     redirectUrl.searchParams.set('login', login.id);
     redirectUrl.searchParams.set('code', login.code as string);
@@ -134,19 +316,26 @@ export async function externalCallbackHandler(req: Request, res: Response): Prom
     return;
   }
 
-  const signInPage = login.launch ? 'oauth' : 'signin';
   // An Afiax IAM sign-in goes back to the app it started from (provider., app.), whose storage
   // holds the PKCE verifier (ADR-015 section 11)
   const appSignIn =
     !login.launch && body.domain === AFIAX_IAM_DOMAIN ? getAllowedSignInPage(body.redirectUri) : undefined;
+  let signInPage: string;
+  if (isValidReturnToUrl(body.returnTo, domainConfig)) {
+    // This is the case for external auth with a returnTo URL specified in the state.
+    signInPage = body.returnTo;
+  } else {
+    // This is the fallback case for external auth without a client application or redirect URI.
+    signInPage = concatUrls(getConfig().appBaseUrl, login.launch ? 'oauth' : 'signin');
+  }
+
   const redirectUrl = appSignIn ?? new URL(signInPage, getConfig().appBaseUrl);
   redirectUrl.searchParams.set('login', login.id);
   redirectUrl.searchParams.set('scope', login.scope as string);
   redirectUrl.searchParams.set('nonce', login.nonce as string);
-  if (login.codeChallenge) {
+  // A plain challenge is the verifier itself, so keep it out of the URL
+  if (login.codeChallenge && login.codeChallengeMethod !== 'plain') {
     redirectUrl.searchParams.set('code_challenge', login.codeChallenge);
-  }
-  if (login.codeChallengeMethod) {
     redirectUrl.searchParams.set('code_challenge_method', login.codeChallengeMethod as string);
   }
   res.redirect(redirectUrl.toString());
@@ -155,29 +344,103 @@ export async function externalCallbackHandler(req: Request, res: Response): Prom
 /**
  * Tries to find the identity provider configuration.
  * @param state - The external auth state.
+ * @param domainConfig - The domain configuration.
+ * @param callbackClientId - The client ID from the per-client callback path, if any.
  * @returns External identity provider definition if found.
  */
 async function getIdentityProvider(
-  state: ExternalAuthState
+  state: ExternalAuthState,
+  domainConfig: DomainConfiguration | undefined,
+  callbackClientId: string | undefined
 ): Promise<{ idp?: IdentityProvider; client?: ClientApplication }> {
   let idp: IdentityProvider | undefined;
   let client: ClientApplication | undefined;
 
+  if (callbackClientId !== undefined) {
+    // The per-client path only serves that client's identity provider
+    client = await getClientApplication(callbackClientId);
+    return { idp: client.identityProvider, client };
+  }
+
   if (state.clientId) {
     client = await getClientApplication(state.clientId);
     if (client.identityProvider) {
+      if (!(await isLegacyExternalAuthAllowed(client))) {
+        getLogger().warn('Client identity provider refused on the shared external auth callback', {
+          clientId: client.id,
+          projectId: client.meta?.project,
+        });
+        throw new OperationOutcomeError(
+          badRequest(
+            `Client identity provider must use the per-client callback ${getConfig().baseUrl}auth/external/${client.id}`
+          )
+        );
+      }
       return { idp: client.identityProvider, client };
     }
   }
 
-  if (state.domain) {
-    const domainConfig = await getDomainConfiguration(state.domain);
-    if (domainConfig?.identityProvider) {
-      idp = domainConfig.identityProvider;
-    }
+  if (domainConfig?.identityProvider) {
+    idp = domainConfig.identityProvider;
+  }
+
+  if (!idp && state.issuer) {
+    idp = getConfig().externalAuthProviders?.find((provider) => provider.issuer === state.issuer)?.identityProvider;
   }
 
   return { idp, client };
+}
+
+/**
+ * Maps the claims from an external identity provider to the identity used to look up the Medplum user.
+ * Every flow that signs in a user from external claims must use this, so that they agree on who the user is.
+ * @param idp - The identity provider configuration.
+ * @param userInfo - The claims from the external identity provider.
+ * @returns The email or external ID to log in with.
+ */
+export async function resolveExternalLoginIdentity(
+  idp: IdentityProvider,
+  userInfo: Record<string, unknown>
+): Promise<ExternalLoginIdentity> {
+  const identitySource = getIdentitySource(idp);
+  const identityMappingMode = getIdentityMappingMode(idp);
+
+  if (identitySource === 'email' && identityMappingMode === 'user-email') {
+    let email: string | undefined;
+    if (isString(userInfo.email)) {
+      email = userInfo.email.toLowerCase();
+    }
+    if (!email) {
+      throw new OperationOutcomeError(badRequest('External token does not contain email address'));
+    }
+    if (isExternalEmailUnverified(userInfo)) {
+      throw new OperationOutcomeError(badRequest('External identity provider reported unverified email address'));
+    }
+    return { email };
+  }
+
+  if (identitySource === 'subject' && identityMappingMode === 'project-membership-external-id') {
+    let externalId: string | undefined;
+    if (isString(userInfo.sub)) {
+      externalId = userInfo.sub;
+    }
+    if (!externalId) {
+      throw new OperationOutcomeError(badRequest('External token does not contain subject'));
+    }
+    return { externalId };
+  }
+
+  throw new OperationOutcomeError(badRequest('Unsupported identity provider configuration'));
+}
+
+function getIdentitySource(idp: IdentityProvider): IdentitySource {
+  // Fallback to preserve legacy behavior
+  return idp.identitySource ?? (idp.useSubject ? 'subject' : 'email');
+}
+
+function getIdentityMappingMode(idp: IdentityProvider): IdentityMappingMode {
+  // Fallback to preserve legacy behavior
+  return idp.identityMappingMode ?? (idp.useSubject ? 'project-membership-external-id' : 'user-email');
 }
 
 /**
@@ -185,21 +448,29 @@ async function getIdentityProvider(
  * @param idp - The identity provider configuration.
  * @param code - The authorization code.
  * @param codeVerifier - The code verifier.
+ * @param redirectUri - The redirect URI sent in the authorization request.
  * @returns ID token claims.
  */
 async function verifyExternalCode(
   idp: IdentityProvider,
   code: string,
-  codeVerifier: string | undefined
+  codeVerifier: string | undefined,
+  redirectUri: string
 ): Promise<Record<string, unknown>> {
+  if (!idp.tokenUrl) {
+    throw new OperationOutcomeError(badRequest('Missing token URL for external identity provider'));
+  }
+
   const headers: HeadersInit = {
     Accept: ContentType.JSON,
+    'Accept-Encoding': 'identity',
     'Content-Type': ContentType.FORM_URL_ENCODED,
   };
 
   const params = new URLSearchParams();
   params.append('grant_type', OAuthGrantType.AuthorizationCode);
-  params.append('redirect_uri', getConfig().baseUrl + 'auth/external');
+  // Must match the redirect_uri of the authorization request
+  params.append('redirect_uri', redirectUri);
   params.append('code', code);
 
   if (idp.usePkce && codeVerifier) {
@@ -207,6 +478,10 @@ async function verifyExternalCode(
   }
 
   if (idp.tokenAuthMethod === OAuthTokenAuthMethod.ClientSecretPost) {
+    if (!idp.clientId || !idp.clientSecret) {
+      throw new OperationOutcomeError(badRequest('Missing client ID or client secret for external identity provider'));
+    }
+
     params.append('client_id', idp.clientId);
     params.append('client_secret', idp.clientSecret);
   } else {
@@ -215,7 +490,7 @@ async function verifyExternalCode(
   }
 
   try {
-    const response = await fetch(idp.tokenUrl, {
+    const response = await safeFetch(idp.tokenUrl, {
       method: 'POST',
       headers,
       body: params.toString(),
@@ -228,9 +503,112 @@ async function verifyExternalCode(
       throw new OperationOutcomeError(badRequest('Failed to verify code - check your identity provider configuration'));
     }
 
-    return parseJWTPayload(responseBody.id_token);
+    return await verifyExternalIdToken(idp, responseBody.id_token);
   } catch (err: any) {
+    if (err instanceof OperationOutcomeError) {
+      // Preserve specific validation messages (e.g. from id_token verification).
+      throw err;
+    }
     globalLogger.warn('Unhandled error in external auth check', err);
     throw new OperationOutcomeError(badRequest('Failed to verify code - check your identity provider configuration'));
   }
+}
+
+/**
+ * Parses the id_token returned by the external identity provider, verifying its signature when a
+ * JWKS is available.
+ *
+ * When the identity provider publishes a JWKS (`jwksUrl`), the id_token signature and issuer are
+ * checked before the claims are read. The audience is checked against `idp.audience` when set,
+ * otherwise against `idp.clientId`, since an OIDC id_token is audienced to the client it was issued
+ * for. Providers without a configured `jwksUrl` retain the existing behavior of relying on the
+ * server-to-server token endpoint response; configuring `jwksUrl` (and `issuer`) is recommended so
+ * that claims are cryptographically verified.
+ * @param idp - The identity provider configuration.
+ * @param idToken - The raw id_token from the token endpoint response.
+ * @returns The id_token claims.
+ */
+async function verifyExternalIdToken(idp: IdentityProvider, idToken: unknown): Promise<Record<string, unknown>> {
+  if (!isString(idToken)) {
+    throw new OperationOutcomeError(badRequest('Missing id_token in external identity provider response'));
+  }
+
+  if (idp.jwksUrl) {
+    if (!idp.issuer) {
+      throw new OperationOutcomeError(badRequest('Missing issuer for external identity provider'));
+    }
+    const jwks = createRemoteJWKSet(new URL(idp.jwksUrl), { [customFetch]: safeFetch });
+    const { payload } = await jwtVerify(idToken, jwks, {
+      issuer: idp.issuer,
+      audience: idp.audience ?? idp.clientId,
+    });
+    return payload;
+  }
+
+  return parseJWTPayload(idToken);
+}
+
+/**
+ * Returns the redirect URI registered with the identity provider, scoped to the request's project, if any.
+ * @param req - The HTTP request.
+ * @param callbackClientId - The client ID for the per-client callback, or undefined for the shared callback.
+ * @returns The callback URL.
+ */
+function getExternalCallbackUrl(req: Request, callbackClientId: string | undefined): string {
+  const baseUrl = getConfig().baseUrl;
+  const path = 'auth/external' + (callbackClientId === undefined ? '' : '/' + callbackClientId);
+  return getProjectScopedUrl(req.originalUrl, baseUrl, concatUrls(baseUrl, path));
+}
+
+function getExternalAuthStateKey(state: string): string {
+  return 'medplum:external-auth-state:' + state;
+}
+
+/**
+ * Determines if the returnTo URL is valid based on the domain configuration.
+ * @param returnTo - The returnTo URL from the external auth state.
+ * @param domainConfig - The domain configuration for the external auth request.
+ * @returns True if the returnTo URL is valid, false otherwise.
+ */
+function isValidReturnToUrl(
+  returnTo: string | undefined,
+  domainConfig: DomainConfiguration | undefined
+): returnTo is string {
+  if (!returnTo) {
+    return false;
+  }
+
+  try {
+    const returnToUrl = new URL(returnTo);
+    return !!domainConfig?.allowedPostLoginRedirectUrls?.some((allowedUrl) => {
+      try {
+        const allowed = new URL(allowedUrl);
+        return (
+          returnToUrl.protocol === allowed.protocol &&
+          returnToUrl.hostname === allowed.hostname &&
+          returnToUrl.port === allowed.port &&
+          returnToUrl.pathname.startsWith(allowed.pathname)
+        );
+      } catch {
+        return false;
+      }
+    });
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Returns true if the client's Project may use the shared /auth/external callback for its client identity providers.
+ * Read from Project.systemSetting, which only super admins can set.
+ * Clients without a Project (server config `defaultOAuthClients`, or created by a super admin) are always allowed.
+ * @param client - The client application.
+ * @returns True if the shared callback is allowed for the client.
+ */
+async function isLegacyExternalAuthAllowed(client: ClientApplication): Promise<boolean> {
+  if (!client.meta?.project) {
+    return true;
+  }
+  const project = await getGlobalSystemRepo().readResource<Project>('Project', client.meta.project);
+  return project.systemSetting?.find((s) => s.name === 'legacyExternalAuth')?.valueBoolean === true;
 }

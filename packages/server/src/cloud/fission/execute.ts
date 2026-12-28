@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
 // SPDX-License-Identifier: Apache-2.0
 import type { BotExecutionContext, BotExecutionResult } from '../../bots/types';
-import { executeHttpBot } from '../external/execute';
 import { getFissionFunctionUrl } from './utils';
+import { executeHttpBot } from '../external/execute';
 
 /**
  * Executes a Bot with Fission.

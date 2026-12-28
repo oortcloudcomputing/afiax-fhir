@@ -4,6 +4,7 @@ import { MockClient } from '@medplum/mock';
 import { fireEvent, renderWithMedplum, screen, waitFor } from '../test-utils/render';
 import type { StockList, StockRow } from './KenyaPharmacyStock';
 import { filterStock, KenyaPharmacyStock } from './KenyaPharmacyStock';
+import { vi } from 'vitest';
 
 const amx: StockRow = {
   itemCode: 'PH12907',
@@ -42,8 +43,8 @@ describe('KenyaPharmacyStock', () => {
   });
 
   test('lists the dispensary, shows batches on click', async () => {
-    const fetchFn = jest.fn().mockResolvedValue({ ok: true, status: 200, json: async () => list });
-    renderWithMedplum(new MockClient(), <KenyaPharmacyStock servicesUrl="http://services/" fetchFn={fetchFn as unknown as typeof fetch} />);
+    const fetchFn = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => list });
+    renderWithMedplum(new MockClient(), <KenyaPharmacyStock servicesUrl="http://services/" fetchFn={fetchFn} />);
     expect(await screen.findByText('Amoxicillin 500 mg Oral Capsule')).toBeInTheDocument();
     expect(fetchFn).toHaveBeenCalledWith('http://services/pharmacy/stock/all', expect.anything());
     expect(screen.getByText('Expired on shelf')).toBeInTheDocument();
@@ -53,10 +54,10 @@ describe('KenyaPharmacyStock', () => {
   });
 
   test('says when stock is not connected or fails', async () => {
-    const fetchFn = jest
+    const fetchFn = vi
       .fn()
       .mockResolvedValue({ ok: false, status: 404, json: async () => ({ message: 'Stock is not connected for this facility yet' }) });
-    renderWithMedplum(new MockClient(), <KenyaPharmacyStock servicesUrl="http://services" fetchFn={fetchFn as unknown as typeof fetch} />);
+    renderWithMedplum(new MockClient(), <KenyaPharmacyStock servicesUrl="http://services" fetchFn={fetchFn} />);
     await waitFor(() => expect(screen.getByText('Stock is not connected for this facility yet')).toBeInTheDocument());
   });
 });

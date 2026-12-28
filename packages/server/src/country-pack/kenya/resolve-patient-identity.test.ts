@@ -3,27 +3,29 @@
 import type { Patient, Project } from '@medplum/fhirtypes';
 import { handleResolvePatientIdentity, matchesPatientRecord } from './resolve-patient-identity';
 
-jest.mock('../../util/auditevent', () => ({
-  ...jest.requireActual('../../util/auditevent'),
-  createAuditEvent: jest.fn(() => ({ resourceType: 'AuditEvent', entity: [] })),
-  logAuditEvent: jest.fn(),
+vi.mock('../../util/auditevent', async () => ({
+  ...(await vi.importActual('../../util/auditevent')),
+  createAuditEvent: vi.fn(() => ({ resourceType: 'AuditEvent', entity: [] })),
+  logAuditEvent: vi.fn(),
   AuditEventOutcome: { Success: '0', MinorFailure: '4', MajorFailure: '12' },
   RestfulOperationType: { code: 'rest', system: 'http://terminology.hl7.org/CodeSystem/audit-event-type' },
   OperationInteraction: { code: 'operation', system: 'http://hl7.org/fhir/restful-interaction' },
 }));
 
-jest.mock('./afyalink', () => ({
-  ...jest.requireActual('./afyalink'),
-  getKenyaAfyaLinkCredentials: jest.fn(() => ({
+vi.mock('./afyalink', async () => ({
+  ...(await vi.importActual('./afyalink')),
+  getKenyaAfyaLinkCredentials: vi.fn(() => ({
     baseUrl: 'https://uat.dha.go.ke',
     consumerKey: 'test-key',
     username: 'test-user',
     password: 'test-pass',
   })),
-  searchAfyaLinkClientRegistry: jest.fn(),
+  searchAfyaLinkClientRegistry: vi.fn(),
 }));
 
 import { getKenyaAfyaLinkCredentials, searchAfyaLinkClientRegistry } from './afyalink';
+import type { Mock } from 'vitest';
+import { vi } from 'vitest';
 
 const mockPatient: Patient & { id: string } = {
   resourceType: 'Patient',
@@ -40,32 +42,32 @@ const mockProject: Project = {
 
 function buildCtx(
   overrides?: Partial<{
-    createResource: jest.Mock;
-    updateResource: jest.Mock;
-    readResource: jest.Mock;
+    createResource: Mock;
+    updateResource: Mock;
+    readResource: Mock;
     profile: string;
   }>
 ): any {
   return {
     project: mockProject,
     profile: { reference: overrides?.profile ?? 'Practitioner/prac-1' },
-    logger: { warn: jest.fn() },
+    logger: { warn: vi.fn() },
     repo: {},
     systemRepo: {
-      createResource: overrides?.createResource ?? jest.fn(async (r: any) => ({ ...r, id: 'res-1' })),
-      updateResource: overrides?.updateResource ?? jest.fn(async (r: any) => r),
-      readResource: overrides?.readResource ?? jest.fn(async () => mockProject),
+      createResource: overrides?.createResource ?? vi.fn(async (r: any) => ({ ...r, id: 'res-1' })),
+      updateResource: overrides?.updateResource ?? vi.fn(async (r: any) => r),
+      readResource: overrides?.readResource ?? vi.fn(async () => mockProject),
     },
   };
 }
 
 describe('handleResolvePatientIdentity', () => {
   beforeEach(() => {
-    (searchAfyaLinkClientRegistry as jest.Mock).mockReset();
+    (searchAfyaLinkClientRegistry as Mock).mockReset();
   });
 
   test('resolved: sets status, stores clientRegistryId on Patient identifier and extension', async () => {
-    (searchAfyaLinkClientRegistry as jest.Mock).mockResolvedValue({
+    (searchAfyaLinkClientRegistry as Mock).mockResolvedValue({
       message: {
         found: 1,
         client_registry_id: 'CR-12345678',
@@ -77,8 +79,8 @@ describe('handleResolvePatientIdentity', () => {
       },
     });
 
-    const updateResource = jest.fn(async (r: any) => r);
-    const createResource = jest.fn(async (r: any) => ({ ...r, id: 'res-1' }));
+    const updateResource = vi.fn(async (r: any) => r);
+    const createResource = vi.fn(async (r: any) => ({ ...r, id: 'res-1' }));
     const ctx = buildCtx({ updateResource, createResource });
 
     const result = await handleResolvePatientIdentity({
@@ -120,11 +122,11 @@ describe('handleResolvePatientIdentity', () => {
   });
 
   test('not-found: returns status not-found, no clientRegistryId written', async () => {
-    (searchAfyaLinkClientRegistry as jest.Mock).mockResolvedValue({
+    (searchAfyaLinkClientRegistry as Mock).mockResolvedValue({
       message: { found: 0 },
     });
 
-    const updateResource = jest.fn(async (r: any) => r);
+    const updateResource = vi.fn(async (r: any) => r);
     const ctx = buildCtx({ updateResource });
 
     const result = await handleResolvePatientIdentity({
@@ -145,7 +147,7 @@ describe('handleResolvePatientIdentity', () => {
   });
 
   test('error: returns status error when credentials are unavailable', async () => {
-    (getKenyaAfyaLinkCredentials as jest.Mock).mockImplementationOnce(() => {
+    (getKenyaAfyaLinkCredentials as Mock).mockImplementationOnce(() => {
       throw new Error('Missing HIE credentials');
     });
 
@@ -164,7 +166,7 @@ describe('handleResolvePatientIdentity', () => {
   });
 
   test('error: returns status error when registry call fails', async () => {
-    (searchAfyaLinkClientRegistry as jest.Mock).mockRejectedValue(new Error('Registry timeout'));
+    (searchAfyaLinkClientRegistry as Mock).mockRejectedValue(new Error('Registry timeout'));
 
     const ctx = buildCtx();
     const result = await handleResolvePatientIdentity({
@@ -180,7 +182,7 @@ describe('handleResolvePatientIdentity', () => {
   });
 
   test('resolved: constructs fullName from first_name + last_name when full_name absent', async () => {
-    (searchAfyaLinkClientRegistry as jest.Mock).mockResolvedValue({
+    (searchAfyaLinkClientRegistry as Mock).mockResolvedValue({
       message: {
         found: 1,
         client_registry_id: 'CR-999',
@@ -218,14 +220,14 @@ describe('handleResolvePatientIdentity', () => {
         gender: 'Female',
       },
     };
-    const crIdUpdate = (updateResource: jest.Mock): unknown =>
+    const crIdUpdate = (updateResource: Mock): unknown =>
       updateResource.mock.calls.find((c) =>
         c[0].identifier?.some((id: any) => id.system === 'https://afiax.africa/kenya/identifier/client-registry-id')
       );
 
     test('own record with matching name and date of birth: resolved, but no registry details returned', async () => {
-      (searchAfyaLinkClientRegistry as jest.Mock).mockResolvedValue(registryEntry);
-      const updateResource = jest.fn(async (r: any) => r);
+      (searchAfyaLinkClientRegistry as Mock).mockResolvedValue(registryEntry);
+      const updateResource = vi.fn(async (r: any) => r);
       const ctx = buildCtx({ updateResource, profile: 'Patient/patient-1' });
 
       const result = await handleResolvePatientIdentity({
@@ -245,10 +247,10 @@ describe('handleResolvePatientIdentity', () => {
     });
 
     test("someone else's ID (details do not match): not linked and nothing revealed", async () => {
-      (searchAfyaLinkClientRegistry as jest.Mock).mockResolvedValue({
+      (searchAfyaLinkClientRegistry as Mock).mockResolvedValue({
         message: { ...registryEntry.message, full_name: 'Otieno Brian', date_of_birth: '1985-01-01' },
       });
-      const updateResource = jest.fn(async (r: any) => r);
+      const updateResource = vi.fn(async (r: any) => r);
       const ctx = buildCtx({ updateResource, profile: 'Patient/patient-1' });
 
       const result = await handleResolvePatientIdentity({

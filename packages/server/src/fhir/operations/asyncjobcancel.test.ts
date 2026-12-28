@@ -1,20 +1,24 @@
 // SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
 // SPDX-License-Identifier: Apache-2.0
-import { allOk, badRequest, ContentType } from '@medplum/core';
+import type { WithId } from '@medplum/core';
+import { allOk, badRequest, ContentType, createReference, forbidden, getReferenceString, Logger } from '@medplum/core';
 import type { FhirRequest } from '@medplum/fhir-router';
-import type { AsyncJob, OperationOutcome } from '@medplum/fhirtypes';
+import type { AsyncJob, OperationOutcome, Project } from '@medplum/fhirtypes';
 import express from 'express';
 import request from 'supertest';
+import { vi } from 'vitest';
 import { initApp, shutdownApp } from '../../app';
 import { loadTestConfig } from '../../config/loader';
-import { initTestAuth, withTestContext } from '../../test.setup';
-import { getGlobalSystemRepo } from '../repo';
+import { addTestUser, createTestProject, getSuperAdminTestProject, withTestContext } from '../../test.setup';
+import type { Repository } from '../repo';
+import { getProjectSystemRepo } from '../repo';
 import { asyncJobCancelHandler } from './asyncjobcancel';
 
 const app = express();
 
 describe('AsyncJob/$cancel', () => {
   let accessToken: string;
+  let repo: Repository;
 
   beforeAll(async () => {
     const config = await loadTestConfig();
@@ -22,8 +26,7 @@ describe('AsyncJob/$cancel', () => {
   });
 
   beforeEach(async () => {
-    accessToken = await initTestAuth({ superAdmin: true });
-    expect(accessToken).toBeDefined();
+    ({ accessToken, repo } = await getSuperAdminTestProject());
   });
 
   afterAll(async () => {
@@ -41,7 +44,7 @@ describe('AsyncJob/$cancel', () => {
         requestTime: new Date().toISOString(),
         request: 'random-request',
       } satisfies AsyncJob);
-    expect(res.status).toStrictEqual(201);
+    expect(res).toHaveStatus(201);
     expect(res.body).toBeDefined();
 
     const asyncJob = res.body as AsyncJob;
@@ -49,15 +52,15 @@ describe('AsyncJob/$cancel', () => {
     const res2 = await request(app)
       .post(`/fhir/R4/AsyncJob/${asyncJob.id}/$cancel`)
       .set('Authorization', 'Bearer ' + accessToken);
-    expect(res2.status).toStrictEqual(200);
-    expect(res2.body).toMatchObject<OperationOutcome>(allOk);
+    expect(res2).toHaveStatus(200);
+    expect(res2.body).toMatchObject(allOk);
 
     const res3 = await request(app)
       .get(`/fhir/R4/AsyncJob/${asyncJob.id}`)
       .set('Authorization', 'Bearer ' + accessToken)
       .set('Content-Type', ContentType.FHIR_JSON);
 
-    expect(res3.status).toStrictEqual(200);
+    expect(res3).toHaveStatus(200);
     expect(res3.body).toMatchObject<AsyncJob>({
       id: asyncJob.id,
       resourceType: 'AsyncJob',
@@ -78,7 +81,7 @@ describe('AsyncJob/$cancel', () => {
         requestTime: new Date().toISOString(),
         request: 'random-request',
       } satisfies AsyncJob);
-    expect(res.status).toStrictEqual(201);
+    expect(res).toHaveStatus(201);
     expect(res.body).toBeDefined();
 
     const asyncJob = res.body as AsyncJob;
@@ -86,15 +89,15 @@ describe('AsyncJob/$cancel', () => {
     const res2 = await request(app)
       .post(`/fhir/R4/AsyncJob/${asyncJob.id}/$cancel`)
       .set('Authorization', 'Bearer ' + accessToken);
-    expect(res2.status).toStrictEqual(200);
-    expect(res2.body).toMatchObject<OperationOutcome>(allOk);
+    expect(res2).toHaveStatus(200);
+    expect(res2.body).toMatchObject(allOk);
 
     const res3 = await request(app)
       .get(`/fhir/R4/AsyncJob/${asyncJob.id}`)
       .set('Authorization', 'Bearer ' + accessToken)
       .set('Content-Type', ContentType.FHIR_JSON);
 
-    expect(res3.status).toStrictEqual(200);
+    expect(res3).toHaveStatus(200);
     expect(res3.body).toMatchObject<AsyncJob>({
       id: asyncJob.id,
       resourceType: 'AsyncJob',
@@ -115,7 +118,7 @@ describe('AsyncJob/$cancel', () => {
         requestTime: new Date().toISOString(),
         request: 'random-request',
       } satisfies AsyncJob);
-    expect(res.status).toStrictEqual(201);
+    expect(res).toHaveStatus(201);
     expect(res.body).toBeDefined();
 
     const asyncJob = res.body as AsyncJob;
@@ -123,10 +126,10 @@ describe('AsyncJob/$cancel', () => {
     const res2 = await request(app)
       .post(`/fhir/R4/AsyncJob/${asyncJob.id}/$cancel`)
       .set('Authorization', 'Bearer ' + accessToken);
-    expect(res2.status).toStrictEqual(400);
+    expect(res2).toHaveStatus(400);
 
     const outcome = res2.body as OperationOutcome;
-    expect(outcome).toMatchObject<OperationOutcome>(
+    expect(outcome).toMatchObject(
       badRequest(`AsyncJob cannot be cancelled if status is not 'accepted', job had status '${status}'`)
     );
   });
@@ -149,7 +152,7 @@ describe('AsyncJob/$cancel', () => {
   test('Cancelled job does not get added to super admin project', () =>
     withTestContext(async () => {
       // We create the resource with system repo so that it is like how system AsyncJobs get created
-      const asyncJob = await getGlobalSystemRepo().createResource<AsyncJob>({
+      const asyncJob = await repo.getSystemRepo().createResource<AsyncJob>({
         resourceType: 'AsyncJob',
         status: 'accepted',
         requestTime: new Date().toISOString(),
@@ -160,7 +163,7 @@ describe('AsyncJob/$cancel', () => {
         .post(`/fhir/R4/AsyncJob/${asyncJob.id}/$cancel`)
         .set('Authorization', 'Bearer ' + accessToken)
         .set('X-Medplum', 'extended');
-      expect(res2.status).toStrictEqual(200);
+      expect(res2).toHaveStatus(200);
       expect(res2.body).toMatchObject(allOk);
 
       const res3 = await request(app)
@@ -168,7 +171,7 @@ describe('AsyncJob/$cancel', () => {
         .set('Authorization', 'Bearer ' + accessToken)
         .set('X-Medplum', 'extended');
 
-      expect(res3.status).toStrictEqual(200);
+      expect(res3).toHaveStatus(200);
       expect(res3.body).toStrictEqual({
         id: asyncJob.id,
         resourceType: 'AsyncJob',
@@ -185,4 +188,92 @@ describe('AsyncJob/$cancel', () => {
         },
       });
     }));
+
+  describe('Access', () => {
+    let project: WithId<Project>;
+    let requester: Awaited<ReturnType<typeof addTestUser>>;
+    let otherMember: Awaited<ReturnType<typeof addTestUser>>;
+    let readOnlyMember: Awaited<ReturnType<typeof addTestUser>>;
+    let linkedToken: string;
+
+    beforeAll(async () => {
+      ({ project } = await createTestProject({ membership: { admin: true } }));
+      requester = await addTestUser(project);
+      otherMember = await addTestUser(project, {
+        accessPolicy: { resourceType: 'AccessPolicy', resource: [{ resourceType: '*' }] },
+      });
+      readOnlyMember = await addTestUser(project, {
+        accessPolicy: { resourceType: 'AccessPolicy', resource: [{ resourceType: 'AsyncJob', readonly: true }] },
+      });
+      // Admin status does not carry across the project link
+      ({ accessToken: linkedToken } = await createTestProject({
+        withAccessToken: true,
+        membership: { admin: true },
+        project: { link: [{ project: createReference(project) }] },
+      }));
+    });
+
+    async function createJob(jobRequester: AsyncJob['requester']): Promise<WithId<AsyncJob>> {
+      return (await getProjectSystemRepo(project)).createResource<AsyncJob>({
+        resourceType: 'AsyncJob',
+        meta: { project: project.id },
+        status: 'accepted',
+        requestTime: new Date().toISOString(),
+        request: 'random-request',
+        requester: jobRequester,
+      });
+    }
+
+    function cancel(token: string, job: WithId<AsyncJob>): request.Test {
+      return request(app)
+        .post(`/fhir/R4/AsyncJob/${job.id}/$cancel`)
+        .set('Authorization', 'Bearer ' + token);
+    }
+
+    async function expectStatus(job: WithId<AsyncJob>, status: AsyncJob['status']): Promise<void> {
+      const stored = await (await getProjectSystemRepo(project)).readResource<AsyncJob>('AsyncJob', job.id);
+      expect(stored.status).toStrictEqual(status);
+    }
+
+    test('Requester can cancel', async () => {
+      const job = await createJob(createReference(requester.profile));
+      const res = await cancel(requester.accessToken, job);
+      expect(res).toHaveStatus(200);
+      await expectStatus(job, 'cancelled');
+    });
+
+    test('Forbidden with read-only AsyncJob access', async () => {
+      const job = await createJob(createReference(readOnlyMember.profile));
+      const res = await cancel(readOnlyMember.accessToken, job);
+      expect(res).toHaveStatus(403);
+      expect(res.body).toMatchObject(forbidden);
+      await expectStatus(job, 'accepted');
+    });
+
+    test('Forbidden for an admin of a linked project', async () => {
+      const job = await createJob(createReference(requester.profile));
+      const res = await cancel(linkedToken, job);
+      expect(res).toHaveStatus(403);
+      expect(res.body).toMatchObject(forbidden);
+      await expectStatus(job, 'accepted');
+    });
+
+    test('Non-requester with write access can cancel, and is logged', async () => {
+      const job = await createJob(createReference(requester.profile));
+      // Each request logs with its own Logger instance, so spy on the prototype
+      const infoSpy = vi.spyOn(Logger.prototype, 'info');
+      try {
+        const res = await cancel(otherMember.accessToken, job);
+        expect(res).toHaveStatus(200);
+        expect(infoSpy).toHaveBeenCalledWith('AsyncJob cancelled', {
+          asyncJobId: job.id,
+          requester: getReferenceString(requester.profile),
+          canceller: getReferenceString(otherMember.profile),
+        });
+      } finally {
+        infoSpy.mockRestore();
+      }
+      await expectStatus(job, 'cancelled');
+    });
+  });
 });

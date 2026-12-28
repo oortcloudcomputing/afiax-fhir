@@ -20,13 +20,13 @@ import {
   badRequest,
   createReference,
   getReferenceString,
+  KenyaCdsAlertCategorySystem,
   KenyaDepartmentSystem,
   KenyaErxMedicationDispenseProfile,
-  normalizeKenyaPrescriptionCode,
   KenyaPrescriptionCodeSystem,
-  KenyaCdsAlertCategorySystem,
-  Operator,
+  normalizeKenyaPrescriptionCode,
   OperationOutcomeError,
+  Operator,
 } from '@medplum/core';
 import type {
   Coding,
@@ -44,13 +44,14 @@ import type {
 import type { AuthenticatedRequestContext } from '../../context';
 import {
   checkKenyaMedicationRequest,
-  KenyaCdsAlertIdentifierSystem,
   kenyaCdsAlertIdentifier,
+  KenyaCdsAlertIdentifierSystem,
   recordKenyaCdsAlerts,
 } from './cds';
 
 /** Running total dispensed against a prescription (MedicationRequest extension, valueDecimal). */
-export const KenyaDispensedQuantityExtensionUrl = 'https://afiax.africa/fhir/StructureDefinition/kenya-erx-dispensed-quantity';
+export const KenyaDispensedQuantityExtensionUrl =
+  'https://afiax.africa/fhir/StructureDefinition/kenya-erx-dispensed-quantity';
 
 /** HL7 v3 pharmacy supply types (MedicationDispense.type). */
 export const PharmacySupplyTypeSystem = 'http://terminology.hl7.org/CodeSystem/v3-ActCode';
@@ -104,7 +105,11 @@ export function getKenyaPrescriptionStatus(request: MedicationRequest, today: st
   }
   const validity = request.dispenseRequest?.validityPeriod;
   if (validity?.start && today < validity.start.slice(0, 10)) {
-    return { ...base, state: 'not-yet-valid', reason: `This prescription is valid from ${validity.start.slice(0, 10)}` };
+    return {
+      ...base,
+      state: 'not-yet-valid',
+      reason: `This prescription is valid from ${validity.start.slice(0, 10)}`,
+    };
   }
   if (validity?.end && today > validity.end.slice(0, 10)) {
     return { ...base, state: 'expired', reason: `This prescription expired on ${validity.end.slice(0, 10)}` };
@@ -301,7 +306,9 @@ export async function dispenseKenyaPrescription(
     throw new OperationOutcomeError(badRequest(`Only ${status.remaining} left to dispense on this prescription`));
   }
   const override = input.safetyOverride?.trim();
-  const unresolved = input.performer ? [] : unresolvedKenyaDispenseAlerts(await checkKenyaDispenseSafety(ctx, prescription));
+  const unresolved = input.performer
+    ? []
+    : unresolvedKenyaDispenseAlerts(await checkKenyaDispenseSafety(ctx, prescription));
   if (unresolved.length > 0 && !override) {
     throw new OperationOutcomeError(safetyRefusal(unresolved));
   }
@@ -319,69 +326,74 @@ export async function dispenseKenyaPrescription(
     : undefined;
   const location = encounter?.location?.[0]?.location;
 
-  const result = await ctx.repo.withTransaction(async () => {
-    const dispense: MedicationDispense = {
-      resourceType: 'MedicationDispense',
-      identifier: prescription.identifier?.filter((i) => i.system === KenyaPrescriptionCodeSystem),
-      status: 'completed',
-      type: { coding: [type] },
-      medicationCodeableConcept: prescription.medicationCodeableConcept,
-      subject: prescription.subject as Reference<Patient>,
-      context: prescription.encounter,
-      performer: [{ actor: input.performer ? dispensingPharmacy(input.performer) : (ctx.profile as Reference<Practitioner>) }],
-      location,
-      authorizingPrescription: [createReference(prescription)],
-      quantity: { ...prescription.dispenseRequest?.quantity, value: quantity },
-      daysSupply: prescription.dispenseRequest?.expectedSupplyDuration,
-      dosageInstruction: prescription.dosageInstruction,
-      whenPrepared: now,
-      whenHandedOver: now,
-      note: input.note?.trim() ? [{ text: input.note.trim(), time: now }] : undefined,
-    };
-    if (getKenyaErxDispenseGaps(dispense).length === 0) {
-      dispense.meta = { profile: [KenyaErxMedicationDispenseProfile] };
-    }
-
-    // The running total, version-checked: a concurrent dispense of the same prescription fails here
-    const updated = await ctx.repo.updateResource<MedicationRequest>(
-      {
-        ...prescription,
-        status: complete ? 'completed' : prescription.status,
-        extension: [
-          ...(prescription.extension ?? []).filter((e) => e.url !== KenyaDispensedQuantityExtensionUrl),
-          { url: KenyaDispensedQuantityExtensionUrl, valueDecimal: dispensedTotal },
+  const result = await ctx.repo.withTransaction(
+    async (repo) => {
+      const dispense: MedicationDispense = {
+        resourceType: 'MedicationDispense',
+        identifier: prescription.identifier?.filter((i) => i.system === KenyaPrescriptionCodeSystem),
+        status: 'completed',
+        type: { coding: [type] },
+        medicationCodeableConcept: prescription.medicationCodeableConcept,
+        subject: prescription.subject,
+        context: prescription.encounter,
+        performer: [
+          { actor: input.performer ? dispensingPharmacy(input.performer) : (ctx.profile as Reference<Practitioner>) },
         ],
-      },
-      { ifMatch: prescription.meta?.versionId }
-    );
-    const created = await ctx.repo.createResource<MedicationDispense>(dispense);
-
-    if (complete) {
-      const tasks = await ctx.repo.searchResources<Task>({
-        resourceType: 'Task',
-        filters: [
-          { code: 'focus', operator: Operator.EQUALS, value: getReferenceString(prescription) },
-          { code: 'performer', operator: Operator.EQUALS, value: `${KenyaDepartmentSystem}|pharmacy` },
-          { code: 'status', operator: Operator.EQUALS, value: 'requested,accepted,in-progress' },
-        ],
-      });
-      for (const task of tasks) {
-        await ctx.repo.updateResource<Task>({
-          ...task,
-          status: 'completed',
-          businessStatus: { text: 'Dispensed' },
-          owner: task.owner ?? (ctx.profile as Task['owner']),
-          lastModified: now,
-          output: [{ type: { text: 'dispense' }, valueReference: createReference(created) }],
-        });
+        location,
+        authorizingPrescription: [createReference(prescription)],
+        quantity: { ...prescription.dispenseRequest?.quantity, value: quantity },
+        daysSupply: prescription.dispenseRequest?.expectedSupplyDuration,
+        dosageInstruction: prescription.dosageInstruction,
+        whenPrepared: now,
+        whenHandedOver: now,
+        note: input.note?.trim() ? [{ text: input.note.trim(), time: now }] : undefined,
+      };
+      if (getKenyaErxDispenseGaps(dispense).length === 0) {
+        dispense.meta = { profile: [KenyaErxMedicationDispenseProfile] };
       }
-    }
-    return {
-      dispense: created,
-      prescription: updated,
-      status: getKenyaPrescriptionStatus(updated, now.slice(0, 10)),
-    };
-  });
+
+      // The running total, version-checked: a concurrent dispense of the same prescription fails here
+      const updated = await repo.updateResource<MedicationRequest>(
+        {
+          ...prescription,
+          status: complete ? 'completed' : prescription.status,
+          extension: [
+            ...(prescription.extension ?? []).filter((e) => e.url !== KenyaDispensedQuantityExtensionUrl),
+            { url: KenyaDispensedQuantityExtensionUrl, valueDecimal: dispensedTotal },
+          ],
+        },
+        { ifMatch: prescription.meta?.versionId }
+      );
+      const created = await repo.createResource<MedicationDispense>(dispense);
+
+      if (complete) {
+        const tasks = await repo.searchResources<Task>({
+          resourceType: 'Task',
+          filters: [
+            { code: 'focus', operator: Operator.EQUALS, value: getReferenceString(prescription) },
+            { code: 'performer', operator: Operator.EQUALS, value: `${KenyaDepartmentSystem}|pharmacy` },
+            { code: 'status', operator: Operator.EQUALS, value: 'requested,accepted,in-progress' },
+          ],
+        });
+        for (const task of tasks) {
+          await repo.updateResource<Task>({
+            ...task,
+            status: 'completed',
+            businessStatus: { text: 'Dispensed' },
+            owner: task.owner ?? (ctx.profile as Task['owner']),
+            lastModified: now,
+            output: [{ type: { text: 'dispense' }, valueReference: createReference(created) }],
+          });
+        }
+      }
+      return {
+        dispense: created,
+        prescription: updated,
+        status: getKenyaPrescriptionStatus(updated, now.slice(0, 10)),
+      };
+    },
+    { resourceTypes: ['MedicationDispense', 'MedicationRequest', 'Task'], source: 'kenya.dispense' }
+  );
   if (unresolved.length > 0 && override) {
     await recordKenyaCdsAlerts(ctx, prescription, prescription.subject as Reference<Patient>, unresolved, override, {
       by: 'Pharmacist',

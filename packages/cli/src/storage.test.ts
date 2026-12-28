@@ -3,15 +3,16 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import { sep } from 'node:path';
+import type { Mock } from 'vitest';
 import { FileSystemStorage } from './storage';
 
-jest.mock('node:os');
+vi.mock('node:os');
 
 const testHomeDir = mkdtempSync(__dirname + sep + 'storage-');
 
 describe('FileSystemStorage', () => {
   beforeAll(async () => {
-    (os.homedir as unknown as jest.Mock).mockReturnValue(testHomeDir);
+    (os.homedir as unknown as Mock).mockReturnValue(testHomeDir);
   });
 
   afterAll(async () => {
@@ -65,5 +66,18 @@ describe('FileSystemStorage', () => {
 
     // After clearing, the object should still be gone
     expect(storage.getObject('objKey')).toBeUndefined();
+  });
+
+  test('clear keeps profile options', async () => {
+    const storage = new FileSystemStorage('clear-keeps-options');
+    storage.setObject('options', { baseUrl: 'https://example.com/' });
+    storage.setObject('activeLogin', { accessToken: 'token' });
+    storage.setObject('logins', [{ accessToken: 'token' }]);
+
+    storage.clear();
+
+    expect(storage.getObject('options')).toStrictEqual({ baseUrl: 'https://example.com/' });
+    expect(storage.getObject('activeLogin')).toBeUndefined();
+    expect(storage.getObject('logins')).toBeUndefined();
   });
 });

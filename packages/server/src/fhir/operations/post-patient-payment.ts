@@ -67,9 +67,9 @@ export async function postPatientPaymentHandler(req: FhirRequest): Promise<FhirR
   // Resolve Claim.
   let claim: Claim & { id: string };
   if (req.params.id) {
-    claim = await ctx.repo.readResource<Claim>('Claim', req.params.id) as Claim & { id: string };
+    claim = await ctx.repo.readResource<Claim>('Claim', req.params.id);
   } else if (params.claim?.reference) {
-    claim = await ctx.repo.readReference<Claim>(params.claim) as Claim & { id: string };
+    claim = await ctx.repo.readReference<Claim>(params.claim);
   } else {
     throw new OperationOutcomeError(badRequest('Must call this operation on a Claim instance or include a claim reference.'));
   }

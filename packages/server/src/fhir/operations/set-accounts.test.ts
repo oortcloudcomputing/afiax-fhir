@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
 // SPDX-License-Identifier: Apache-2.0
 import type { WithId } from '@medplum/core';
-import { ContentType, createReference } from '@medplum/core';
+import { ContentType, createReference, getReferenceString } from '@medplum/core';
 import type {
   AsyncJob,
   Bundle,
@@ -17,16 +17,15 @@ import type {
 } from '@medplum/fhirtypes';
 import type { Job } from 'bullmq';
 import express from 'express';
-import type { RateLimiterRes } from 'rate-limiter-flexible';
-import { RateLimiterRedis } from 'rate-limiter-flexible';
 import request from 'supertest';
 import { initApp, shutdownApp } from '../../app';
 import { loadTestConfig } from '../../config/loader';
-import { runInAsyncContext } from '../../context';
+import type { ServerConfig } from '../../config/utils';
+import { runInAuthenticatedContext } from '../../context';
 import { createTestProject, initTestAuth, waitForAsyncJob } from '../../test.setup';
 import type { SetAccountsJobData } from '../../workers/set-accounts';
 import { execSetAccountsJob, getSetAccountsQueue } from '../../workers/set-accounts';
-import { FhirRateLimiter } from '../fhirquota';
+import { FhirQuotaCost, FhirRateLimiter } from '../fhirquota';
 import { setAccountsHandler } from './set-accounts';
 
 const app = express();
@@ -39,10 +38,11 @@ let diagnosticReport: DiagnosticReport;
 let patient: Patient;
 let organization1: Organization;
 let organization2: Organization;
+let config: ServerConfig;
 
 describe('Patient Set Accounts Operation', () => {
   beforeEach(async () => {
-    const config = await loadTestConfig();
+    config = await loadTestConfig();
     await initApp(app, config);
     ({ accessToken, login, membership, project } = await createTestProject({
       withAccessToken: true,
@@ -55,14 +55,14 @@ describe('Patient Set Accounts Operation', () => {
       .post('/fhir/R4/Organization')
       .set('Authorization', 'Bearer ' + accessToken)
       .send({ resourceType: 'Organization' });
-    expect(orgRes.status).toBe(201);
+    expect(orgRes).toHaveStatus(201);
     organization1 = orgRes.body as Organization;
 
     const orgRes2 = await request(app)
       .post('/fhir/R4/Organization')
       .set('Authorization', 'Bearer ' + accessToken)
       .send({ resourceType: 'Organization' });
-    expect(orgRes2.status).toBe(201);
+    expect(orgRes2).toHaveStatus(201);
     organization2 = orgRes2.body as Organization;
 
     // Create patient
@@ -73,7 +73,7 @@ describe('Patient Set Accounts Operation', () => {
         resourceType: 'Patient',
         name: [{ given: ['Alice'], family: 'Smith' }],
       } satisfies Patient);
-    expect(res1.status).toBe(201);
+    expect(res1).toHaveStatus(201);
     patient = res1.body as Patient;
 
     // Create observation
@@ -93,7 +93,7 @@ describe('Patient Set Accounts Operation', () => {
         },
         subject: createReference(patient),
       } satisfies Observation);
-    expect(res2.status).toBe(201);
+    expect(res2).toHaveStatus(201);
     observation = res2.body as Observation;
 
     //Create a diagnostic report
@@ -113,7 +113,7 @@ describe('Patient Set Accounts Operation', () => {
           ],
         },
       } satisfies DiagnosticReport);
-    expect(res3.status).toBe(201);
+    expect(res3).toHaveStatus(201);
     diagnosticReport = res3.body as DiagnosticReport;
   });
 
@@ -123,6 +123,7 @@ describe('Patient Set Accounts Operation', () => {
 
   test('Updates target patient and compartment resources', async () => {
     // Execute the operation adding the organization to the patient's compartment
+    const consumeSpy = vi.spyOn(FhirRateLimiter.prototype, 'consume');
     const res3 = await request(app)
       .post(`/fhir/R4/Patient/${patient.id}/$set-accounts`)
       .set('Authorization', 'Bearer ' + accessToken)
@@ -143,7 +144,10 @@ describe('Patient Set Accounts Operation', () => {
           },
         ],
       });
-    expect(res3.status).toBe(200);
+    expect(res3).toHaveStatus(200);
+    // Sync propagation charges the user's FHIR quota for each system repo write
+    expect(consumeSpy.mock.calls.filter(([points]) => points === FhirQuotaCost.WRITE)).toHaveLength(3);
+    consumeSpy.mockRestore();
     const result = res3.body;
     expect(result.parameter?.[0].name).toBe('resourcesUpdated');
     expect(result.parameter?.[0].valueInteger).toBe(3); // Observation and DiagnosticReport
@@ -151,8 +155,9 @@ describe('Patient Set Accounts Operation', () => {
     //check if the accounts are updated on the patient
     const res4 = await request(app)
       .get(`/fhir/R4/Patient/${patient.id}`)
+      .set('X-Medplum', 'extended')
       .set('Authorization', 'Bearer ' + accessToken);
-    expect(res4.status).toBe(200);
+    expect(res4).toHaveStatus(200);
     const updatedPatient = res4.body as Patient;
     expect(updatedPatient.meta?.accounts).toBeDefined();
     expect(updatedPatient.meta?.accounts?.[0].reference).toBe(`Organization/${organization1.id}`);
@@ -161,8 +166,9 @@ describe('Patient Set Accounts Operation', () => {
     // Check if accounts are updated on the observation
     const res5 = await request(app)
       .get(`/fhir/R4/Observation/${observation.id}`)
+      .set('X-Medplum', 'extended')
       .set('Authorization', 'Bearer ' + accessToken);
-    expect(res5.status).toBe(200);
+    expect(res5).toHaveStatus(200);
     const updatedObservation = res5.body as Observation;
     expect(updatedObservation.meta?.accounts).toBeDefined();
     expect(updatedObservation.meta?.accounts?.[0].reference).toBe(`Organization/${organization1.id}`);
@@ -171,8 +177,9 @@ describe('Patient Set Accounts Operation', () => {
     // Check if accounts are updated on the diagnostic report
     const res6 = await request(app)
       .get(`/fhir/R4/DiagnosticReport/${diagnosticReport.id}`)
+      .set('X-Medplum', 'extended')
       .set('Authorization', 'Bearer ' + accessToken);
-    expect(res6.status).toBe(200);
+    expect(res6).toHaveStatus(200);
     const updatedDiagnosticReport = res6.body as DiagnosticReport;
     expect(updatedDiagnosticReport.meta?.accounts).toBeDefined();
     expect(updatedDiagnosticReport.meta?.accounts?.[0].reference).toBe(`Organization/${organization1.id}`);
@@ -200,13 +207,13 @@ describe('Patient Set Accounts Operation', () => {
           },
         ],
       });
-    expect(res7.status).toBe(200);
+    expect(res7).toHaveStatus(200);
     const numberResourcesUpdated = res7.body.parameter?.[0].valueInteger;
 
     const res = await request(app)
       .get(`/fhir/R4/Patient/${patient.id}/$everything`)
       .set('Authorization', 'Bearer ' + accessToken);
-    expect(res.status).toBe(200);
+    expect(res).toHaveStatus(200);
     const everything = res.body as Bundle;
     const allResources = everything.entry?.length ?? 0;
     const resourcesNotInCompartment = everything.entry?.filter((entry) => entry?.search?.mode !== 'match').length ?? 0;
@@ -228,7 +235,7 @@ describe('Patient Set Accounts Operation', () => {
           },
         ],
       });
-    expect(res.status).toBe(404);
+    expect(res).toHaveStatus(404);
   });
 
   test('setAccountsHandler() called without an id', async () => {
@@ -262,7 +269,7 @@ describe('Patient Set Accounts Operation', () => {
         },
       } satisfies Communication);
 
-    expect(res1.status).toBe(201);
+    expect(res1).toHaveStatus(201);
     const communication = res1.body as Communication;
     expect(communication.meta?.security).toBeDefined();
 
@@ -283,12 +290,13 @@ describe('Patient Set Accounts Operation', () => {
           },
         ],
       });
-    expect(res2.status).toBe(200);
+    expect(res2).toHaveStatus(200);
 
     const res4 = await request(app)
       .get(`/fhir/R4/Communication/${communication.id}`)
+      .set('X-Medplum', 'extended')
       .set('Authorization', 'Bearer ' + accessToken);
-    expect(res4.status).toBe(200);
+    expect(res4).toHaveStatus(200);
     const updatedCommunication = res4.body as Communication;
     expect(updatedCommunication.meta?.accounts).toHaveLength(1);
     expect(updatedCommunication.meta?.security).toBeDefined();
@@ -307,7 +315,7 @@ describe('Patient Set Accounts Operation', () => {
           },
         ],
       });
-    expect(res1.status).toBe(200);
+    expect(res1).toHaveStatus(200);
     const result = res1.body;
     expect(result.parameter?.[0].name).toBe('resourcesUpdated');
     expect(result.parameter?.[0].valueInteger).toBe(1); // Observation only
@@ -315,8 +323,9 @@ describe('Patient Set Accounts Operation', () => {
     // Check if accounts are updated on the observation
     const res2 = await request(app)
       .get(`/fhir/R4/Observation/${observation.id}`)
+      .set('X-Medplum', 'extended')
       .set('Authorization', 'Bearer ' + accessToken);
-    expect(res2.status).toBe(200);
+    expect(res2).toHaveStatus(200);
     const updatedObservation = res2.body as Observation;
     expect(updatedObservation.meta?.accounts).toBeDefined();
     expect(updatedObservation.meta?.accounts?.[0].reference).toBe(`Organization/${organization2.id}`);
@@ -338,7 +347,7 @@ describe('Patient Set Accounts Operation', () => {
           },
         ],
       });
-    expect(res3.status).toBe(200);
+    expect(res3).toHaveStatus(200);
     const result2 = res3.body;
     expect(result2.parameter?.[0].name).toBe('resourcesUpdated');
     expect(result2.parameter?.[0].valueInteger).toBe(3); // Observation and DiagnosticReport included
@@ -346,8 +355,9 @@ describe('Patient Set Accounts Operation', () => {
     //check if the accounts are updated on the patient
     const res4 = await request(app)
       .get(`/fhir/R4/Patient/${patient.id}`)
+      .set('X-Medplum', 'extended')
       .set('Authorization', 'Bearer ' + accessToken);
-    expect(res4.status).toBe(200);
+    expect(res4).toHaveStatus(200);
     const updatedPatient = res4.body as Patient;
     expect(updatedPatient.meta?.accounts).toBeDefined();
     expect(updatedPatient.meta?.accounts?.[0].reference).toBe(`Organization/${organization1.id}`);
@@ -355,18 +365,21 @@ describe('Patient Set Accounts Operation', () => {
     // Check if accounts are updated on the observation
     const res5 = await request(app)
       .get(`/fhir/R4/Observation/${observation.id}`)
+      .set('X-Medplum', 'extended')
       .set('Authorization', 'Bearer ' + accessToken);
-    expect(res5.status).toBe(200);
+    expect(res5).toHaveStatus(200);
     const finalObservation = res5.body as Observation;
-    expect(finalObservation.meta?.accounts).toHaveLength(2);
-    expect(finalObservation.meta?.accounts?.[0].reference).toBe(`Organization/${organization2.id}`);
-    expect(finalObservation.meta?.accounts?.[1].reference).toBe(`Organization/${organization1.id}`);
+    expect(finalObservation.meta?.accounts).toStrictEqual([
+      { reference: getReferenceString(organization2) },
+      { reference: getReferenceString(organization1) },
+    ]);
 
     // Check if accounts are updated on the diagnostic report
     const res6 = await request(app)
       .get(`/fhir/R4/DiagnosticReport/${diagnosticReport.id}`)
+      .set('X-Medplum', 'extended')
       .set('Authorization', 'Bearer ' + accessToken);
-    expect(res6.status).toBe(200);
+    expect(res6).toHaveStatus(200);
     const updatedDiagnosticReport = res6.body as DiagnosticReport;
     expect(updatedDiagnosticReport.meta?.accounts).toBeDefined();
     expect(updatedDiagnosticReport.meta?.accounts?.[0].reference).toBe(`Organization/${organization1.id}`);
@@ -386,10 +399,68 @@ describe('Patient Set Accounts Operation', () => {
           },
         ],
       });
-    expect(res.status).toBe(403);
+    expect(res).toHaveStatus(403);
   });
 
   test('Supports async response', async () => {
+    const queue = getSetAccountsQueue() as any;
+    queue.add.mockClear();
+
+    const initRes = await request(app)
+      .post(`/fhir/R4/Patient/${patient.id}/$set-accounts`)
+      .set('Authorization', 'Bearer ' + accessToken)
+      .set('Content-Type', ContentType.FHIR_JSON)
+      .set('Prefer', 'respond-async')
+      .send({
+        resourceType: 'Parameters',
+        parameter: [
+          {
+            name: 'accounts',
+            valueReference: createReference(organization1),
+          },
+          {
+            name: 'propagate',
+            valueBoolean: true,
+          },
+        ],
+      });
+    expect(initRes).toHaveStatus(202);
+    expect(initRes.headers['content-location']).toBeDefined();
+    expect(queue.add).toHaveBeenCalledWith(
+      'SetAccountsJobData',
+      expect.objectContaining<Partial<SetAccountsJobData>>({ resourceType: 'Patient', id: patient.id })
+    );
+
+    const contentLocation = new URL(initRes.headers['content-location']);
+    const jobData = queue.add.mock.calls[0][1] as SetAccountsJobData;
+    const job = { id: 1, data: jobData } as unknown as Job<SetAccountsJobData>;
+
+    const consumeSpy = vi.spyOn(FhirRateLimiter.prototype, 'consume');
+    try {
+      await runInAuthenticatedContext(
+        { login, membership, project, userConfig: {} as unknown as UserConfiguration },
+        undefined,
+        undefined,
+        { async: true },
+        () => execSetAccountsJob(job)
+      );
+      // Async propagation must not charge the user's FHIR quota
+      expect(consumeSpy).not.toHaveBeenCalled();
+    } finally {
+      consumeSpy.mockRestore();
+    }
+
+    await waitForAsyncJob(initRes.headers['content-location'], app, accessToken);
+    const statusRes = await request(app)
+      .get(contentLocation.pathname)
+      .set('Authorization', 'Bearer ' + accessToken);
+    expect(statusRes).toHaveStatus(200);
+    expect((statusRes.body as AsyncJob).output?.parameter).toStrictEqual(
+      expect.arrayContaining([{ name: 'resourcesUpdated', valueInteger: 3 }])
+    );
+  });
+
+  test('Job aborts when AsyncJob.status is not continuable', async () => {
     const queue = getSetAccountsQueue() as any;
     queue.add.mockClear();
 
@@ -412,76 +483,18 @@ describe('Patient Set Accounts Operation', () => {
           },
         ],
       });
-    expect(initRes.status).toBe(202);
+    expect(initRes).toHaveStatus(202);
     expect(initRes.headers['content-location']).toBeDefined();
+    const jobUrlMatch = /job\/([^/]+)\/status/.exec(initRes.headers['content-location']);
+    const asyncJobId = jobUrlMatch?.[1];
 
-    // Manually push through BullMQ job
-    expect(queue.add).toHaveBeenCalledWith(
-      'SetAccountsJobData',
-      expect.objectContaining<Partial<SetAccountsJobData>>({ resourceType: 'Patient', id: patient.id })
-    );
-
-    const job = { id: 1, data: queue.add.mock.calls[0][1] } as unknown as Job;
-    queue.add.mockClear();
-
-    await runInAsyncContext(
-      { login, membership, project, userConfig: {} as unknown as UserConfiguration },
-      undefined,
-      undefined,
-      () => execSetAccountsJob(job)
-    );
-
-    // Check the export status
-    const contentLocation = new URL(initRes.headers['content-location']);
-    await waitForAsyncJob(initRes.headers['content-location'], app, accessToken);
-
-    const statusRes = await request(app)
-      .get(contentLocation.pathname)
-      .set('Authorization', 'Bearer ' + accessToken);
-    expect(statusRes.status).toBe(200);
-    const resBody = statusRes.body as AsyncJob;
-    expect(resBody.output?.parameter).toStrictEqual(
-      expect.arrayContaining([{ name: 'resourcesUpdated', valueInteger: 3 }])
-    );
-  });
-
-  test('Enforces rate limits in async mode', async () => {
-    const queue = getSetAccountsQueue() as any;
-    queue.add.mockClear();
-    const { accessToken, repo } = await createTestProject({
-      withAccessToken: true,
-      withRepo: true,
-      membership: { admin: true },
-      project: { systemSetting: [{ name: 'userFhirQuota', valueInteger: 400 }] },
-    });
-    const patient = await repo.createResource({ resourceType: 'Patient' });
-    await repo.createResource({
-      resourceType: 'Observation',
-      status: 'final',
-      subject: createReference(patient),
-      code: { text: 'Eye color' },
-    });
-    await repo.createResource({
-      resourceType: 'Observation',
-      status: 'final',
-      subject: createReference(patient),
-      code: { text: 'Hair color' },
-    });
-    // Start the operation
-    const initRes = await request(app)
-      .post(`/fhir/R4/Patient/${patient.id}/$set-accounts`)
+    // Cancel the job by updating AsyncJob.status
+    const cancelRes = await request(app)
+      .patch(`/fhir/R4/AsyncJob/${asyncJobId}`)
       .set('Authorization', 'Bearer ' + accessToken)
       .set('Content-Type', ContentType.FHIR_JSON)
-      .set('Prefer', 'respond-async')
-      .send({
-        resourceType: 'Parameters',
-        parameter: [
-          { name: 'accounts', valueReference: createReference(organization1) },
-          { name: 'propagate', valueBoolean: true },
-        ],
-      });
-    expect(initRes.status).toBe(202);
-    expect(initRes.headers['content-location']).toBeDefined();
+      .send([{ op: 'replace', path: '/status', value: 'cancelled' }]);
+    expect(cancelRes).toHaveStatus(200);
 
     // Manually push through BullMQ job
     expect(queue.add).toHaveBeenCalledWith(
@@ -492,48 +505,25 @@ describe('Patient Set Accounts Operation', () => {
     const job = { id: 1, data: queue.add.mock.calls[0][1] } as unknown as Job;
     queue.add.mockClear();
 
-    // Mock out rate limiter to periodically block the user
-    let count = 0;
-    const consumeMock = jest.spyOn(RateLimiterRedis.prototype, 'consume').mockImplementation(async (key, _points) => {
-      if (!key.toString().includes(membership.id)) {
-        // projectLimiter allowed
-        return {
-          remainingPoints: 100,
-          msBeforeNext: 100,
-          consumedPoints: 100,
-          isFirstInDuration: false,
-        } as RateLimiterRes;
-      }
-
-      count = (count + 1) % 3;
-      return {
-        remainingPoints: 200 - count * 100, // Allow every third call
-        msBeforeNext: 20, // Wait for one fake timers tick before next retry
-        consumedPoints: 100,
-        isFirstInDuration: false,
-      } as RateLimiterRes;
-    });
-    const blockMock = jest.spyOn(FhirRateLimiter.prototype, 'block');
-
-    // Manually execute worker
-    await runInAsyncContext(
+    await runInAuthenticatedContext(
       { login, membership, project, userConfig: {} as unknown as UserConfiguration },
       undefined,
       undefined,
+      { async: true },
       () => execSetAccountsJob(job)
     );
-    expect(blockMock).toHaveBeenCalledTimes(1);
-    blockMock.mockRestore();
-    consumeMock.mockRestore();
 
-    // Check the export status
+    // Check that the job status doesn't update and no output is provided
     const contentLocation = new URL(initRes.headers['content-location']);
     await waitForAsyncJob(initRes.headers['content-location'], app, accessToken);
 
     const statusRes = await request(app)
       .get(contentLocation.pathname)
       .set('Authorization', 'Bearer ' + accessToken);
-    expect(statusRes.status).toBe(200); // Job waits for rate limits and ultimately succeeds
+    expect(statusRes).toHaveStatus(200);
+    const resBody = statusRes.body as AsyncJob;
+    expect(resBody.status).toStrictEqual('cancelled');
+    expect(resBody.output?.parameter).toBeUndefined();
   });
 
   test('Removes account without extended header', async () => {
@@ -548,12 +538,13 @@ describe('Patient Set Accounts Operation', () => {
           { name: 'propagate', valueBoolean: false },
         ],
       });
-    expect(setTwo.status).toBe(200);
+    expect(setTwo).toHaveStatus(200);
 
     const get1 = await request(app)
       .get(`/fhir/R4/Patient/${patient.id}`)
+      .set('X-Medplum', 'extended')
       .set('Authorization', 'Bearer ' + accessToken);
-    expect(get1.status).toBe(200);
+    expect(get1).toHaveStatus(200);
     expect(get1.body.meta?.accounts?.map((r: any) => r.reference)).toEqual(
       expect.arrayContaining([`Organization/${organization1.id}`, `Organization/${organization2.id}`])
     );
@@ -568,13 +559,14 @@ describe('Patient Set Accounts Operation', () => {
           { name: 'propagate', valueBoolean: false },
         ],
       });
-    expect(setOne.status).toBe(200);
+    expect(setOne).toHaveStatus(200);
     expect(setOne.body.parameter?.[0]).toMatchObject({ name: 'resourcesUpdated', valueInteger: 1 });
 
     const get2 = await request(app)
       .get(`/fhir/R4/Patient/${patient.id}`)
+      .set('X-Medplum', 'extended')
       .set('Authorization', 'Bearer ' + accessToken);
-    expect(get2.status).toBe(200);
+    expect(get2).toHaveStatus(200);
     const acctRefs = (get2.body.meta?.accounts ?? []).map((r: any) => r.reference);
     expect(acctRefs).toEqual([`Organization/${organization2.id}`]);
   });
@@ -603,7 +595,7 @@ describe('Patient Set Accounts Operation', () => {
         resourceType: 'Patient',
         meta: { accounts: [orgRef] },
       } satisfies Patient);
-    expect(patientRes.status).toBe(201);
+    expect(patientRes).toHaveStatus(201);
     const patient = patientRes.body as Patient;
     const patientRef = createReference(patient);
     expect(patient.meta?.accounts).toStrictEqual([orgRef]);
@@ -620,9 +612,104 @@ describe('Patient Set Accounts Operation', () => {
         code: { text: 'Lab report' },
         subject: patientRef,
       } satisfies DiagnosticReport);
-    expect(reportRes.status).toBe(201);
+    expect(reportRes).toHaveStatus(201);
     const diagnosticReport = reportRes.body as DiagnosticReport;
     expect(diagnosticReport.subject).toStrictEqual(patientRef);
     expect(diagnosticReport.meta?.compartment).toStrictEqual(expect.arrayContaining([orgRef, patientRef]));
+  });
+
+  test('Respects access policy of the user when propagating', async () => {
+    const { accessToken, project, repo } = await createTestProject({
+      withAccessToken: true,
+      withRepo: true,
+      membership: { admin: true },
+      accessPolicy: {
+        resource: [
+          { resourceType: 'Patient' },
+          { resourceType: 'Observation', readonly: true },
+          { resourceType: 'DiagnosticReport', hiddenFields: ['conclusion'] },
+        ],
+      },
+    });
+    const systemRepo = repo.getSystemRepo();
+    const meta = { project: project.id };
+    const orgRef = createReference(organization1);
+
+    const patient = await systemRepo.createResource<Patient>({ resourceType: 'Patient', meta });
+    const observation = await systemRepo.createResource<Observation>({
+      resourceType: 'Observation',
+      meta,
+      status: 'final',
+      code: { text: 'test' },
+      subject: createReference(patient),
+    });
+    const diagnosticReport = await systemRepo.createResource<DiagnosticReport>({
+      resourceType: 'DiagnosticReport',
+      meta,
+      status: 'final',
+      code: { text: 'test' },
+      subject: createReference(patient),
+      conclusion: 'hidden from the user',
+    });
+
+    const res = await request(app)
+      .post(`/fhir/R4/Patient/${patient.id}/$set-accounts`)
+      .set('Authorization', 'Bearer ' + accessToken)
+      .send({
+        resourceType: 'Parameters',
+        parameter: [
+          { name: 'accounts', valueReference: orgRef },
+          { name: 'propagate', valueBoolean: true },
+        ],
+      });
+    expect(res).toHaveStatus(200);
+    expect(res.body.parameter?.[0]).toMatchObject({ name: 'resourcesUpdated', valueInteger: 2 });
+
+    // Read-only resources are not updated
+    const unchangedObservation = await systemRepo.readResource<Observation>('Observation', observation.id);
+    expect(unchangedObservation.meta?.versionId).toStrictEqual(observation.meta?.versionId);
+    expect(unchangedObservation.meta?.accounts).toBeUndefined();
+
+    // Hidden fields of updated resources are preserved
+    const updatedReport = await systemRepo.readResource<DiagnosticReport>('DiagnosticReport', diagnosticReport.id);
+    expect(updatedReport.meta?.accounts).toStrictEqual([orgRef]);
+    expect(updatedReport.conclusion).toStrictEqual('hidden from the user');
+  });
+
+  test('Does not propagate to resources in linked Projects', async () => {
+    const { project: linkedProject, repo: linkedRepo } = await createTestProject({ withRepo: true });
+    const { accessToken, repo } = await createTestProject({
+      withAccessToken: true,
+      withRepo: true,
+      project: { link: [{ project: createReference(linkedProject) }] },
+      membership: { admin: true },
+    });
+
+    const patient = await repo.createResource<Patient>({ resourceType: 'Patient' });
+    const linkedObservation = await linkedRepo.createResource<Observation>({
+      resourceType: 'Observation',
+      status: 'final',
+      code: { text: 'test' },
+      subject: createReference(patient),
+    });
+    expect(linkedObservation.meta?.compartment).toContainEqual({ reference: getReferenceString(patient) });
+    await expect(repo.readResource('Observation', linkedObservation.id)).resolves.toBeDefined();
+
+    const res = await request(app)
+      .post(`/fhir/R4/Patient/${patient.id}/$set-accounts`)
+      .set('Authorization', 'Bearer ' + accessToken)
+      .send({
+        resourceType: 'Parameters',
+        parameter: [
+          { name: 'accounts', valueReference: createReference(organization1) },
+          { name: 'propagate', valueBoolean: true },
+        ],
+      });
+    expect(res).toHaveStatus(200);
+    expect(res.body.parameter?.[0]).toMatchObject({ name: 'resourcesUpdated', valueInteger: 1 });
+
+    const unchangedObservation = await linkedRepo.readResource<Observation>('Observation', linkedObservation.id);
+    expect(unchangedObservation.meta?.versionId).toStrictEqual(linkedObservation.meta?.versionId);
+    expect(unchangedObservation.meta?.accounts).toBeUndefined();
   });
 });

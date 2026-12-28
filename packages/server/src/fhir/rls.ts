@@ -15,16 +15,22 @@
  * Repositories acting for a user or client set both settings with SET LOCAL semantics
  * (set_config(..., true)) — at the start of explicit transactions, and around single queries via
  * RlsScopedPool. System repositories (migrations, workers, seeding, super admin) do not set
- * `medplum.rls_enforce`, so internal jobs are unaffected.
+ * `medplum.rls_enforce`, so internal jobs are unaffected; inside a caller's transaction they use
+ * RlsExemptClient.
  *
  * Tables without "projectId" (history, lookup and reference tables) are only ever reached together
  * with, or after, a projectId-filtered read of the owning resource.
  */
 
-import type { Pool, PoolClient, QueryConfig, QueryResult } from 'pg';
+import type { Pool, QueryConfig, QueryResult } from 'pg';
+import { locks } from '../database';
 import { getLogger } from '../logger';
+import type { PgQueryable } from './sql';
+import { isPoolClient } from './sql';
 
 const POLICY_NAME = 'medplum_project_isolation';
+// Saved as the policy's comment. Change it whenever the policy changes, so that servers replace the old one.
+const POLICY_VERSION = 'afiax-rls-1';
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 let enabled = false;
@@ -61,24 +67,58 @@ export async function initRowLevelSecurity(pool: Pool, options?: { allowBypassRo
     );
   }
 
-  const tables = await pool.query<{ table_name: string }>(
-    `SELECT c.table_name FROM information_schema.columns c
-     JOIN information_schema.tables t ON t.table_schema = c.table_schema AND t.table_name = c.table_name
-     WHERE c.table_schema = current_schema() AND c.column_name = 'projectId' AND t.table_type = 'BASE TABLE'`
-  );
+  const client = await pool.connect();
+  try {
+    // One server at a time: several can start together
+    await client.query('SELECT pg_advisory_lock($1)', [locks.rowLevelSecurity]);
+    try {
+      const tables = await client.query<{ table_name: string; installed: boolean }>(
+        `SELECT t.relname AS table_name,
+           t.relrowsecurity AND t.relforcerowsecurity
+             AND coalesce(obj_description(p.oid, 'pg_policy') = $2, false) AS installed
+         FROM pg_class t
+         JOIN pg_attribute a ON a.attrelid = t.oid AND a.attname = 'projectId' AND NOT a.attisdropped
+         LEFT JOIN pg_policy p ON p.polrelid = t.oid AND p.polname = $1
+         WHERE t.relnamespace = current_schema()::regnamespace AND t.relkind = 'r'`,
+        [POLICY_NAME, POLICY_VERSION]
+      );
+      for (const { table_name: table, installed } of tables.rows) {
+        // Leave installed policies alone: replacing one locks the table
+        if (!installed) {
+          await client.query(installPolicyStatement(table));
+        }
+      }
+      enabled = true;
+      getLogger().info('Row-level security enabled', {
+        tables: tables.rows.length,
+        installed: tables.rows.filter((row) => !row.installed).length,
+      });
+      return tables.rows.length;
+    } finally {
+      await client.query('SELECT pg_advisory_unlock($1)', [locks.rowLevelSecurity]);
+    }
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * Builds the statements that protect one table. They are sent as one query, which PostgreSQL runs as one
+ * transaction: between dropping and creating a policy, other sessions would see no rows and could not write.
+ * @param table - The table name.
+ * @returns The SQL.
+ */
+function installPolicyStatement(table: string): string {
+  const ident = `"${table.replaceAll('"', '""')}"`;
   const condition = `(current_setting('medplum.rls_enforce', true) IS DISTINCT FROM 'on'
     OR "projectId" = ANY (string_to_array(nullif(current_setting('medplum.project_ids', true), ''), ',')::uuid[]))`;
-
-  for (const { table_name: table } of tables.rows) {
-    const ident = `"${table.replaceAll('"', '""')}"`;
-    await pool.query(`ALTER TABLE ${ident} ENABLE ROW LEVEL SECURITY`);
-    await pool.query(`ALTER TABLE ${ident} FORCE ROW LEVEL SECURITY`);
-    await pool.query(`DROP POLICY IF EXISTS ${POLICY_NAME} ON ${ident}`);
-    await pool.query(`CREATE POLICY ${POLICY_NAME} ON ${ident} USING ${condition} WITH CHECK ${condition}`);
-  }
-  enabled = true;
-  getLogger().info('Row-level security enabled', { tables: tables.rows.length });
-  return tables.rows.length;
+  return [
+    `DROP POLICY IF EXISTS ${POLICY_NAME} ON ${ident}`,
+    `CREATE POLICY ${POLICY_NAME} ON ${ident} USING ${condition} WITH CHECK ${condition}`,
+    `COMMENT ON POLICY ${POLICY_NAME} ON ${ident} IS '${POLICY_VERSION}'`,
+    `ALTER TABLE ${ident} ENABLE ROW LEVEL SECURITY`,
+    `ALTER TABLE ${ident} FORCE ROW LEVEL SECURITY`,
+  ].join('; ');
 }
 
 /**
@@ -127,18 +167,20 @@ export function rlsScopeStatement(projectIds: string[]): string {
  * Used by user repositories outside explicit transactions.
  */
 export class RlsScopedPool {
-  private readonly pool: Pool;
+  private readonly pool: PgQueryable;
   private readonly projectIds: string[];
   private readonly readOnly: boolean;
 
-  constructor(pool: Pool, projectIds: string[], readOnly: boolean) {
+  constructor(pool: PgQueryable, projectIds: string[], readOnly: boolean) {
     this.pool = pool;
     this.projectIds = projectIds;
     this.readOnly = readOnly;
   }
 
   async query(textOrConfig: string | QueryConfig, values?: unknown[]): Promise<QueryResult> {
-    const client: PoolClient = await this.pool.connect();
+    // A connection the caller already holds is used as it is, and stays with the caller
+    const held = isPoolClient(this.pool);
+    const client = held ? this.pool : await (this.pool as Pool).connect();
     let failed: Error | undefined;
     try {
       await client.query(`BEGIN${this.readOnly ? ' READ ONLY' : ''}; ${rlsScopeStatement(this.projectIds)}`);
@@ -150,7 +192,37 @@ export class RlsScopedPool {
       await client.query('ROLLBACK').catch(() => undefined);
       throw err;
     } finally {
-      client.release(failed?.message.includes('Connection terminated') ? failed : undefined);
+      if (!held) {
+        client.release(failed?.message.includes('Connection terminated') ? failed : undefined);
+      }
     }
+  }
+}
+
+/**
+ * A client for system repositories working inside a transaction that is limited to a caller's projects.
+ * System work is not limited to them (it reads Users and linked Projects, for example), so each query runs with
+ * enforcement off, and enforcement is back on before the caller's next query.
+ */
+export class RlsExemptClient {
+  private readonly client: PgQueryable;
+
+  constructor(client: PgQueryable) {
+    this.client = client;
+  }
+
+  async query(textOrConfig: string | QueryConfig, values?: unknown[]): Promise<QueryResult> {
+    // Queued together, without waiting in between, so that no query of the caller can run while enforcement is off
+    const off = this.client.query(`SELECT set_config('medplum.rls_enforce', 'off', true)`);
+    const query = this.client.query(textOrConfig as string, values);
+    const on = this.client.query(`SELECT set_config('medplum.rls_enforce', 'on', true)`);
+    const [offResult, result, onResult] = await Promise.allSettled([off, query, on]);
+    // A failed query aborts the transaction; rolling back to a savepoint also restores enforcement
+    for (const settled of [offResult, result, onResult]) {
+      if (settled.status === 'rejected') {
+        throw settled.reason;
+      }
+    }
+    return (result as PromiseFulfilledResult<QueryResult>).value;
   }
 }

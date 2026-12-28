@@ -40,6 +40,7 @@ import type {
   Task,
 } from '@medplum/fhirtypes';
 import type { AuthenticatedRequestContext } from '../../context';
+import { GLOBAL_SHARD_ID } from '../../fhir/sharding';
 import { DatabaseMode, getDatabasePool } from '../../database';
 import { sendEmail } from '../../email/email';
 import { formatEmailDate, formatEmailTime, getAppLink, getSupportEmail } from '../../email/helpers';
@@ -344,7 +345,7 @@ async function* searchRecentConditions(ctx: KenyaOutbreakContext, since: Date): 
 // Recording takes a Postgres advisory lock per project, rule and place, so the second detection
 // finds the first one's open event instead of raising a duplicate.
 async function withEventLock<T>(key: string, action: () => Promise<T>): Promise<T> {
-  const client = await getDatabasePool(DatabaseMode.WRITER).connect();
+  const client = await getDatabasePool(DatabaseMode.WRITER, GLOBAL_SHARD_ID).connect();
   const lockKey = `kenya-outbreak|${key}`;
   try {
     await client.query('SELECT pg_advisory_lock(hashtext($1))', [lockKey]);
@@ -534,7 +535,7 @@ export async function recordKenyaOutbreakEvent(
   if (recipients.length > 0) {
     try {
       const { subject, html, text } = renderEmail('outbreak-alert', outbreakAlertView(ctx, detection, content, report.id));
-      await sendEmail(ctx.systemRepo as Parameters<typeof sendEmail>[0], { to: recipients, subject, html, text });
+      await sendEmail(ctx.systemRepo, { to: recipients, subject, html, text });
       alertSent = true;
     } catch (err) {
       alertError = normalizeErrorString(err);
@@ -665,7 +666,7 @@ async function writeAuditEvent(
   const auditEvent = createAuditEvent(
     RestfulOperationType,
     OperationInteraction,
-    ctx.project.id,
+    ctx.project,
     ctx.profile,
     undefined,
     AuditEventOutcome.Success,

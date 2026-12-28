@@ -9,7 +9,7 @@ import {
   normalizeErrorString,
   Operator,
 } from '@medplum/core';
-import type { Bundle, Claim, Patient, PaymentNotice, Project, Task } from '@medplum/fhirtypes';
+import type { Bundle, Claim, PaymentNotice, Project, Task } from '@medplum/fhirtypes';
 import { getConfig } from '../../config/loader';
 import type { SystemRepository } from '../../fhir/repo';
 import { getGlobalSystemRepo, getProjectSystemRepo } from '../../fhir/repo';
@@ -64,7 +64,7 @@ export async function handleKenyaMpesaCallback(projectId: string, body: unknown)
   }
 
   try {
-    const systemRepo = getProjectSystemRepo(projectId);
+    const systemRepo = await getProjectSystemRepo(projectId);
 
     // Find PaymentNotice by M-Pesa checkoutRequestId identifier.
     const noticeBundle = (await systemRepo.search<PaymentNotice>({
@@ -188,9 +188,9 @@ export async function handleKenyaMpesaCallback(projectId: string, body: unknown)
         let claim = (await systemRepo.readResource<Claim>('Claim', claimId)) as Claim & { id: string };
         const snapshot = getKenyaErpNextSubmissionSnapshot(claim);
 
-        if (snapshot?.invoiceName && hasKenyaErpNextCredentials(project as Project & { id: string })) {
+        if (snapshot?.invoiceName && hasKenyaErpNextCredentials(project)) {
           const patientName = await resolvePatientName(systemRepo, claim);
-          const credentials = getKenyaErpNextCredentials(project as Project & { id: string });
+          const credentials = getKenyaErpNextCredentials(project);
           const entry = await createErpNextPaymentEntry(credentials, {
             invoiceName: snapshot.invoiceName,
             amount: paidAmount,
@@ -220,7 +220,7 @@ export async function handleKenyaMpesaCallback(projectId: string, body: unknown)
           claim = (await systemRepo.updateResource<Claim>({
             ...claim,
             extension: [...otherClaimExts, ext],
-          })) as Claim & { id: string };
+          }));
         }
       } catch (err) {
         globalLogger.warn('M-Pesa callback: ERPNext sync failed (non-blocking)', {
@@ -271,7 +271,7 @@ async function resolvePatientName(systemRepo: SystemRepository, claim: Claim & {
   try {
     const { getKenyaErpNextPatientSnapshot } = await import('@medplum/core');
     const patient = await systemRepo.readReference(claim.patient);
-    const snap = getKenyaErpNextPatientSnapshot(patient as Patient);
+    const snap = getKenyaErpNextPatientSnapshot(patient);
     if (snap?.customerName) {
       return snap.customerName;
     }

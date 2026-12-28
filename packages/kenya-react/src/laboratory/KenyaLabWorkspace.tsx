@@ -462,7 +462,7 @@ async function printLabReport(medplum: MedplumClient, item: QueueItem): Promise<
       accession: specimen?.accessionIdentifier?.value,
       collectedAt: specimen?.collection?.collectedDateTime,
       issuedAt: report.issued ?? new Date().toISOString(),
-      observations: observations.filter((o) => !!o) as Observation[],
+      observations: observations.filter((o) => !!o),
       conclusion: report.conclusion,
       releasedBy: report.performer?.[0]?.display,
     })

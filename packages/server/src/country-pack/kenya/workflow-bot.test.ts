@@ -4,14 +4,16 @@ import type { Bot, Claim, Project } from '@medplum/fhirtypes';
 import { executeBot } from '../../bots/execute';
 import { getBotProjectMembership } from '../../bots/utils';
 import { triggerKenyaClaimStatusWorkflowBot, triggerKenyaClaimWorkflowBot } from './workflow-bot';
+import type { Mock } from 'vitest';
+import { vi } from 'vitest';
 
-jest.mock('../../bots/execute');
-jest.mock('../../bots/utils');
+vi.mock('../../bots/execute');
+vi.mock('../../bots/utils');
 
 describe('triggerKenyaClaimWorkflowBot', () => {
   beforeEach(() => {
-    (executeBot as unknown as jest.Mock).mockReset();
-    (getBotProjectMembership as unknown as jest.Mock).mockReset();
+    (executeBot as unknown as Mock).mockReset();
+    (getBotProjectMembership as unknown as Mock).mockReset();
   });
 
   test('executes configured Kenya claim workflow bot after successful claim submit', async () => {
@@ -37,13 +39,13 @@ describe('triggerKenyaClaimWorkflowBot', () => {
       name: 'Kenya Claim Bot',
     };
 
-    (getBotProjectMembership as unknown as jest.Mock).mockResolvedValue({
+    (getBotProjectMembership as unknown as Mock).mockResolvedValue({
       resourceType: 'ProjectMembership',
       id: 'membership-123',
       project: { reference: 'Project/project-123' },
       profile: { reference: 'Bot/kenya-claim-bot' },
     });
-    (executeBot as unknown as jest.Mock).mockResolvedValue({ success: true, logResult: 'ok' });
+    (executeBot as unknown as Mock).mockResolvedValue({ success: true, logResult: 'ok' });
 
     const result = await triggerKenyaClaimWorkflowBot(
       {
@@ -53,7 +55,7 @@ describe('triggerKenyaClaimWorkflowBot', () => {
           setting: [{ name: 'kenyaClaimSubmitWorkflowBotId', valueString: 'Bot/kenya-claim-bot' }],
         } as Project,
         systemRepo: {
-          readResource: jest.fn(async () => bot),
+          readResource: vi.fn(async () => bot),
         },
         profile: { reference: 'Practitioner/123' },
         traceId: 'trace-123',
@@ -110,13 +112,13 @@ describe('triggerKenyaClaimWorkflowBot', () => {
       name: 'Kenya Claim Status Bot',
     };
 
-    (getBotProjectMembership as unknown as jest.Mock).mockResolvedValue({
+    (getBotProjectMembership as unknown as Mock).mockResolvedValue({
       resourceType: 'ProjectMembership',
       id: 'membership-123',
       project: { reference: 'Project/project-123' },
       profile: { reference: 'Bot/kenya-claim-status-bot' },
     });
-    (executeBot as unknown as jest.Mock).mockResolvedValue({ success: true, logResult: 'ok' });
+    (executeBot as unknown as Mock).mockResolvedValue({ success: true, logResult: 'ok' });
 
     const result = await triggerKenyaClaimStatusWorkflowBot(
       {
@@ -129,7 +131,7 @@ describe('triggerKenyaClaimWorkflowBot', () => {
           ],
         } as Project,
         systemRepo: {
-          readResource: jest.fn(async () => bot),
+          readResource: vi.fn(async () => bot),
         },
         profile: { reference: 'Practitioner/123' },
         traceId: 'trace-456',

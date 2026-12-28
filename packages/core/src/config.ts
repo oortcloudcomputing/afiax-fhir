@@ -38,6 +38,10 @@ export interface MedplumSourceInfraConfig {
   storageBucketName: ValueOrExternalSecret<string>;
   storageDomainName: ValueOrExternalSecret<string>;
   storageSslCertArn: ValueOrExternalSecret<string>;
+  mtlsDomainName?: ValueOrExternalSecret<string>;
+  mtlsSslCertArn?: ValueOrExternalSecret<string>;
+  mtlsInternetFacing?: ValueOrExternalSecret<boolean>;
+  mtlsWafIpSetArn?: ValueOrExternalSecret<string>;
   signingKeyId: ValueOrExternalSecret<string>;
   storagePublicKey: ValueOrExternalSecret<string>;
   storageWafIpSetArn: ValueOrExternalSecret<string>;
@@ -45,6 +49,10 @@ export interface MedplumSourceInfraConfig {
   storageLoggingPrefix?: ValueOrExternalSecret<string>;
   baseUrl: ValueOrExternalSecret<string>;
   maxAzs: ValueOrExternalSecret<number>;
+  /** Route S3 traffic from private subnets through a VPC gateway endpoint instead of NAT gateways. */
+  s3GatewayEndpointEnabled?: ValueOrExternalSecret<boolean>;
+  /** AWS service names (e.g. `logs`, `s3tables`) to reach from private subnets through VPC interface endpoints with private DNS. */
+  vpcInterfaceEndpoints?: ValueOrExternalSecret<string>[];
   rdsInstances: ValueOrExternalSecret<number>;
   rdsInstanceType: ValueOrExternalSecret<string>;
   rdsInstanceVersion?: ValueOrExternalSecret<string>;
@@ -89,9 +97,22 @@ export interface MedplumSourceInfraConfig {
   loadBalancerSecurityGroupId?: ValueOrExternalSecret<string>;
   loadBalancerLoggingBucket?: ValueOrExternalSecret<string>;
   loadBalancerLoggingPrefix?: ValueOrExternalSecret<string>;
-  clamscanEnabled: ValueOrExternalSecret<boolean>;
-  clamscanLoggingBucket: ValueOrExternalSecret<string>;
-  clamscanLoggingPrefix: ValueOrExternalSecret<string>;
+  loadBalancerAlgorithm?: ValueOrExternalSecret<'round_robin' | 'least_outstanding_requests' | 'weighted_random'>;
+  /** ELB security policy for the HTTPS listeners, e.g. `ELBSecurityPolicy-TLS13-1-2-PQ-2025-09`. Defaults to `ELBSecurityPolicy-TLS13-1-2-2021-06`. */
+  loadBalancerSslPolicy?: ValueOrExternalSecret<string>;
+  guardDutyMalwareProtectionEnabled?: ValueOrExternalSecret<boolean>;
+  /** With guardDutyMalwareProtectionEnabled, scan only via Binary $scan, and only block Binaries with threats found. */
+  guardDutyMalwareProtectionOnDemandOnly?: ValueOrExternalSecret<boolean>;
+  /** Allow the server to invoke any model on AWS Bedrock, for projects whose AI provider is Bedrock. */
+  bedrockEnabled?: ValueOrExternalSecret<boolean>;
+  /** Delete bot inputs written by the server's `storeBotInput` setting (`bot/` prefix) after this many days. */
+  storageBotInputExpirationDays?: ValueOrExternalSecret<number>;
+  /** @deprecated Use guardDutyMalwareProtectionEnabled instead */
+  clamscanEnabled?: ValueOrExternalSecret<boolean>;
+  /** @deprecated Use guardDutyMalwareProtectionEnabled instead */
+  clamscanLoggingBucket?: ValueOrExternalSecret<string>;
+  /** @deprecated Use guardDutyMalwareProtectionEnabled instead */
+  clamscanLoggingPrefix?: ValueOrExternalSecret<string>;
   skipDns?: ValueOrExternalSecret<boolean>;
   hostedZoneName?: ValueOrExternalSecret<string>;
   wafLogGroupName?: ValueOrExternalSecret<string>;
@@ -108,6 +129,8 @@ export interface MedplumSourceInfraConfig {
     };
   }[];
   containerRegistryCredentialsSecretArn?: ValueOrExternalSecret<string>;
+  /** Resolve each additional container image tag to its current digest at synth time, so tasks only change on deploy. */
+  pinAdditionalContainerImages?: ValueOrExternalSecret<boolean>;
   containerInsightsV2?: ValueOrExternalSecret<'enabled' | 'disabled' | 'enhanced'>;
   cloudTrailAlarms?: {
     logGroupName: ValueOrExternalSecret<string>;
@@ -207,8 +230,16 @@ export interface MedplumInfraConfig {
   storageWafIpSetArn?: string;
   storageLoggingBucket?: string;
   storageLoggingPrefix?: string;
+  mtlsDomainName?: string;
+  mtlsSslCertArn?: string;
+  mtlsInternetFacing?: boolean;
+  mtlsWafIpSetArn?: string;
   baseUrl: string;
   maxAzs: number;
+  /** Route S3 traffic from private subnets through a VPC gateway endpoint instead of NAT gateways. */
+  s3GatewayEndpointEnabled?: boolean;
+  /** AWS service names (e.g. `logs`, `s3tables`) to reach from private subnets through VPC interface endpoints with private DNS. */
+  vpcInterfaceEndpoints?: string[];
   rdsInstances: number;
   rdsInstanceType: string;
   rdsInstanceVersion?: string;
@@ -253,13 +284,27 @@ export interface MedplumInfraConfig {
   loadBalancerSecurityGroupId?: string;
   loadBalancerLoggingBucket?: string;
   loadBalancerLoggingPrefix?: string;
+  loadBalancerAlgorithm?: 'round_robin' | 'least_outstanding_requests' | 'weighted_random';
+  /** ELB security policy for the HTTPS listeners, e.g. `ELBSecurityPolicy-TLS13-1-2-PQ-2025-09`. Defaults to `ELBSecurityPolicy-TLS13-1-2-2021-06`. */
+  loadBalancerSslPolicy?: string;
+  guardDutyMalwareProtectionEnabled?: boolean;
+  /** With guardDutyMalwareProtectionEnabled, scan only via Binary $scan, and only block Binaries with threats found. */
+  guardDutyMalwareProtectionOnDemandOnly?: boolean;
+  /** Allow the server to invoke any model on AWS Bedrock, for projects whose AI provider is Bedrock. */
+  bedrockEnabled?: boolean;
+  /** Delete bot inputs written by the server's `storeBotInput` setting (`bot/` prefix) after this many days. */
+  storageBotInputExpirationDays?: number;
+  /** @deprecated Use guardDutyMalwareProtectionEnabled instead */
   clamscanEnabled: boolean;
+  /** @deprecated Use guardDutyMalwareProtectionEnabled instead */
   clamscanLoggingBucket: string;
+  /** @deprecated Use guardDutyMalwareProtectionEnabled instead */
   clamscanLoggingPrefix: string;
   skipDns?: boolean;
   hostedZoneName?: string;
   wafLogGroupName?: string;
   wafLogGroupCreate?: boolean;
+  blockedEmailDomains?: string;
   additionalContainers?: {
     name: string;
     image: string;
@@ -272,6 +317,8 @@ export interface MedplumInfraConfig {
     };
   }[];
   containerRegistryCredentialsSecretArn?: string;
+  /** Resolve each additional container image tag to its current digest at synth time, so tasks only change on deploy. */
+  pinAdditionalContainerImages?: boolean;
   containerInsightsV2?: 'enabled' | 'disabled' | 'enhanced';
   cloudTrailAlarms?: {
     logGroupName: string;

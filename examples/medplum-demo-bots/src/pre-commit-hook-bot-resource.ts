@@ -27,8 +27,8 @@ const HAPI_SERVER = 'http://hapi-server:8080';
 
 /** HTTP methods used for HAPI FHIR operations */
 enum HTTP_VERBS {
-  'PUT', // Create or update patient
-  'DELETE', // Delete patient
+  PUT, // Create or update patient
+  DELETE, // Delete patient
 }
 
 /**
@@ -115,7 +115,7 @@ async function syncHapiResource(patient: Patient, verb: HTTP_VERBS): Promise<Pat
         updatedIdentifiers.push({
           system: 'https://hapi-server.com/patient-id',
           value: hapiPatientId,
-        } as Identifier);
+        });
       } else {
         // Update existing identifier value
         existingHapiIdentifier.value = hapiPatientId;

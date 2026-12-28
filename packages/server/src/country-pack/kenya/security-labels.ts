@@ -115,7 +115,7 @@ export async function enforceKenyaSecurityLabels(
 
   // Bundle (search result) — filter out restricted entries the requester cannot see
   if (resource.resourceType === 'Bundle') {
-    const bundle = resource as Bundle;
+    const bundle = resource;
     if (!bundle.entry?.length) {
       return result;
     }
@@ -144,7 +144,7 @@ export async function enforceKenyaSecurityLabels(
         ...bundle,
         entry: filteredEntries,
         total: filteredEntries.filter((e) => e.resource).length,
-      } as Bundle,
+      },
     ];
   }
 

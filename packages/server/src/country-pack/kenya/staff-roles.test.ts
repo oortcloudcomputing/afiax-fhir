@@ -126,7 +126,7 @@ describe('Kenya staff roles', () => {
       const login = await tryLogin({ authMethod: 'password', email, password, scope: 'openid', nonce: 'nonce' });
       return generateAccessToken({
         login_id: login.id,
-        sub: membership.user?.reference?.split('/')[1] as string,
+        sub: membership.user?.reference?.split('/')[1],
         username: membership.user?.reference?.split('/')[1] as string,
         scope: login.scope as string,
         profile: membership.profile?.reference as string,

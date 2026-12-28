@@ -4,7 +4,8 @@ import type { SubscriptionEmitter, SubscriptionEventMap } from '@medplum/core';
 import { deepEquals } from '@medplum/core';
 import type { Bundle, Subscription } from '@medplum/fhirtypes';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useMedplum } from '../MedplumProvider/MedplumProvider.context';
+import { useMedplum, useMedplumProfile } from '../MedplumProvider/MedplumProvider.context';
+import { useStabilizedCallback } from '../useStabilizedCallback/useStabilizedCallback';
 
 const SUBSCRIPTION_DEBOUNCE_MS = 3000;
 
@@ -44,6 +45,17 @@ export function useSubscription(
   options?: UseSubscriptionOptions
 ): void {
   const medplum = useMedplum();
+  const project = medplum.getProject();
+  const profile = useMedplumProfile();
+
+  // When the user is not authenticated, the subscription becomes a no-op. Subscribing would
+  // create a `Subscription` resource and request a WebSocket binding token, both of which 401
+  // without a profile. Also disabled when the active project does not have the feature flag.
+  const enabled = profile && project?.features?.includes('websocket-subscriptions');
+
+  // Treating criteria as `undefined` skips all subscription work; when the
+  // user authenticates, `profile` changes and the effect re-runs to subscribe.
+  const effectiveCriteria = enabled ? criteria : undefined;
   const [emitter, setEmitter] = useState<SubscriptionEmitter>();
   // We don't memoize the entire options object since it contains callbacks and if the callbacks change identity, we don't want to trigger a resubscribe to criteria
   const [memoizedSubProps, setMemoizedSubProps] = useState(options?.subscriptionProps);
@@ -53,28 +65,6 @@ export function useSubscription(
 
   const prevCriteriaRef = useRef<string | undefined>(undefined);
   const prevMemoizedSubPropsRef = useRef<UseSubscriptionOptions['subscriptionProps']>(undefined);
-
-  const callbackRef = useRef<typeof callback>(callback);
-  callbackRef.current = callback;
-
-  const onWebSocketOpenRef = useRef<UseSubscriptionOptions['onWebSocketOpen']>(options?.onWebSocketOpen);
-  onWebSocketOpenRef.current = options?.onWebSocketOpen;
-
-  const onWebSocketCloseRef = useRef<UseSubscriptionOptions['onWebSocketClose']>(options?.onWebSocketClose);
-  onWebSocketCloseRef.current = options?.onWebSocketClose;
-
-  const onSubscriptionConnectRef = useRef<UseSubscriptionOptions['onSubscriptionConnect']>(
-    options?.onSubscriptionConnect
-  );
-  onSubscriptionConnectRef.current = options?.onSubscriptionConnect;
-
-  const onSubscriptionDisconnectRef = useRef<UseSubscriptionOptions['onSubscriptionDisconnect']>(
-    options?.onSubscriptionDisconnect
-  );
-  onSubscriptionDisconnectRef.current = options?.onSubscriptionDisconnect;
-
-  const onErrorRef = useRef<UseSubscriptionOptions['onError']>(options?.onError);
-  onErrorRef.current = options?.onError;
 
   useEffect(() => {
     // Deep equals checks referential equality first
@@ -90,7 +80,10 @@ export function useSubscription(
     }
 
     let shouldSubscribe = false;
-    if (prevCriteriaRef.current !== criteria || !deepEquals(prevMemoizedSubPropsRef.current, memoizedSubProps)) {
+    if (
+      prevCriteriaRef.current !== effectiveCriteria ||
+      !deepEquals(prevMemoizedSubPropsRef.current, memoizedSubProps)
+    ) {
       shouldSubscribe = true;
     }
 
@@ -99,56 +92,67 @@ export function useSubscription(
     }
 
     // Set prev criteria and options to latest after checking them
-    prevCriteriaRef.current = criteria;
+    prevCriteriaRef.current = effectiveCriteria;
     prevMemoizedSubPropsRef.current = memoizedSubProps;
 
     // We do this after as to not immediately trigger re-render
-    if (shouldSubscribe && criteria) {
-      setEmitter(medplum.subscribeToCriteria(criteria, memoizedSubProps));
-    } else if (!criteria) {
+    if (shouldSubscribe && effectiveCriteria) {
+      setEmitter(medplum.subscribeToCriteria(effectiveCriteria, memoizedSubProps));
+    } else if (!effectiveCriteria) {
       setEmitter(undefined);
     }
 
     return () => {
       unsubTimerRef.current = setTimeout(() => {
-        setEmitter(undefined);
-        if (criteria) {
-          medplum.unsubscribeFromCriteria(criteria, memoizedSubProps);
+        if (effectiveCriteria) {
+          medplum.unsubscribeFromCriteria(effectiveCriteria, memoizedSubProps);
         }
       }, SUBSCRIPTION_DEBOUNCE_MS);
     };
-  }, [medplum, criteria, memoizedSubProps]);
+  }, [medplum, effectiveCriteria, memoizedSubProps]);
 
-  const emitterCallback = useCallback((event: SubscriptionEventMap['message']) => {
-    callbackRef.current?.(event.payload);
-  }, []);
+  // Stabilize input callbacks
+  const handleMessage = useStabilizedCallback(callback);
+  const handleWebSocketOpen = useStabilizedCallback(options?.onWebSocketOpen);
+  const handleWebSocketClose = useStabilizedCallback(options?.onWebSocketClose);
+  const handleSubscriptionConnect = useStabilizedCallback(options?.onSubscriptionConnect);
+  const handleSubscriptionDisconnect = useStabilizedCallback(options?.onSubscriptionDisconnect);
+  const handleError = useStabilizedCallback(options?.onError);
 
-  const onWebSocketOpen = useCallback(() => {
-    onWebSocketOpenRef.current?.();
-  }, []);
+  // Explicitly choose parameters forwarded to event callbacks
+  const onMessage = useCallback(
+    (event: SubscriptionEventMap['message']) => handleMessage(event.payload),
+    [handleMessage]
+  );
 
-  const onWebSocketClose = useCallback(() => {
-    onWebSocketCloseRef.current?.();
-  }, []);
+  const onWebSocketOpen = useCallback(
+    (_event: SubscriptionEventMap['open']) => handleWebSocketOpen(),
+    [handleWebSocketOpen]
+  );
 
-  const onSubscriptionConnect = useCallback((event: SubscriptionEventMap['connect']) => {
-    onSubscriptionConnectRef.current?.(event.payload.subscriptionId);
-  }, []);
+  const onWebSocketClose = useCallback(
+    (_event: SubscriptionEventMap['close']) => handleWebSocketClose(),
+    [handleWebSocketClose]
+  );
 
-  const onSubscriptionDisconnect = useCallback((event: SubscriptionEventMap['disconnect']) => {
-    onSubscriptionDisconnectRef.current?.(event.payload.subscriptionId);
-  }, []);
+  const onSubscriptionConnect = useCallback(
+    (event: SubscriptionEventMap['connect']) => handleSubscriptionConnect(event.payload.subscriptionId),
+    [handleSubscriptionConnect]
+  );
 
-  const onError = useCallback((event: SubscriptionEventMap['error']) => {
-    onErrorRef.current?.(event.payload);
-  }, []);
+  const onSubscriptionDisconnect = useCallback(
+    (event: SubscriptionEventMap['disconnect']) => handleSubscriptionDisconnect(event.payload.subscriptionId),
+    [handleSubscriptionDisconnect]
+  );
+
+  const onError = useCallback((event: SubscriptionEventMap['error']) => handleError(event.payload), [handleError]);
 
   useEffect(() => {
     if (!emitter) {
       return () => undefined;
     }
     if (!listeningRef.current) {
-      emitter.addEventListener('message', emitterCallback);
+      emitter.addEventListener('message', onMessage);
       emitter.addEventListener('open', onWebSocketOpen);
       emitter.addEventListener('close', onWebSocketClose);
       emitter.addEventListener('connect', onSubscriptionConnect);
@@ -158,20 +162,12 @@ export function useSubscription(
     }
     return () => {
       listeningRef.current = false;
-      emitter.removeEventListener('message', emitterCallback);
+      emitter.removeEventListener('message', onMessage);
       emitter.removeEventListener('open', onWebSocketOpen);
       emitter.removeEventListener('close', onWebSocketClose);
       emitter.removeEventListener('connect', onSubscriptionConnect);
       emitter.removeEventListener('disconnect', onSubscriptionDisconnect);
       emitter.removeEventListener('error', onError);
     };
-  }, [
-    emitter,
-    emitterCallback,
-    onWebSocketOpen,
-    onWebSocketClose,
-    onSubscriptionConnect,
-    onSubscriptionDisconnect,
-    onError,
-  ]);
+  }, [emitter, onMessage, onWebSocketOpen, onWebSocketClose, onSubscriptionConnect, onSubscriptionDisconnect, onError]);
 }

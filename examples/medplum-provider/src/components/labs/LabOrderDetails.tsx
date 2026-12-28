@@ -14,16 +14,7 @@ import {
   Timeline,
 } from '@mantine/core';
 import { formatDate, formatHumanName } from '@medplum/core';
-import type {
-  CarePlan,
-  DiagnosticReport,
-  DocumentReference,
-  HumanName,
-  MedicationRequest,
-  QuestionnaireResponse,
-  Reference,
-  ServiceRequest,
-} from '@medplum/fhirtypes';
+import type { CarePlan, DiagnosticReport, DocumentReference, MedicationRequest, QuestionnaireResponse, Reference, ServiceRequest } from '@medplum/fhirtypes';
 import { AttachmentDisplay, ObservationTable, useMedplum, useResource } from '@medplum/react';
 import { IconCheck, IconClipboardCheck, IconFlask, IconSend } from '@tabler/icons-react';
 import cx from 'clsx';
@@ -443,7 +434,7 @@ export function LabOrderDetails(props: LabOrderDetailsProps): JSX.Element {
                       <Text fw={500} size="sm" style={{ width: '150px' }} c="dimmed">
                         Ordering provider
                       </Text>
-                      <Text size="sm">{formatHumanName(requester.name?.[0] as HumanName)}</Text>
+                      <Text size="sm">{formatHumanName(requester.name?.[0])}</Text>
                     </Group>
                   )}
 
@@ -470,7 +461,7 @@ export function LabOrderDetails(props: LabOrderDetailsProps): JSX.Element {
                       <Text fw={500} size="sm" style={{ width: '150px' }} c="dimmed">
                         Patient
                       </Text>
-                      <Text size="sm">{formatHumanName(patient.name?.[0] as HumanName)}</Text>
+                      <Text size="sm">{formatHumanName(patient.name?.[0])}</Text>
                     </Group>
                   )}
 

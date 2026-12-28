@@ -29,7 +29,7 @@ describe('Saved AuditEvents', () => {
         withRepo: true,
         accessPolicy: { resource: [{ resourceType: 'Patient', readonly: true }] },
       });
-      const systemRepo = getProjectSystemRepo(project);
+      const systemRepo = await getProjectSystemRepo(project);
       const patient = await systemRepo.createResource<Patient>({
         resourceType: 'Patient',
         meta: { project: project.id },
@@ -48,7 +48,7 @@ describe('Saved AuditEvents', () => {
         });
         events = await systemRepo.searchResources<AuditEvent>({
           resourceType: 'AuditEvent',
-          filters: [{ code: 'entity', operator: 'eq' as never, value: `Patient/${patient.id}` }],
+          filters: [{ code: 'entity', operator: 'eq', value: `Patient/${patient.id}` }],
         });
       }
       const read = events.find((e) => e.subtype?.some((s) => s.code === 'read'));

@@ -8,6 +8,7 @@ import { act, fireEvent, screen, render as testingLibraryRender, waitFor, within
 import userEvent from '@testing-library/user-event';
 import type { JSX, ReactNode } from 'react';
 
+export { clickAutocompleteOption, selectAutocompleteOption, typeInAutocomplete } from './asyncAutocomplete';
 export { act, fireEvent, screen, userEvent, waitFor, within };
 
 const theme = {};
@@ -15,7 +16,9 @@ const theme = {};
 export function render(ui: ReactNode, wrapper?: ({ children }: { children: ReactNode }) => JSX.Element): RenderResult {
   return testingLibraryRender(ui, {
     wrapper: ({ children }: { children: ReactNode }) => (
-      <MantineProvider theme={theme}>{wrapper ? wrapper({ children }) : children}</MantineProvider>
+      <MantineProvider theme={theme} env="test">
+        {wrapper ? wrapper({ children }) : children}
+      </MantineProvider>
     ),
   });
 }

@@ -1,6 +1,5 @@
 // SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
 // SPDX-License-Identifier: Apache-2.0
-import { MantineProvider } from '@mantine/core';
 import { Notifications, notifications } from '@mantine/notifications';
 import type { PlanDefinition, Questionnaire } from '@medplum/fhirtypes';
 import { MockClient } from '@medplum/mock';
@@ -18,14 +17,12 @@ describe('BuilderPage', () => {
       render(
         <MedplumProvider medplum={medplum}>
           <MemoryRouter initialEntries={[url]} initialIndex={0}>
-            <MantineProvider>
-              <Notifications />
-              <ErrorBoundary>
-                <Suspense fallback={<Loading />}>
-                  <AppRoutes />
-                </Suspense>
-              </ErrorBoundary>
-            </MantineProvider>
+            <Notifications />
+            <ErrorBoundary>
+              <Suspense fallback={<Loading />}>
+                <AppRoutes />
+              </Suspense>
+            </ErrorBoundary>
           </MemoryRouter>
         </MedplumProvider>
       );
@@ -37,7 +34,7 @@ describe('BuilderPage', () => {
   });
 
   test('PlanDefinition builder', async () => {
-    const planDefinition = await medplum.createResource<PlanDefinition>({
+    const planDefinition = await medplum.createResource({
       resourceType: 'PlanDefinition',
     } as PlanDefinition);
 
@@ -52,7 +49,7 @@ describe('BuilderPage', () => {
   });
 
   test('Questionnaire builder', async () => {
-    const questionnaire = await medplum.createResource<Questionnaire>({
+    const questionnaire = await medplum.createResource({
       resourceType: 'Questionnaire',
     } as Questionnaire);
 

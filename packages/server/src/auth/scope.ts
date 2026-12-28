@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { Login } from '@medplum/fhirtypes';
 import type { Request, Response } from 'express';
-import { body } from 'express-validator';
 import { getGlobalSystemRepo } from '../fhir/repo';
 import { setLoginScope } from '../oauth/utils';
-import { makeValidationMiddleware } from '../util/validator';
+import { makeValidationMiddleware, stringField } from '../util/validator';
+import { sendLoginResult } from './utils';
 
 /*
  * The scope handler is used during login to allow a user to select the scope of the login.
@@ -13,20 +13,13 @@ import { makeValidationMiddleware } from '../util/validator';
  */
 
 export const scopeValidator = makeValidationMiddleware([
-  body('login').exists().withMessage('Missing login'),
-  body('scope').exists().withMessage('Missing scope'),
+  stringField('login', 'Missing login'),
+  stringField('scope', 'Missing scope'),
 ]);
 
 export async function scopeHandler(req: Request, res: Response): Promise<void> {
   const systemRepo = getGlobalSystemRepo();
   const login = await systemRepo.readResource<Login>('Login', req.body.login);
-
-  // Update the login
   const updated = await setLoginScope(systemRepo, login, req.body.scope);
-
-  // Send code
-  res.status(200).json({
-    login: updated.id,
-    code: updated.code,
-  });
+  await sendLoginResult(res, updated);
 }

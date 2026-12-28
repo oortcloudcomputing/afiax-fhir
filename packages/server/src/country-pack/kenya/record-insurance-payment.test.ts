@@ -1,23 +1,24 @@
 // SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
 // SPDX-License-Identifier: AGPL-3.0-only
-import { jest } from '@jest/globals';
 import type { KenyaErpNextSubmissionSnapshot } from '@medplum/core';
 import { buildKenyaErpNextSubmissionExtension } from '@medplum/core';
 import type { Claim, ClaimResponse, Organization, Project, Task } from '@medplum/fhirtypes';
 import type { Response as NodeFetchResponse } from 'node-fetch';
 import fetch from 'node-fetch';
 import { handleRecordInsurancePayment } from './record-insurance-payment';
+import type { MockedFunction } from 'vitest';
+import { vi } from 'vitest';
 
-jest.mock('../../util/auditevent', () => ({
-  createAuditEvent: jest.fn(() => ({ resourceType: 'AuditEvent', entity: [] })),
-  logAuditEvent: jest.fn(),
+vi.mock('../../util/auditevent', () => ({
+  createAuditEvent: vi.fn(() => ({ resourceType: 'AuditEvent', entity: [] })),
+  logAuditEvent: vi.fn(),
   AuditEventOutcome: { Success: '0', MinorFailure: '4', MajorFailure: '8' },
   OperationInteraction: { code: 'operation' },
   RestfulOperationType: { code: 'rest' },
 }));
 
-jest.mock('node-fetch');
-const mockFetch = fetch as jest.MockedFunction<typeof fetch>;
+vi.mock('node-fetch');
+const mockFetch = fetch as MockedFunction<typeof fetch>;
 
 function mockOkResponse(data: unknown): void {
   mockFetch.mockResolvedValueOnce({
@@ -45,12 +46,12 @@ function makeRepo(): any {
   return {
     created,
     updated,
-    createResource: jest.fn(async (resource: { resourceType: string }) => {
+    createResource: vi.fn(async (resource: { resourceType: string }) => {
       const r = { ...resource, id: `${resource.resourceType}-${++idSeq}` };
       (created[resource.resourceType] ??= []).push(r);
       return r;
     }),
-    updateResource: jest.fn(async (resource: object) => {
+    updateResource: vi.fn(async (resource: object) => {
       updated.push(resource);
       return resource;
     }),
@@ -120,7 +121,7 @@ const jubileeInsurer: Organization & { id: string } = {
 // ---------------------------------------------------------------------------
 
 describe('handleRecordInsurancePayment', () => {
-  afterEach(() => jest.clearAllMocks());
+  afterEach(() => vi.clearAllMocks());
 
   test('creates ClaimResponse and ERPNext payment entry when credentials are configured', async () => {
     mockOkResponse({ message: { account: 'Erp Account - AHL' } }); // mode of payment account

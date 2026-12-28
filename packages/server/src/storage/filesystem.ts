@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { Binary } from '@medplum/fhirtypes';
 import { createReadStream, createWriteStream, readFileSync } from 'node:fs';
-import { access, copyFile, mkdir } from 'node:fs/promises';
+import { access, copyFile, mkdir, rm } from 'node:fs/promises';
 import { resolve, sep } from 'node:path';
 import type { Readable } from 'node:stream';
 import { pipeline } from 'node:stream';
 import { getLogger } from '../logger';
+import type { PresignedUrlOptions } from './base';
 import { BaseBinaryStorage } from './base';
 import { generatePresignedUrl } from './presign';
 import type { BinarySource } from './types';
@@ -79,8 +80,13 @@ export class FileSystemStorage extends BaseBinaryStorage {
     await copyFile(sourcePath, destinationPath);
   }
 
-  async getPresignedUrl(binary: Binary): Promise<string> {
-    return generatePresignedUrl(binary);
+  async deleteFile(key: string): Promise<void> {
+    // force: true makes delete idempotent: it does not throw if the file is absent.
+    await rm(this.getPath(key), { force: true });
+  }
+
+  async getPresignedUrl(binary: Binary, opts?: PresignedUrlOptions): Promise<string> {
+    return generatePresignedUrl(binary, opts);
   }
 
   private async ensureDirForFileExists(filePath: string): Promise<void> {
@@ -93,6 +99,11 @@ export class FileSystemStorage extends BaseBinaryStorage {
   }
 
   private getPath(key: string): string {
-    return resolve(this.baseDir, key.replace('binary/', ''));
+    const baseDir = resolve(this.baseDir);
+    const fullPath = resolve(baseDir, key.replace('binary/', ''));
+    if (!fullPath.startsWith(baseDir + sep)) {
+      throw new Error('Invalid storage key');
+    }
+    return fullPath;
   }
 }

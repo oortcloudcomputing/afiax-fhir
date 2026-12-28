@@ -51,7 +51,7 @@ describe('Kenya visit flow', () => {
   test('booked visits show on the board only on their day', () => {
     const now = new Date('2026-11-30T10:00:00Z');
     const booked = (start: string): Encounter =>
-      ({ resourceType: 'Encounter', status: 'planned', class: {}, period: { start } }) as Encounter;
+      ({ resourceType: 'Encounter', status: 'planned', class: {}, period: { start } });
     expect(isOnTodaysBoard(booked('2026-11-30T14:00:00Z'), now)).toBe(true);
     expect(isOnTodaysBoard(booked('2026-12-02T14:00:00Z'), now)).toBe(false);
     expect(isOnTodaysBoard({ resourceType: 'Encounter', status: 'arrived', class: {} }, now)).toBe(true);

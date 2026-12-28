@@ -14,11 +14,13 @@ import type {
 import { useReducer, useRef } from 'react';
 import { useResource } from '../useResource/useResource';
 import {
+  applyOptionExclusive,
   buildInitialResponse,
   buildInitialResponseItem,
   evaluateCalculatedExpressionsInQuestionnaire,
   QUESTIONNAIRE_ITEM_CONTROL_URL,
   QUESTIONNAIRE_SIGNATURE_RESPONSE_URL,
+  removeDisabledItems,
 } from './utils';
 
 // React Hook for Questionnaire Form
@@ -126,9 +128,7 @@ export interface QuestionnaireFormPaginationState extends QuestionnaireFormLoade
 }
 
 export type QuestionnaireFormState =
-  | QuestionnaireFormLoadingState
-  | QuestionnaireFormSinglePageState
-  | QuestionnaireFormPaginationState;
+  QuestionnaireFormLoadingState | QuestionnaireFormSinglePageState | QuestionnaireFormPaginationState;
 
 export function useQuestionnaireForm(props: UseQuestionnaireFormProps): Readonly<QuestionnaireFormState> {
   const questionnaire = useResource(props.questionnaire);
@@ -220,7 +220,7 @@ export function useQuestionnaireForm(props: UseQuestionnaireFormProps): Readonly
   ): void {
     const currentItem = getResponseItemByContext(context, item);
     if (currentItem) {
-      currentItem.answer = answer;
+      currentItem.answer = applyOptionExclusive(item, currentItem.answer, answer);
       emitChange();
     }
   }
@@ -257,19 +257,20 @@ export function useQuestionnaireForm(props: UseQuestionnaireFormProps): Readonly
 
   function emitChange(): void {
     const currentResponse = state.current.questionnaireResponse;
-    if (!currentResponse) {
+    const currentQuestionnaire = state.current.questionnaire;
+    if (!currentResponse || !currentQuestionnaire) {
       return;
     }
     updateCalculatedExpressions();
     forceUpdate();
-    props.onChange?.(currentResponse);
+    props.onChange?.(removeDisabledItems(currentQuestionnaire, currentResponse));
   }
 
   return {
     loading: false,
     pagination: !!state.current.pages,
     questionnaire: state.current.questionnaire,
-    questionnaireResponse: state.current.questionnaireResponse,
+    questionnaireResponse: removeDisabledItems(state.current.questionnaire, state.current.questionnaireResponse),
     subject: props.subject,
     encounter: props.encounter,
     activePage: state.current.activePage,

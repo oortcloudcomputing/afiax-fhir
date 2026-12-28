@@ -2,19 +2,19 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { WithId } from '@medplum/core';
 import { badRequest, createReference, OperationOutcomeError } from '@medplum/core';
-import type { Login, Patient, Project, ProjectMembership, Reference, User } from '@medplum/fhirtypes';
+import type { AccessPolicy, Login, Patient, Project, ProjectMembership, Reference, User } from '@medplum/fhirtypes';
 import type { Request, Response } from 'express';
-import { body } from 'express-validator';
 import { sendOutcome } from '../fhir/outcomes';
+import { readMembershipReference } from '../fhir/projectmembership';
 import { getGlobalSystemRepo, getProjectSystemRepo } from '../fhir/repo';
 import { setLoginMembership } from '../oauth/utils';
-import { makeValidationMiddleware } from '../util/validator';
+import { makeValidationMiddleware, stringField } from '../util/validator';
+import { createProfile, createProjectMembership, getOpenRegistrationAccessPolicy, sendLoginResult } from './utils';
 import { isSelfRegistrationOpen } from './selfregistration';
-import { createProfile, createProjectMembership } from './utils';
 
 export const newPatientValidator = makeValidationMiddleware([
-  body('login').notEmpty().withMessage('Missing login'),
-  body('projectId').notEmpty().withMessage('Project ID is required'),
+  stringField('login', 'Missing login').notEmpty(),
+  stringField('projectId', 'Project ID is required').notEmpty(),
 ]);
 
 /**
@@ -34,6 +34,12 @@ export async function newPatientHandler(req: Request, res: Response): Promise<vo
 
   const { projectId } = req.body;
 
+  if (login.project?.reference && login.project.reference !== 'Project/' + projectId) {
+    // The login was started for a different project, so it cannot be used outside of that project
+    sendOutcome(res, badRequest('Invalid project'));
+    return;
+  }
+
   const user = await systemRepo.readReference<User>(login.user as Reference<User>);
   if (!user.project) {
     sendOutcome(res, badRequest('User must be scoped to the project'));
@@ -44,12 +50,9 @@ export async function newPatientHandler(req: Request, res: Response): Promise<vo
   const membership = await createPatient(login, projectId, firstName, lastName);
 
   // Update the login
-  const updated = await setLoginMembership(login, membership.id);
+  const updated = await setLoginMembership(login, membership);
 
-  res.status(200).json({
-    login: updated.id,
-    code: updated.code,
-  });
+  await sendLoginResult(res, updated);
 }
 
 /**
@@ -60,17 +63,18 @@ export async function newPatientHandler(req: Request, res: Response): Promise<vo
  * @param lastName - The patient's last name.
  * @returns The new project membership.
  */
-export async function createPatient(
+async function createPatient(
   login: Login,
   projectId: string,
   firstName: string,
   lastName: string
 ): Promise<WithId<ProjectMembership>> {
-  const systemRepo = getProjectSystemRepo(projectId);
+  const systemRepo = await getProjectSystemRepo(projectId);
   const user = await systemRepo.readReference<User>(login.user as Reference<User>);
   const project = await systemRepo.readResource<Project>('Project', projectId);
 
-  if (!project.defaultPatientAccessPolicy) {
+  const policyRef = getOpenRegistrationAccessPolicy(project);
+  if (!policyRef) {
     throw new OperationOutcomeError(badRequest('Project does not allow open registration'));
   }
   // Afiax: closed to self-registration, e.g. My Afiax projects (ADR-025 §2)
@@ -78,22 +82,16 @@ export async function createPatient(
     throw new OperationOutcomeError(badRequest('Sign up in the My Afiax app'));
   }
 
-  const profile = (await createProfile(
+  const policy = await readMembershipReference<AccessPolicy>(
     systemRepo,
-    project,
-    'Patient',
-    firstName,
-    lastName,
-    user.email as string
-  )) as Patient;
-  const policy = await systemRepo.readReference(project.defaultPatientAccessPolicy);
-  const membership = await createProjectMembership(systemRepo, user, project, profile, {
+    createReference(project),
+    policyRef,
+    ['AccessPolicy'],
+    { allowLinkedProjects: true }
+  );
+  const profile = (await createProfile(systemRepo, project, 'Patient', firstName, lastName, user.email)) as Patient;
+  // The caller sets the membership on the login with `setLoginMembership`
+  return createProjectMembership(systemRepo, user, project, profile, {
     accessPolicy: createReference(policy),
   });
-
-  await systemRepo.updateResource<Login>({
-    ...login,
-    membership: createReference(membership),
-  });
-  return membership;
 }

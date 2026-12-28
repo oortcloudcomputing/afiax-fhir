@@ -1,9 +1,11 @@
 // SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
 // SPDX-License-Identifier: Apache-2.0
+import type { GetSignedUrlConfig } from '@google-cloud/storage';
 import { Storage } from '@google-cloud/storage';
 import { isString } from '@medplum/core';
 import type { Binary } from '@medplum/fhirtypes';
 import type { Readable } from 'node:stream';
+import type { PresignedUrlOptions } from '../../storage/base';
 import { BaseBinaryStorage } from '../../storage/base';
 import type { BinarySource } from '../../storage/types';
 
@@ -55,16 +57,24 @@ export class GoogleCloudStorage extends BaseBinaryStorage {
     return file.createReadStream();
   }
 
+  async deleteFile(key: string): Promise<void> {
+    // ignoreNotFound makes delete idempotent: it resolves successfully if the file is absent.
+    const file = this.bucket.file(key);
+    await file.delete({ ignoreNotFound: true });
+  }
+
   async copyFile(sourceKey: string, destinationKey: string): Promise<void> {
     const sourceFile = this.bucket.file(sourceKey);
     const destinationFile = this.bucket.file(destinationKey);
     await sourceFile.copy(destinationFile);
   }
 
-  async getPresignedUrl(binary: Binary): Promise<string> {
+  async getPresignedUrl(binary: Binary, opts?: PresignedUrlOptions): Promise<string> {
     const file = this.bucket.file(this.getKey(binary));
-    const options = {
-      action: 'read' as const,
+    const options: GetSignedUrlConfig = {
+      version: 'v4',
+      virtualHostedStyle: true,
+      action: opts?.upload ? 'write' : 'read',
       expires: Date.now() + 3600 * 1000,
     };
     const [url] = await file.getSignedUrl(options);

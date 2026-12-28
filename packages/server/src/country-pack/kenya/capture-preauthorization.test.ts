@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { AuditEvent, Claim, ClaimResponse, Coverage, Organization, Task } from '@medplum/fhirtypes';
 import { handleCapturePreauthorization } from './capture-preauthorization';
+import { vi } from 'vitest';
 
-jest.mock('../../util/auditevent', () => ({
-  createAuditEvent: jest.fn(() => ({ resourceType: 'AuditEvent', entity: [] })),
-  logAuditEvent: jest.fn(),
+vi.mock('../../util/auditevent', () => ({
+  createAuditEvent: vi.fn(() => ({ resourceType: 'AuditEvent', entity: [] })),
+  logAuditEvent: vi.fn(),
   AuditEventOutcome: { Success: '0', MinorFailure: '4', MajorFailure: '8' },
   OperationInteraction: { code: 'operation' },
   RestfulOperationType: { code: 'rest' },
@@ -23,12 +24,12 @@ function makeRepo(): any {
   return {
     created,
     updated,
-    createResource: jest.fn(async (resource: { resourceType: string }) => {
+    createResource: vi.fn(async (resource: { resourceType: string }) => {
       const r = { ...resource, id: `${resource.resourceType}-${++idSeq}` };
       (created[resource.resourceType] ??= []).push(r);
       return r;
     }),
-    updateResource: jest.fn(async (resource: object) => {
+    updateResource: vi.fn(async (resource: object) => {
       updated.push(resource);
       return resource;
     }),

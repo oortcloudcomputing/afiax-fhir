@@ -267,7 +267,7 @@ export async function sendNurseRequest(
     intent: 'order',
     priority: 'routine',
     description,
-    for: encounter.subject as Task['for'],
+    for: encounter.subject,
     encounter: { reference: `Encounter/${encounter.id}` },
     authoredOn: new Date().toISOString(),
     requester: me(medplum) as Task['requester'],

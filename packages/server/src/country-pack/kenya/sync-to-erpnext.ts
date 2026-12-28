@@ -47,7 +47,7 @@ export async function syncErpNextInvoice(
     let customerName: string;
     if (claim.patient?.reference) {
       const patient = await systemRepo.readReference<Patient>(claim.patient);
-      const existing = patient.id ? getKenyaErpNextPatientSnapshot(patient as Patient) : undefined;
+      const existing = patient.id ? getKenyaErpNextPatientSnapshot(patient) : undefined;
 
       if (existing?.customerName) {
         customerName = existing.customerName;
@@ -57,7 +57,7 @@ export async function syncErpNextInvoice(
         )?.value;
         const result = await ensureErpNextCustomer(
           credentials,
-          patient as Patient & { id: string },
+          patient,
           clientRegistryId
         );
         customerName = result.customerName;

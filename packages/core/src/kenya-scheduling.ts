@@ -5,7 +5,7 @@
 // kinds of visit they take, as the SchedulingParameters extension on their Schedule that
 // Schedule/$find and Appointment/$book read. Leave is a busy-unavailable Slot. Shared by the
 // server and Afiax Provider's Clinic hours page.
-import type { CodeableConcept, Extension, Schedule } from '@medplum/fhirtypes';
+import type { Extension, Schedule } from '@medplum/fhirtypes';
 
 export const SchedulingParametersUrl = 'https://medplum.com/fhir/StructureDefinition/SchedulingParameters';
 /** Kinds of visit (Afiax codes until DHA publishes appointment types). */
@@ -134,7 +134,7 @@ export function buildKenyaSchedulingParameters(hours: KenyaClinicHours): Extensi
       { url: 'timezone', valueCode: hours.timeZone },
       ...hours.visitTypes.map((code) => ({
         url: 'serviceType',
-        valueCodeableConcept: { coding: [{ system: KenyaVisitTypeSystem, code, display: KenyaVisitTypes[code] }] } as CodeableConcept,
+        valueCodeableConcept: { coding: [{ system: KenyaVisitTypeSystem, code, display: KenyaVisitTypes[code] }] },
       })),
     ],
   };

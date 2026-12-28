@@ -12,11 +12,13 @@ import { loadTestConfig } from '../../config/loader';
 import { getKenyaAfyaLinkCredentials, searchAfyaLinkClientRegistry } from '../../country-pack/kenya/afyalink';
 import { addTestUser, withTestContext } from '../../test.setup';
 import { getProjectSystemRepo } from '../repo';
+import type { Mock } from 'vitest';
+import { vi } from 'vitest';
 
-jest.mock('../../country-pack/kenya/afyalink', () => ({
-  ...jest.requireActual('../../country-pack/kenya/afyalink'),
-  getKenyaAfyaLinkCredentials: jest.fn(),
-  searchAfyaLinkClientRegistry: jest.fn(),
+vi.mock('../../country-pack/kenya/afyalink', async () => ({
+  ...(await vi.importActual('../../country-pack/kenya/afyalink')),
+  getKenyaAfyaLinkCredentials: vi.fn(),
+  searchAfyaLinkClientRegistry: vi.fn(),
 }));
 
 const app = express();
@@ -36,14 +38,14 @@ describe('Patient/$kenya-registry-lookup', () => {
         password: 'password!@#',
       })
     );
-    project = await withTestContext(() =>
-      getProjectSystemRepo(registered.project).updateResource<Project>({
+    project = await withTestContext(async () =>
+      (await getProjectSystemRepo(registered.project)).updateResource<Project>({
         ...registered.project,
         setting: [{ name: 'countryPack', valueString: 'kenya' }],
       })
     );
-    (getKenyaAfyaLinkCredentials as jest.Mock).mockReturnValue({ baseUrl: 'https://hie.example' });
-    (searchAfyaLinkClientRegistry as jest.Mock).mockResolvedValue({
+    (getKenyaAfyaLinkCredentials as Mock).mockReturnValue({ baseUrl: 'https://hie.example' });
+    (searchAfyaLinkClientRegistry as Mock).mockResolvedValue({
       message: { found: 1, client_registry_id: 'CR123', first_name: 'Baraka' },
     });
   });
@@ -66,7 +68,7 @@ describe('Patient/$kenya-registry-lookup', () => {
 
   test('staff who may register patients can search the Client Registry', async () => {
     const frontDesk = await withTestContext(() =>
-      addTestUser(project, { resourceType: 'AccessPolicy', resource: [{ resourceType: 'Patient' }] })
+      addTestUser(project, { accessPolicy: { resourceType: 'AccessPolicy', resource: [{ resourceType: 'Patient' }] } })
     );
     const res = await lookup(frontDesk.accessToken);
     expect(res.status).toBe(200);
@@ -81,7 +83,7 @@ describe('Patient/$kenya-registry-lookup', () => {
 
   test('staff who cannot create patients are refused', async () => {
     const cashier = await withTestContext(() =>
-      addTestUser(project, { resourceType: 'AccessPolicy', resource: [{ resourceType: 'Patient', readonly: true }] })
+      addTestUser(project, { accessPolicy: { resourceType: 'AccessPolicy', resource: [{ resourceType: 'Patient', readonly: true }] } })
     );
     const res = await lookup(cashier.accessToken);
     expect(res.status).toBe(403);
@@ -94,7 +96,7 @@ describe('Patient/$kenya-registry-lookup', () => {
       const { generateAccessToken } = await import('../../oauth/keys');
       const email = `patient${randomUUID()}@example.com`;
       const password = randomUUID();
-      const systemRepo = getProjectSystemRepo(project);
+      const systemRepo = await getProjectSystemRepo(project);
       const policy = await systemRepo.createResource<AccessPolicy>({
         resourceType: 'AccessPolicy',
         meta: { project: project.id },

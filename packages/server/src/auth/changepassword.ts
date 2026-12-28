@@ -1,44 +1,43 @@
 // SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
 // SPDX-License-Identifier: Apache-2.0
+import type { WithId } from '@medplum/core';
 import { allOk, badRequest, OperationOutcomeError } from '@medplum/core';
-import type { Reference, User } from '@medplum/fhirtypes';
+import type { User } from '@medplum/fhirtypes';
 import bcrypt from 'bcrypt';
 import type { Request, Response } from 'express';
-import { body } from 'express-validator';
-import { pwnedPassword } from 'hibp';
 import { getAuthenticatedContext } from '../context';
 import { sendOutcome } from '../fhir/outcomes';
 import type { SystemRepository } from '../fhir/repo';
-import { revokeUserLogins } from '../oauth/utils';
-import { makeValidationMiddleware } from '../util/validator';
-import { bcryptHashPassword } from './utils';
+import { makeValidationMiddleware, passwordField, stringField } from '../util/validator';
+import { setPassword } from './setpassword';
+import { readUserForAccountManagement } from './utils';
 
 export const changePasswordValidator = makeValidationMiddleware([
-  body('oldPassword').notEmpty().withMessage('Missing oldPassword'),
-  body('newPassword').isLength({ min: 8 }).withMessage('Invalid password, must be at least 8 characters'),
+  stringField('oldPassword', 'Missing oldPassword').notEmpty(),
+  passwordField('newPassword'),
 ]);
 
 export async function changePasswordHandler(req: Request, res: Response): Promise<void> {
   const ctx = getAuthenticatedContext();
 
-  const user = await ctx.systemRepo.readReference<User>(ctx.membership.user as Reference<User>);
+  const user = await readUserForAccountManagement(ctx);
 
   await changePassword(ctx.systemRepo, {
     user,
     oldPassword: req.body.oldPassword,
     newPassword: req.body.newPassword,
+    keepLoginId: ctx.login.id,
   });
-
-  // Sign out every other device, and keep the user signed in here
-  await revokeUserLogins(ctx.systemRepo, user, ctx.login.id);
 
   sendOutcome(res, allOk);
 }
 
 export interface ChangePasswordRequest {
-  user: User;
+  user: WithId<User>;
   oldPassword: string;
   newPassword: string;
+  /** The session the user is working in, which stays signed in. */
+  keepLoginId?: string;
 }
 
 async function changePassword(systemRepo: SystemRepository, request: ChangePasswordRequest): Promise<void> {
@@ -52,14 +51,8 @@ async function changePassword(systemRepo: SystemRepository, request: ChangePassw
     throw new OperationOutcomeError(badRequest('Incorrect password', 'oldPassword'));
   }
 
-  const numPwns = await pwnedPassword(request.newPassword);
-  if (numPwns > 0) {
-    throw new OperationOutcomeError(badRequest('Password found in breach database', 'newPassword'));
-  }
-
-  const newPasswordHash = await bcryptHashPassword(request.newPassword);
-  await systemRepo.updateResource<User>({
-    ...request.user,
-    passwordHash: newPasswordHash,
+  await setPassword(systemRepo, request.user, request.newPassword, {
+    ifMatch: request.user.meta?.versionId,
+    keepLoginId: request.keepLoginId,
   });
 }

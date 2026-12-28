@@ -1,27 +1,40 @@
 // SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
 // SPDX-License-Identifier: Apache-2.0
-import type { SearchRequest, SortRule, WithId } from '@medplum/core';
+import type { Filter, Operation, SearchRequest, SortRule, WithId } from '@medplum/core';
 import {
   EMPTY,
   OperationOutcomeError,
   Operator,
   allOk,
+  applyPatch,
   badRequest,
   created,
   deepClone,
   evalFhirPath,
+  fhirpathPatchTypedValue,
   generateId,
+  getSearchResourceTypes,
   globalSchema,
   matchesSearchRequest,
   multipleMatches,
   normalizeOperationOutcome,
   notFound,
+  parseFhirPathPatchParameters,
+  parseSearchRequest,
   preconditionFailed,
   stringify,
+  toTypedValue,
 } from '@medplum/core';
-import type { Bundle, OperationOutcome, Reference, Resource } from '@medplum/fhirtypes';
-import type { Operation } from 'rfc6902';
-import { applyPatch } from 'rfc6902';
+import type {
+  Bundle,
+  BundleEntry,
+  OperationOutcome,
+  Parameters,
+  Reference,
+  Resource,
+  ResourceType,
+} from '@medplum/fhirtypes';
+import { getExtraEntries } from './search-include';
 
 export type CreateResourceOptions = {
   assignedId?: boolean;
@@ -31,10 +44,30 @@ export type UpdateResourceOptions = {
   ifMatch?: string;
 };
 
+export type DeleteResourceOptions = {
+  ifMatch?: string;
+};
+
 export type ReadHistoryOptions = {
   offset?: number;
   limit?: number;
 };
+
+export interface SearchOptions {
+  /**
+   * When true, only `Bundle.entry` is guaranteed to be populated.
+   * Bundle-level metadata such as `link` and `total` may be omitted.
+   */
+  resourceOnly?: boolean;
+}
+
+/** One or more resource types, as a single type, an array, or a set. */
+export type ResourceTypeInput = ResourceType | readonly ResourceType[] | ReadonlySet<ResourceType>;
+
+export interface TransactionOptions {
+  readonly resourceTypes: ResourceTypeInput;
+  readonly serializable?: boolean;
+}
 
 export const RepositoryMode = {
   READER: 'reader',
@@ -52,13 +85,11 @@ export type RepositoryMode = (typeof RepositoryMode)[keyof typeof RepositoryMode
  * Additionally, several convenience method implementations are provided to offer advanced functionality on top of the
  * abstract basic operations.
  */
-export abstract class FhirRepository<TClient = unknown> {
+export abstract class FhirRepository {
   /**
    * Sets the repository mode.
-   * In general, it is assumed that repositories will start in "reader" mode,
-   * and that the mode will be changed to "writer" as needed.
-   * It is recommended that the repository use "reader" opportunistically,
-   * but after using "writer" once it should use "writer" exclusively.
+   * Repositories start in "writer" mode. Callers may opt in to "reader" for read-only work;
+   * any writer operation promotes the repository back to "writer" for the rest of its life.
    * @param mode - The repository mode.
    */
   abstract setMode(mode: RepositoryMode): void;
@@ -76,9 +107,10 @@ export abstract class FhirRepository<TClient = unknown> {
    * Generates a new unique ID for a resource.
    *
    * See: https://www.hl7.org/fhir/R4/resource.html#id
+   * @param resourceType - The resource type the ID is for; implementations may vary the ID format by type.
    * @returns The ID string.
    */
-  abstract generateId(): string;
+  abstract generateId(resourceType: ResourceType): string;
 
   /**
    * Reads a FHIR resource by ID.
@@ -149,8 +181,9 @@ export abstract class FhirRepository<TClient = unknown> {
    * See: https://www.hl7.org/fhir/http.html#delete
    * @param resourceType - The FHIR resource type.
    * @param id - The FHIR resource ID.
+   * @param options - Optional delete options.
    */
-  abstract deleteResource(resourceType: string, id: string): Promise<void>;
+  abstract deleteResource(resourceType: string, id: string, options?: DeleteResourceOptions): Promise<void>;
 
   /**
    * Patches a FHIR resource.
@@ -164,7 +197,8 @@ export abstract class FhirRepository<TClient = unknown> {
   abstract patchResource<T extends Resource>(
     resourceType: T['resourceType'],
     id: string,
-    patch: Operation[]
+    patch: Operation[] | Parameters,
+    options?: UpdateResourceOptions
   ): Promise<WithId<T>>;
 
   /**
@@ -172,10 +206,24 @@ export abstract class FhirRepository<TClient = unknown> {
    *
    * See: https://www.hl7.org/fhir/http.html#search
    * @param searchRequest - The FHIR search request.
+   * @param options - Optional search options.
    * @returns The search results.
    */
-  abstract search<T extends Resource>(searchRequest: SearchRequest<T>): Promise<Bundle<WithId<T>>>;
+  abstract search<T extends Resource>(
+    searchRequest: SearchRequest<T>,
+    options?: SearchOptions
+  ): Promise<Bundle<WithId<T>>>;
 
+  /**
+   * Searches for FHIR resources by reference.
+   *
+   * This is an advanced operation that is primarily used to optimize GraphQL resolvers that need to search for resources by reference.
+   *
+   * @param searchRequest - The FHIR search request.
+   * @param referenceField - The name of the reference field to search by (e.g. "patient" or "subject").
+   * @param references - The reference values to search for (e.g. ["Patient/123", "Patient/456"]).
+   * @returns A record mapping reference values to the resources that reference them (e.g. \{ "Patient/123": [Observation1, Observation2], "Patient/456": [Observation3] \}).
+   */
   abstract searchByReference<T extends Resource>(
     searchRequest: SearchRequest<T>,
     referenceField: string,
@@ -186,10 +234,12 @@ export abstract class FhirRepository<TClient = unknown> {
    * Runs a callback function within a transaction.
    *
    * @param callback - The callback function to be run within a transaction.
+   * @param options - The transaction options.
+   * @returns The result of the callback function.
    */
   abstract withTransaction<TResult>(
-    callback: (client: TClient) => Promise<TResult>,
-    options?: { serializable?: boolean }
+    callback: (txRepo: this) => Promise<TResult>,
+    options: TransactionOptions
   ): Promise<TResult>;
 
   /**
@@ -204,7 +254,7 @@ export abstract class FhirRepository<TClient = unknown> {
    * @returns Promise to the first search result or undefined.
    */
   async searchOne<T extends Resource>(searchRequest: SearchRequest<T>): Promise<WithId<T> | undefined> {
-    const bundle = await this.search({ ...searchRequest, count: 1 });
+    const bundle = await this.search({ ...searchRequest, count: 1 }, { resourceOnly: true });
     return bundle.entry?.[0]?.resource;
   }
 
@@ -220,10 +270,26 @@ export abstract class FhirRepository<TClient = unknown> {
    * @returns Promise to the array of search results.
    */
   async searchResources<T extends Resource>(searchRequest: SearchRequest<T>): Promise<WithId<T>[]> {
-    const bundle = await this.search(searchRequest);
+    const bundle = await this.search(searchRequest, { resourceOnly: true });
     return bundle.entry?.map((e) => e.resource as WithId<T>) ?? [];
   }
 
+  /**
+   * Conditionally creates a FHIR resource.
+   *
+   * The action it takes depends on how many matches are found:
+   *
+   *   1. No matches: The server processes the create as above
+   *   2. One Match: The server ignores the post and returns 200 OK
+   *   3. Multiple matches: The server returns a 412 Precondition Failed error indicating the client's criteria were not selective enough
+   *
+   * See: https://hl7.org/fhir/R4/http.html#ccreate
+   *
+   * @param resource - The FHIR resource to create.
+   * @param search - The "If-None-Exist" search criteria to determine if the resource already exists.
+   * @param options - Additional options for resource creation.
+   * @returns A promise resolving to the created resource and the operation outcome.
+   */
   async conditionalCreate<T extends Resource>(
     resource: T,
     search: SearchRequest<T>,
@@ -238,8 +304,8 @@ export abstract class FhirRepository<TClient = unknown> {
     search.sortRules = undefined;
 
     return this.withTransaction(
-      async () => {
-        const matches = await this.searchResources(search);
+      async (txRepo) => {
+        const matches = await txRepo.searchResources(search);
         if (matches.length === 1) {
           const existing = matches[0];
           if (!options?.assignedId && resource.id && resource.id !== existing.id) {
@@ -252,13 +318,34 @@ export abstract class FhirRepository<TClient = unknown> {
           throw new OperationOutcomeError(multipleMatches);
         }
 
-        const createdResource = await this.createResource(resource, options);
+        const createdResource = await txRepo.createResource(resource, options);
         return { resource: createdResource, outcome: created };
       },
-      { serializable: true } // Requires strong transactional guarantees to ensure unique resource creation
+      {
+        resourceTypes: getSearchResourceTypes(search),
+        serializable: true, // serializable to ensure unique resource creation
+      }
     );
   }
 
+  /**
+   * Conditionally updates a FHIR resource.
+   *
+   * The action it takes depends on how many matches are found:
+   *
+   *   1. No matches, no id provided: The server creates the resource.
+   *   2. No matches, id provided: The server treats the interaction as an Update as Create interaction (or rejects it, if it does not support Update as Create)
+   *   3. One Match, no resource id provided OR (resource id provided and it matches the found resource): The server performs the update against the matching resource
+   *   4. One Match, resource id provided but does not match resource found: The server returns a 400 Bad Request error indicating the client id specification was a problem preferably with an OperationOutcome
+   *   5. Multiple matches: The server returns a 412 Precondition Failed error indicating the client's criteria were not selective enough preferably with an OperationOutcome
+   *
+   * See: https://hl7.org/fhir/R4/http.html#cond-update
+   *
+   * @param resource - The FHIR resource to update.
+   * @param search - The "If-Exist" search criteria to determine if the resource already exists.
+   * @param options - Additional options for resource update.
+   * @returns A promise resolving to the updated resource and the operation outcome.
+   */
   async conditionalUpdate<T extends Resource>(
     resource: T,
     search: SearchRequest,
@@ -273,15 +360,15 @@ export abstract class FhirRepository<TClient = unknown> {
     search.sortRules = undefined;
 
     return this.withTransaction(
-      async () => {
-        const matches = await this.searchResources(search);
+      async (txRepo) => {
+        const matches = await txRepo.searchResources(search);
         if (matches.length === 0) {
           if (resource.id && !options?.assignedId) {
             throw new OperationOutcomeError(
               badRequest('Cannot perform create as update with client-assigned ID', resource.resourceType + '.id')
             );
           }
-          const createdResource = await this.createResource(resource, options);
+          const createdResource = await txRepo.createResource(resource, options);
           return { resource: createdResource, outcome: created };
         } else if (matches.length > 1) {
           throw new OperationOutcomeError(multipleMatches);
@@ -294,21 +381,34 @@ export abstract class FhirRepository<TClient = unknown> {
           );
         }
 
-        const updated = await this.updateResource({ ...resource, id: existing.id }, options);
+        const updated = await txRepo.updateResource({ ...resource, id: existing.id }, options);
         return { resource: updated, outcome: allOk };
       },
-      { serializable: true }
+      { serializable: true, resourceTypes: getSearchResourceTypes(search) }
     );
   }
 
+  /**
+   * Conditionally deletes a FHIR resource.
+   *
+   * The action it takes depends on how many matches are found:
+   *
+   *   1. No matches or One Match: The server performs an ordinary delete on the matching resource
+   *   2. Multiple matches: A server may choose to delete all the matching resources, or it may choose to return a 412 Precondition Failed error indicating the client's criteria were not selective enough.
+   *
+   * See: https://hl7.org/fhir/R4/http.html#3.1.0.7.1
+   *
+   * @param search - The "If-Exist" search criteria to determine which resource(s) to delete.
+   * @returns A promise that resolves when the operation is complete.
+   */
   async conditionalDelete(search: SearchRequest): Promise<void> {
     // Limit search to optimize DB query
     search.count = 2;
     search.sortRules = undefined;
 
     await this.withTransaction(
-      async () => {
-        const matches = await this.searchResources(search);
+      async (txRepo) => {
+        const matches = await txRepo.searchResources(search);
         if (matches.length > 1) {
           throw new OperationOutcomeError(multipleMatches);
         } else if (!matches.length) {
@@ -316,20 +416,24 @@ export abstract class FhirRepository<TClient = unknown> {
         }
 
         const resource = matches[0];
-        await this.deleteResource(resource.resourceType, resource.id);
+        await txRepo.deleteResource(resource.resourceType, resource.id);
       },
-      { serializable: true }
+      { serializable: true, resourceTypes: getSearchResourceTypes(search) }
     );
   }
 
-  async conditionalPatch(search: SearchRequest, patch: Operation[]): Promise<WithId<Resource>> {
+  async conditionalPatch(
+    search: SearchRequest,
+    patch: Operation[],
+    options?: UpdateResourceOptions
+  ): Promise<WithId<Resource>> {
     // Limit search to optimize DB query
     search.count = 2;
     search.sortRules = undefined;
 
     return this.withTransaction(
-      async () => {
-        const matches = await this.searchResources(search);
+      async (txRepo) => {
+        const matches = await txRepo.searchResources(search);
         if (matches.length > 1) {
           throw new OperationOutcomeError(multipleMatches);
         } else if (!matches.length) {
@@ -337,14 +441,14 @@ export abstract class FhirRepository<TClient = unknown> {
         }
 
         const resource = matches[0];
-        return this.patchResource(resource.resourceType, resource.id, patch);
+        return txRepo.patchResource(resource.resourceType, resource.id, patch, options);
       },
-      { serializable: true }
+      { serializable: true, resourceTypes: getSearchResourceTypes(search) }
     );
   }
 }
 
-export class MemoryRepository extends FhirRepository<undefined> {
+export class MemoryRepository extends FhirRepository {
   private readonly resources: Map<string, Map<string, Resource>>;
   private readonly history: Map<string, Map<string, Resource[]>>;
   private seeding: boolean;
@@ -381,11 +485,11 @@ export class MemoryRepository extends FhirRepository<undefined> {
     // MockRepository ignores reader/writer mode
   }
 
-  async createResource<T extends Resource>(
+  private createResourceSync<T extends Resource>(
     resource: T,
     options?: CreateResourceOptions,
     update: boolean = false
-  ): Promise<WithId<T>> {
+  ): WithId<T> {
     //simulate round-tripping through a JSON serialized format
     const parsed = JSON.parse(stringify(resource)) as T;
     const result = {
@@ -435,6 +539,14 @@ export class MemoryRepository extends FhirRepository<undefined> {
     return deepClone(result);
   }
 
+  async createResource<T extends Resource>(
+    resource: T,
+    options?: CreateResourceOptions,
+    update: boolean = false
+  ): Promise<WithId<T>> {
+    return this.createResourceSync(resource, options, update);
+  }
+
   generateId(): string {
     return generateId();
   }
@@ -462,17 +574,29 @@ export class MemoryRepository extends FhirRepository<undefined> {
   async patchResource<T extends Resource>(
     resourceType: T['resourceType'],
     id: string,
-    patch: Operation[]
+    patch: Operation[] | Parameters,
+    options?: UpdateResourceOptions
   ): Promise<WithId<T>> {
     const resource = await this.readResource<T>(resourceType, id);
 
     try {
-      const patchResult = applyPatch(resource, patch).filter(Boolean);
-      if (patchResult.length > 0) {
-        throw new OperationOutcomeError(badRequest(patchResult.map((e) => (e as Error).message).join('\n')));
+      if (Array.isArray(patch)) {
+        const patchResult = applyPatch(resource, patch).filter(Boolean);
+        if (patchResult.length > 0) {
+          throw new OperationOutcomeError(badRequest(patchResult.map((e) => (e as Error).message).join('\n')));
+        }
+      } else if (patch.parameter) {
+        fhirpathPatchTypedValue(toTypedValue(resource), parseFhirPathPatchParameters(patch));
       }
     } catch (err) {
       throw new OperationOutcomeError(normalizeOperationOutcome(err));
+    }
+
+    if (resource.resourceType !== resourceType) {
+      throw new OperationOutcomeError(badRequest('Patch cannot change resource type'));
+    }
+    if (resource.id !== id) {
+      throw new OperationOutcomeError(badRequest('Patch cannot change resource ID'));
     }
 
     // ensure that even when in "seeding" mode calls to patchResource
@@ -483,7 +607,7 @@ export class MemoryRepository extends FhirRepository<undefined> {
       delete resource.meta.lastUpdated;
     }
 
-    return this.updateResource<T>(resource);
+    return this.updateResource(resource, options);
   }
 
   async readResource<T extends Resource>(resourceType: string, id: string): Promise<T> {
@@ -505,7 +629,15 @@ export class MemoryRepository extends FhirRepository<undefined> {
   async readReferences<T extends Resource>(
     references: readonly Reference<T>[]
   ): Promise<(T | OperationOutcomeError)[]> {
-    return Promise.all(references.map((r) => this.readReference<T>(r)));
+    // Unresolvable references are returned as errors rather than rejecting the whole batch,
+    // matching the `(T | Error)[]` contract on FhirRepository.
+    return Promise.all(
+      references.map(async (r) =>
+        this.readReference<T>(r).catch((err) =>
+          err instanceof OperationOutcomeError ? err : new OperationOutcomeError(normalizeOperationOutcome(err))
+        )
+      )
+    );
   }
 
   async readHistory<T extends Resource>(resourceType: string, id: string): Promise<Bundle<T>> {
@@ -532,16 +664,40 @@ export class MemoryRepository extends FhirRepository<undefined> {
     return deepClone(version);
   }
 
-  async search<T extends Resource>(searchRequest: SearchRequest<T>): Promise<Bundle<WithId<T>>> {
+  private searchSync<T extends Resource>(searchRequest: SearchRequest<T>): Bundle<WithId<T>> {
     const { resourceType } = searchRequest;
     const resources = this.resources.get(resourceType) ?? new Map();
+
+    // Chained filters (e.g. `actor:Practitioner.name`) have no entry in the flat search
+    // parameter table, so `matchesSearchRequest` can't evaluate them directly. Split them
+    // out and resolve each one against the referenced resource instead.
+    const plainFilters: Filter[] = [];
+    const chainedFilters: ChainedFilter[] = [];
+    for (const filter of searchRequest.filters ?? EMPTY) {
+      const chain = parseChainedFilter(resourceType, filter);
+      if (chain) {
+        chainedFilters.push(chain);
+      } else {
+        plainFilters.push(filter);
+      }
+    }
+    const baseRequest: SearchRequest<T> = chainedFilters.length
+      ? { ...searchRequest, filters: plainFilters }
+      : searchRequest;
+
     const result = [];
     for (const resource of resources.values()) {
-      if (matchesSearchRequest(resource, searchRequest)) {
+      if (
+        matchesSearchRequest(resource, baseRequest) &&
+        chainedFilters.every((chain) => matchesChainedFilter(this.resources, resource, chain))
+      ) {
         result.push(resource);
       }
     }
-    let entry = result.map((resource) => ({ resource: deepClone(resource) }));
+    let entry = result.map((resource): BundleEntry<WithId<T>> => ({
+      search: { mode: 'match' },
+      resource: deepClone(resource),
+    }));
     for (const sortRule of searchRequest.sortRules ?? EMPTY) {
       entry = entry.sort((a, b) => sortComparator(a.resource as T, b.resource as T, sortRule));
     }
@@ -557,6 +713,50 @@ export class MemoryRepository extends FhirRepository<undefined> {
       entry: entry.length ? entry : undefined,
       total: result.length,
     };
+  }
+
+  async search<T extends Resource>(searchRequest: SearchRequest<T>): Promise<Bundle<WithId<T>>> {
+    const bundle = this.searchSync(searchRequest);
+    if ((searchRequest.include || searchRequest.revInclude) && bundle.entry?.length) {
+      // `total` intentionally continues to reflect only the matched resources.
+      const entries = bundle.entry as BundleEntry[];
+      const resources = entries.map((e) => e.resource as WithId<T>);
+      await getExtraEntries(this, searchRequest, resources, entries);
+      bundle.entry = entries as BundleEntry<WithId<T>>[];
+    }
+    return bundle;
+  }
+
+  async conditionalCreate<T extends Resource>(
+    resource: T,
+    search: SearchRequest<T>,
+    options?: CreateResourceOptions
+  ): Promise<{ resource: WithId<T>; outcome: OperationOutcome }> {
+    if (search.resourceType !== resource.resourceType) {
+      throw new OperationOutcomeError(badRequest('Search type must match resource type for conditional update'));
+    }
+
+    search.count = 2;
+    search.sortRules = undefined;
+
+    // Not wrapped in transaction as we can use synchronous access to simulate
+    // transaction-like behavior
+    const bundle = this.searchSync(search);
+    const matches = bundle.entry?.map((e) => e.resource as WithId<T>) ?? [];
+    if (matches.length === 1) {
+      const existing = matches[0];
+      if (!options?.assignedId && resource.id && resource.id !== existing.id) {
+        throw new OperationOutcomeError(
+          badRequest('Resource ID did not match resolved ID', resource.resourceType + '.id')
+        );
+      }
+      return { resource: matches[0], outcome: allOk };
+    } else if (matches.length > 1) {
+      throw new OperationOutcomeError(multipleMatches);
+    }
+
+    const createdResource = this.createResourceSync(resource, options);
+    return { resource: createdResource, outcome: created };
   }
 
   async searchByReference<T extends Resource>(
@@ -580,17 +780,116 @@ export class MemoryRepository extends FhirRepository<undefined> {
     return results;
   }
 
-  async deleteResource(resourceType: string, id: string): Promise<void> {
-    if (!this.resources.get(resourceType)?.get(id)) {
+  async deleteResource(resourceType: string, id: string, options?: DeleteResourceOptions): Promise<void> {
+    const existing = this.resources.get(resourceType)?.get(id);
+    if (!existing) {
       throw new OperationOutcomeError(notFound);
+    }
+    if (options?.ifMatch && existing.meta?.versionId !== options.ifMatch) {
+      throw new OperationOutcomeError(preconditionFailed);
     }
     this.resources.get(resourceType)?.delete(id);
   }
 
-  withTransaction<TResult>(callback: (client: undefined) => Promise<TResult>): Promise<TResult> {
-    // MockRepository currently does not support transactions
-    return callback(undefined);
+  async expungeResource(resourceType: string, id: string): Promise<void> {
+    await this.expungeResources(resourceType, [id]);
   }
+
+  async expungeResources(resourceType: string, ids: string[]): Promise<void> {
+    // Intentionally skips the history tombstone the server Repository writes.
+    const resources = this.resources.get(resourceType);
+    const resourceHistory = this.history.get(resourceType);
+    for (const id of ids) {
+      resources?.delete(id);
+      resourceHistory?.delete(id);
+    }
+  }
+
+  withTransaction<TResult>(callback: (repo: this) => Promise<TResult>): Promise<TResult> {
+    // MockRepository currently does not support transactions
+    return callback(this);
+  }
+}
+
+interface ChainedFilter {
+  /** The FHIRPath expression that reads the reference field being chained through. */
+  expression: string;
+  /** The resource type the chain resolves to, either given explicitly or the parameter's sole target. */
+  targetType: string;
+  /** The chained parameter, parsed as a search request against `targetType`. */
+  chained: SearchRequest;
+}
+
+/**
+ * Recognizes a forward-chained filter, e.g. `actor:Practitioner.name`, and resolves everything
+ * needed to evaluate it: how to read the reference off the source resource, which resource type
+ * it points to, and the chained parameter parsed as its own search request. Reverse chaining
+ * (`_has`) is not supported.
+ * @param resourceType - The resource type being searched.
+ * @param filter - The filter to inspect.
+ * @returns The resolved chain, or undefined if the filter isn't a supported forward chain.
+ */
+function parseChainedFilter(resourceType: string, filter: Filter): ChainedFilter | undefined {
+  const dotIndex = filter.code.indexOf('.');
+  if (dotIndex < 0 || filter.code.startsWith('_has:')) {
+    return undefined;
+  }
+
+  if (filter.operator !== Operator.EQUALS) {
+    throw new Error('MemoryRepository does not support this chained filter yet.');
+  }
+
+  const left = filter.code.slice(0, dotIndex);
+  const chainedKey = filter.code.slice(dotIndex + 1);
+  const colonIndex = left.indexOf(':');
+  const refCode = colonIndex < 0 ? left : left.slice(0, colonIndex);
+
+  const searchParam = globalSchema.types[resourceType]?.searchParams?.[refCode];
+
+  // With no explicit `:Type`, only an unambiguous (single-target) reference param can chain.
+  if (colonIndex === -1 && searchParam?.target?.length !== 1) {
+    throw new OperationOutcomeError(
+      badRequest(`Unable to identify next resource type for search parameter: ${resourceType}?${refCode}`)
+    );
+  }
+  const targetType = colonIndex < 0 ? searchParam?.target?.[0] : left.slice(colonIndex + 1);
+
+  if (!searchParam?.expression || !targetType) {
+    return undefined;
+  }
+
+  return {
+    expression: searchParam.expression,
+    targetType,
+    chained: parseSearchRequest(targetType, { [chainedKey]: filter.value }),
+  };
+}
+
+/**
+ * Evaluates a resolved chain against one resource: does any reference it holds through
+ * `chain.expression` point to a `chain.targetType` resource satisfying `chain.chained`?
+ * @param resources - All repository resources, keyed by resource type then id.
+ * @param resource - The resource being tested.
+ * @param chain - The resolved chain to evaluate.
+ * @returns Whether the resource satisfies the chained filter.
+ */
+function matchesChainedFilter(
+  resources: Map<string, Map<string, Resource>>,
+  resource: Resource,
+  chain: ChainedFilter
+): boolean {
+  const references = evalFhirPath(chain.expression, resource) as (Reference | undefined)[];
+  for (const reference of references) {
+    const [refType, refId] = reference?.reference?.split('/') ?? [];
+    if (refType !== chain.targetType || !refId) {
+      continue;
+    }
+    const target = resources.get(refType)?.get(refId);
+    if (target && matchesSearchRequest(target, chain.chained)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 const sortComparator = <T extends Resource>(a: T, b: T, sortRule: SortRule): number => {

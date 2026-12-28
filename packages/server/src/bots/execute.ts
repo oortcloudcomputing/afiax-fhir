@@ -3,11 +3,12 @@
 import { runInLambda } from '../cloud/aws/execute';
 import { runInLambdaStreaming } from '../cloud/aws/executestreaming';
 import { executeFissionBot } from '../cloud/fission/execute';
+import { getConfig } from '../config/loader';
 import { executeKnativeBot } from '../cloud/knative/execute';
 import { recordHistogramValue } from '../otel/otel';
 import { AuditEventOutcome, createBotAuditEvent } from '../util/auditevent';
 import type { BotExecutionContext, BotExecutionRequest, BotExecutionResult } from './types';
-import { getBotAccessToken, getBotExecutionProjectContext, getBotSecrets, isBotEnabled, writeBotInputToStorage } from './utils';
+import { getBotAccessToken, getBotExecutionProjectContext, getBotSecrets, getRunAsProject, isBotEnabledForProject, logBotCallerSmartScopes, normalizeBotExecutionResult, writeBotInputToStorage } from './utils';
 import { runInVmContext } from './vmcontext';
 
 /**
@@ -24,19 +25,25 @@ export async function executeBot(request: BotExecutionRequest): Promise<BotExecu
   let result: BotExecutionResult;
 
   const execStart = process.hrtime.bigint();
-  if (await isBotEnabled(bot)) {
-    await writeBotInputToStorage(request);
+  // The bot runs with runAs's identity in runAs's project, so that is the project entitled to
+  // run bots -- not the one that happens to own the bot.
+  const project = await getRunAsProject(runAs, request.runAsProject);
+  if (isBotEnabledForProject(project)) {
+    if (getConfig().storeBotInput) {
+      await writeBotInputToStorage(request);
+    }
 
-    const [accessToken, project, secrets] = await Promise.all([
-      getBotAccessToken(runAs),
+    const [accessToken, projectContext, secrets] = await Promise.all([
+      getBotAccessToken(bot, runAs),
       getBotExecutionProjectContext(runAs),
       getBotSecrets(bot, runAs),
     ]);
 
+    logBotCallerSmartScopes(request);
     const context: BotExecutionContext = {
       ...request,
       accessToken,
-      project,
+      project: projectContext,
       secrets,
     };
 
@@ -60,6 +67,7 @@ export async function executeBot(request: BotExecutionRequest): Promise<BotExecu
   } else {
     result = { success: false, logResult: 'Bots not enabled' };
   }
+  result = normalizeBotExecutionResult(result);
   const executionTime = Number(process.hrtime.bigint() - execStart) / 1e9; // Report duration in seconds
 
   const attributes = { project: bot.meta?.project, bot: bot.id, outcome: result.success ? 'success' : 'failure' };
@@ -67,6 +75,7 @@ export async function executeBot(request: BotExecutionRequest): Promise<BotExecu
 
   await createBotAuditEvent(
     request,
+    project,
     startTime,
     result.success ? AuditEventOutcome.Success : AuditEventOutcome.MinorFailure,
     result.logResult

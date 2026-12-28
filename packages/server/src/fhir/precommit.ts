@@ -16,11 +16,13 @@ import {
 } from '@medplum/core';
 import type { Bot, Resource, ResourceType, Subscription } from '@medplum/fhirtypes';
 import { executeBot } from '../bots/execute';
+import { canProjectReadBot } from '../bots/utils';
 import { getConfig } from '../config/loader';
 import { DatabaseMode } from '../database';
 import { getLogger } from '../logger';
-import { findProjectMembership } from '../workers/utils';
+import { findProjectMembership } from './projectmembership';
 import type { Repository } from './repo';
+import { repoAccess } from './repository/access-tracker';
 import { SelectQuery } from './sql';
 
 export const PRE_COMMIT_SUBSCRIPTION_URL = 'https://medplum.com/fhir/StructureDefinition/pre-commit-bot';
@@ -113,6 +115,11 @@ export async function preCommitValidation<T extends Resource>(
     }
 
     const bot = await systemRepo.readReference<Bot>({ reference: url });
+    if (!(await canProjectReadBot(project, bot))) {
+      // Skip if the Bot is not readable from the project
+      continue;
+    }
+
     const runAs = await findProjectMembership(project.id, createReference(bot));
     if (!runAs) {
       // Skip if the Bot is not in the project
@@ -128,6 +135,7 @@ export async function preCommitValidation<T extends Resource>(
       subscription,
       bot,
       runAs,
+      runAsProject: project,
       input: resource,
       contentType: ContentType.FHIR_JSON,
       requestTime: new Date().toISOString(),
@@ -174,14 +182,16 @@ function getTargetResourceTypes(element: InternalSchemaElement | undefined): Res
  * @throws {OperationOutcomeError} When the resource cannot be deleted because of a critical reference.
  */
 async function checkReferencesForDelete(repo: Repository, resource: WithId<Resource>): Promise<void> {
-  const db = repo.getDatabaseClient(DatabaseMode.WRITER);
   const checkForCriticalRefs = new SelectQuery('ProjectMembership_References')
     .column('resourceId')
     .where('targetId', '=', resource.id)
     .where('code', 'IN', criticalProjectMembershipReferences)
     .limit(1);
 
-  const results = await checkForCriticalRefs.execute(db);
+  const results = await repo.executeSql<{ resourceId: string }>(
+    checkForCriticalRefs,
+    repoAccess.sqlRead('ProjectMembership', { mode: DatabaseMode.WRITER, source: 'precommit.checkReferencesForDelete' })
+  );
   if (results.length) {
     throw new OperationOutcomeError(
       badRequest(

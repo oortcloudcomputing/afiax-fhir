@@ -4,7 +4,7 @@ import { Anchor, Button, Table, Title } from '@mantine/core';
 import { showNotification } from '@mantine/notifications';
 import type { ProfileResource } from '@medplum/core';
 import { formatDateTime, formatHumanName, getReferenceString, normalizeErrorString } from '@medplum/core';
-import type { HumanName, UserConfiguration } from '@medplum/fhirtypes';
+import type { Reference, UserConfiguration } from '@medplum/fhirtypes';
 import { DescriptionList, DescriptionListEntry, Document, useMedplum } from '@medplum/react';
 import type { JSX } from 'react';
 import { useEffect, useState } from 'react';
@@ -17,6 +17,7 @@ interface UserSession {
   readonly remoteAddress: string;
   readonly browser?: string;
   readonly os?: string;
+  readonly project?: Reference;
 }
 
 interface SecurityDetails {
@@ -62,9 +63,7 @@ export function SecurityPage(): JSX.Element | null {
             <Anchor href={`/${getReferenceString(details.profile)}`}>{details.profile.id}</Anchor>
           </DescriptionListEntry>
           <DescriptionListEntry term="Resource Type">{details.profile.resourceType}</DescriptionListEntry>
-          <DescriptionListEntry term="Name">
-            {formatHumanName(details.profile.name?.[0] as HumanName)}
-          </DescriptionListEntry>
+          <DescriptionListEntry term="Name">{formatHumanName(details.profile.name?.[0])}</DescriptionListEntry>
         </DescriptionList>
       </Document>
       <Document>
@@ -72,6 +71,7 @@ export function SecurityPage(): JSX.Element | null {
         <Table>
           <thead>
             <tr>
+              <th>Project</th>
               <th>OS</th>
               <th>Browser</th>
               <th>IP Address</th>
@@ -83,6 +83,7 @@ export function SecurityPage(): JSX.Element | null {
           <tbody>
             {details.security.sessions.map((session) => (
               <tr key={session.id}>
+                <td>{session.project?.display ?? 'Unknown'}</td>
                 <td>{session.os}</td>
                 <td>{session.browser}</td>
                 <td>{session.remoteAddress}</td>
@@ -105,9 +106,9 @@ export function SecurityPage(): JSX.Element | null {
       <Document>
         <Title>Multi Factor Auth</Title>
         <p>Enrolled: {details.security.mfaEnrolled.toString()}</p>
-        {!details.security.mfaEnrolled && (
-          <Button onClick={() => navigate('/mfa')?.catch(console.error)}>Enroll</Button>
-        )}
+        <Button onClick={() => navigate('/mfa')?.catch(console.error)}>
+          {details.security.mfaEnrolled ? 'Manage MFA' : 'Enroll'}
+        </Button>
       </Document>
     </>
   );

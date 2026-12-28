@@ -3,17 +3,18 @@
 import type { Coverage, Project } from '@medplum/fhirtypes';
 import * as afyaLink from './afyalink';
 import { checkKenyaCoverage } from './check-coverage';
+import { vi } from 'vitest';
 
 describe('checkKenyaCoverage', () => {
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   function createContext(project: Project): any {
     return {
       repo: {},
       systemRepo: {
-        readResource: jest.fn(async () => project),
+        readResource: vi.fn(async () => project),
       },
       project,
       projectMembers: [],
@@ -58,7 +59,7 @@ describe('checkKenyaCoverage', () => {
       ],
     };
 
-    jest.spyOn(afyaLink, 'searchAfyaLinkEligibility').mockResolvedValueOnce({
+    vi.spyOn(afyaLink, 'searchAfyaLinkEligibility').mockResolvedValueOnce({
       message: {
         id: 2158174,
         eligible: 'yes',
@@ -115,7 +116,7 @@ describe('checkKenyaCoverage', () => {
       ],
     };
 
-    jest.spyOn(afyaLink, 'searchAfyaLinkEligibility').mockResolvedValueOnce({
+    vi.spyOn(afyaLink, 'searchAfyaLinkEligibility').mockResolvedValueOnce({
       message: {
         eligible: 'no',
         reason: 'Member not active',

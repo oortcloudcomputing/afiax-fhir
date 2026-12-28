@@ -5,6 +5,7 @@ import type {
   ClaimResponse,
   CodeableConcept,
   Coding,
+  Condition,
   Coverage,
   CoverageEligibilityRequest,
   CoverageEligibilityResponse,
@@ -473,9 +474,7 @@ function normalizeOptionalString(value: unknown): string | undefined {
   if (value === undefined || value === null || value === '') {
     return undefined;
   }
-  return typeof value === 'object'
-    ? JSON.stringify(value)
-    : String(value as string | number | boolean | bigint | symbol);
+  return typeof value === 'string' ? value : JSON.stringify(value);
 }
 
 function getKenyaRegistryStringValue(
@@ -1982,13 +1981,9 @@ export function findKenyaIdsrImmediateCondition(
  * System URI is checked when present; codings without a system are matched
  * against both sets to support legacy data.
  * @param condition - The Condition (or any object with a CodeableConcept `code`).
- * @param condition.code - The condition code.
- * @param condition.code.coding - Codings to search.
  * @returns The first notifiable code, or undefined.
  */
-export function getKenyaIdsrConditionCode(condition: {
-  code?: { coding?: { system?: string; code?: string }[] };
-}): string | undefined {
+export function getKenyaIdsrConditionCode(condition: Pick<Condition, 'code'>): string | undefined {
   for (const coding of condition.code?.coding ?? []) {
     if (!coding.code) {
       continue;
@@ -2136,14 +2131,11 @@ export function isKenyaKhisWeeklyNotificationCode(code: string): boolean {
 /**
  * Returns the KHIS weekly condition a coding falls under, in either ICD-11 or ICD-10.
  * @param coding - The coding to match.
- * @param coding.system - Coding system URI, if any.
- * @param coding.code - Coding code.
  * @returns The KHIS weekly table entry, or undefined.
  */
-export function findKenyaKhisWeeklyCondition(coding: {
-  system?: string;
-  code?: string;
-}): KenyaIdsrNotifiableCondition | undefined {
+export function findKenyaKhisWeeklyCondition(
+  coding: Pick<Coding, 'system' | 'code'>
+): KenyaIdsrNotifiableCondition | undefined {
   return findNotifiableCondition(KenyaKhisWeeklyNotifiableConditions, coding);
 }
 

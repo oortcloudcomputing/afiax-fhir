@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
 // SPDX-License-Identifier: AGPL-3.0-only
+import { GLOBAL_SHARD_ID } from './sharding';
 import type { Patient } from '@medplum/fhirtypes';
 import { randomUUID } from 'node:crypto';
-import type { Pool, PoolClient } from 'pg';
+import type { PgQueryable } from './sql';
 import { initAppServices, shutdownApp } from '../app';
 import { loadTestConfig } from '../config/loader';
 import { closeDatabase, DatabaseMode, getDatabasePool, initDatabase } from '../database';
@@ -23,7 +24,7 @@ describe('PostgreSQL row-level security', () => {
     const config = await loadTestConfig();
     await initAppServices(config);
 
-    const admin = getDatabasePool(DatabaseMode.WRITER);
+    const admin = getDatabasePool(DatabaseMode.WRITER, GLOBAL_SHARD_ID);
     await admin.query(`DO $$ BEGIN
       IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${RLS_ROLE}') THEN
         CREATE ROLE ${RLS_ROLE} LOGIN PASSWORD '${RLS_ROLE}' NOSUPERUSER NOBYPASSRLS;
@@ -51,17 +52,17 @@ describe('PostgreSQL row-level security', () => {
     const config = await loadTestConfig();
     await closeDatabase();
     await initDatabase(config);
-    await disableRowLevelSecurity(getDatabasePool(DatabaseMode.WRITER));
+    await disableRowLevelSecurity(getDatabasePool(DatabaseMode.WRITER, GLOBAL_SHARD_ID));
     await shutdownApp();
   });
 
-  function rawClient(repo: Repository, mode: DatabaseMode = DatabaseMode.READER): Pool | PoolClient {
-    return repo.getDatabaseClient(mode);
+  function rawClient(repo: Repository, mode: DatabaseMode = DatabaseMode.READER): PgQueryable {
+    return repo.getDatabaseClient({ mode, operation: 'read', resourceTypes: 'Patient' });
   }
 
   test('is enabled and installs policies on resource tables', async () => {
     expect(isRowLevelSecurityEnabled()).toBe(true);
-    const result = await getDatabasePool(DatabaseMode.WRITER).query(
+    const result = await getDatabasePool(DatabaseMode.WRITER, GLOBAL_SHARD_ID).query(
       `SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE relname = 'Patient'`
     );
     expect(result.rows[0]).toEqual({ relrowsecurity: true, relforcerowsecurity: true });
@@ -89,7 +90,7 @@ describe('PostgreSQL row-level security', () => {
       expect((await rawClient(repoB).query(sql, [patientA.id])).rows).toHaveLength(0);
       expect((await rawClient(repoA).query(sql, [patientA.id])).rows).toHaveLength(1);
       // The system pool (no RLS context) still sees it
-      expect((await getDatabasePool(DatabaseMode.WRITER).query(sql, [patientA.id])).rows).toHaveLength(1);
+      expect((await getDatabasePool(DatabaseMode.WRITER, GLOBAL_SHARD_ID).query(sql, [patientA.id])).rows).toHaveLength(1);
     }));
 
   test('raw SQL through another project cannot modify the row', () =>
@@ -116,12 +117,45 @@ describe('PostgreSQL row-level security', () => {
 
   test('explicit transactions are scoped too', () =>
     withTestContext(async () => {
-      const rows = await repoB.withTransaction(async (conn) => {
-        const result = await conn.query('SELECT id FROM "Patient" WHERE id = $1', [patientA.id]);
+      const rows = await repoB.withTransaction(async (txRepo) => {
+        const result = await rawClient(txRepo).query('SELECT id FROM "Patient" WHERE id = $1', [patientA.id]);
         return result.rows;
-      });
+      }, { resourceTypes: 'Patient' });
       expect(rows).toHaveLength(0);
     }));
+
+  test('system work inside a scoped transaction is not limited, and the caller still is', () =>
+    withTestContext(async () => {
+      await repoB.withTransaction(
+        async (txRepo) => {
+          const systemRepo = txRepo.getSystemRepo();
+          expect((await systemRepo.readResource<Patient>('Patient', patientA.id)).id).toBe(patientA.id);
+          await systemRepo.withTransaction(
+            async (nested) => nested.createResource<Patient>({ resourceType: 'Patient' }),
+            { resourceTypes: 'Patient' }
+          );
+          const sql = 'SELECT id FROM "Patient" WHERE id = $1';
+          const [, own] = await Promise.all([
+            systemRepo.readResource<Patient>('Patient', patientA.id),
+            rawClient(txRepo).query(sql, [patientA.id]),
+          ]);
+          expect(own.rows).toHaveLength(0);
+          await expect(rawClient(systemRepo).query('SELECT 1 / 0')).rejects.toThrow('division by zero');
+        },
+        { resourceTypes: 'Patient' }
+      ).catch(() => undefined);
+      expect((await rawClient(repoB).query('SELECT id FROM "Patient" WHERE id = $1', [patientA.id])).rows).toHaveLength(0);
+    }));
+
+  test('a server that starts does not touch installed policies, and several can start together', async () => {
+    const pool = getDatabasePool(DatabaseMode.WRITER, GLOBAL_SHARD_ID);
+    const policies = `SELECT oid FROM pg_policy WHERE polname = 'medplum_project_isolation' ORDER BY oid`;
+    const before = (await pool.query(policies)).rows;
+    expect(before.length).toBeGreaterThan(100);
+    // This role does not own the tables, so this fails if it tries to replace a policy
+    await Promise.all([initRowLevelSecurity(pool), initRowLevelSecurity(pool), initRowLevelSecurity(pool)]);
+    expect((await pool.query(policies)).rows).toEqual(before);
+  });
 
   test('rejects non-UUID project ids in the scope statement', () => {
     expect(() => rlsScopeStatement(['x\'); DROP TABLE "Patient"; --'])).toThrow('Invalid project id');

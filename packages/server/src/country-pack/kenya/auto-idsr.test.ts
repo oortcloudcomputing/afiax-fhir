@@ -4,10 +4,11 @@ import { allOk } from '@medplum/core';
 import type { FhirResponse } from '@medplum/fhir-router';
 import type { Condition, Project } from '@medplum/fhirtypes';
 import { maybeAutoTriggerIdsr } from './auto-idsr';
+import { vi } from 'vitest';
 
 // Mock the heavy IDSR handler — tests for that logic are in idsr.test.ts
-jest.mock('./idsr', () => ({
-  handleKenyaIdsrNotification: jest.fn(async () => ({
+vi.mock('./idsr', () => ({
+  handleKenyaIdsrNotification: vi.fn(async () => ({
     status: 'pending',
     correlationId: 'corr-1',
     conditionCode: 'A00',
@@ -15,10 +16,10 @@ jest.mock('./idsr', () => ({
     message: 'Task created',
     notifiedAt: '2026-06-15T00:00:00Z',
   })),
-  applyIdsrNotificationExtension: jest.fn((condition: Condition) => condition),
+  applyIdsrNotificationExtension: vi.fn((condition: Condition) => condition),
 }));
 
-const { handleKenyaIdsrNotification, applyIdsrNotificationExtension } = jest.requireMock('./idsr');
+const { handleKenyaIdsrNotification, applyIdsrNotificationExtension } = (await import('./idsr'));
 
 function makeCtx(countryPack = 'kenya'): any {
   return {
@@ -29,8 +30,8 @@ function makeCtx(countryPack = 'kenya'): any {
     } as Project,
     profile: { reference: 'Practitioner/dr-1' },
     systemRepo: {
-      readResource: jest.fn(async (type: string, id: string) => ({ resourceType: type, id })),
-      updateResource: jest.fn(async (r: any) => r),
+      readResource: vi.fn(async (type: string, id: string) => ({ resourceType: type, id })),
+      updateResource: vi.fn(async (r: any) => r),
     },
   };
 }
@@ -76,8 +77,8 @@ function alreadyNotifiedCondition(): Condition & { id: string } {
 
 describe('maybeAutoTriggerIdsr', () => {
   beforeEach(() => {
-    handleKenyaIdsrNotification.mockClear();
-    applyIdsrNotificationExtension.mockClear();
+    vi.mocked(handleKenyaIdsrNotification).mockClear();
+    vi.mocked(applyIdsrNotificationExtension).mockClear();
   });
 
   test('does not trigger on GET', () => {

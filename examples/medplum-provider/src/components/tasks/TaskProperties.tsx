@@ -5,7 +5,8 @@ import { Divider, Flex, Paper, Stack, Text } from '@mantine/core';
 import { createReference } from '@medplum/core';
 import type { Organization, Patient, Practitioner, Reference, ResourceType, Task } from '@medplum/fhirtypes';
 import { CodeInput, DateTimeInput, ReferenceInput, ResourceInput } from '@medplum/react';
-import React, { useEffect, useState } from 'react';
+import type React from 'react';
+import { useEffect, useState } from 'react';
 
 interface TaskPropertiesProps extends PaperProps {
   task: Task;

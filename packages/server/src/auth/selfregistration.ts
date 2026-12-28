@@ -5,7 +5,7 @@
 // checks the phone number by SMS first and then invites them. Without this, /auth/newuser +
 // /auth/newpatient (or Google sign-in with createUser) would let anyone make an account in the
 // project without the phone check, and could pre-create a User that a later invite would reuse.
-import { badRequest, isUUID, OperationOutcomeError } from '@medplum/core';
+import { badRequest, isGone, isNotFound, isUUID, OperationOutcomeError } from '@medplum/core';
 import type { Project } from '@medplum/fhirtypes';
 import { getGlobalSystemRepo } from '../fhir/repo';
 
@@ -30,7 +30,16 @@ export async function assertSelfRegistrationOpen(projectId: string | undefined):
   if (!projectId || !isUUID(projectId)) {
     return;
   }
-  const project = await getGlobalSystemRepo().readResource<Project>('Project', projectId);
+  let project: Project;
+  try {
+    project = await getGlobalSystemRepo().readResource<Project>('Project', projectId);
+  } catch (err) {
+    if (err instanceof OperationOutcomeError && (isNotFound(err.outcome) || isGone(err.outcome))) {
+      // The caller answers for missing and deleted projects alike, so that IDs of other projects can't be probed
+      return;
+    }
+    throw err;
+  }
   if (!isSelfRegistrationOpen(project)) {
     throw new OperationOutcomeError(badRequest('Sign up in the My Afiax app'));
   }

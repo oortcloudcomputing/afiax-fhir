@@ -310,14 +310,14 @@ async function resolveOrCreateErpNextCustomer(
   }
   try {
     const patient = await systemRepo.readReference<Patient>(claim.patient);
-    const existing = getKenyaErpNextPatientSnapshot(patient as Patient);
+    const existing = getKenyaErpNextPatientSnapshot(patient);
     if (existing?.customerName) {
       return existing.customerName;
     }
     const clientRegistryId = (patient as Patient).identifier?.find(
       (id) => id.system === KenyaClientRegistryIdSystem
     )?.value;
-    const result = await ensureErpNextCustomer(credentials, patient as Patient & { id: string }, clientRegistryId);
+    const result = await ensureErpNextCustomer(credentials, patient, clientRegistryId);
     if (result.created && (patient as Patient).id) {
       const patientExt = buildKenyaErpNextPatientExtension({
         customerName: result.customerName,
@@ -342,7 +342,7 @@ async function resolvePatientNameFromClaim(systemRepo: Repository, claim: Claim 
   }
   try {
     const patient = await systemRepo.readReference<Patient>(claim.patient);
-    const snap = getKenyaErpNextPatientSnapshot(patient as Patient);
+    const snap = getKenyaErpNextPatientSnapshot(patient);
     if (snap?.customerName) {
       return snap.customerName;
     }
@@ -371,7 +371,5 @@ async function persistSnapshot(
 ): Promise<Claim & { id: string }> {
   const ext = buildKenyaErpNextSubmissionExtension(snapshot);
   const otherExts = (claim.extension ?? []).filter((e) => e.url !== ext.url);
-  return systemRepo.updateResource<Claim>({ ...claim, extension: [...otherExts, ext] }) as Promise<
-    Claim & { id: string }
-  >;
+  return systemRepo.updateResource<Claim>({ ...claim, extension: [...otherExts, ext] });
 }

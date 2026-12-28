@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import {
   badRequest,
+  contentTooLarge,
   ContentType,
   parseLogLevel,
   unsupportedMediaType,
@@ -11,18 +12,20 @@ import type { OperationOutcome } from '@medplum/fhirtypes';
 import compression from 'compression';
 import cors from 'cors';
 import type { Express, NextFunction, Request, RequestHandler, Response } from 'express';
+import { GLOBAL_SHARD_ID } from './fhir/sharding';
 import { json, Router, text, urlencoded } from 'express';
 import { rmSync } from 'node:fs';
 import http from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { adminRouter } from './admin/routes';
+import { AI_GATEWAY_PATHS, createAiGatewayRouter } from './ai/gateway';
 import { asyncBatchHandler } from './async-batch';
 import { authRouter } from './auth/routes';
 import { cdsRouter } from './cds/routes';
 import { getConfig } from './config/loader';
-import type { MedplumServerConfig } from './config/types';
-import { attachRequestContext, AuthenticatedRequestContext, closeRequestContext, getRequestContext } from './context';
+import type { ServerConfig } from './config/utils';
+import { attachRequestContext, AuthenticatedRequestContext, closeRequestContext } from './context';
 import { corsOptions } from './cors';
 import { handleKenyaAfiaxPayCallback } from './country-pack/kenya/afiax-pay-callback-handler';
 import { handleKenyaMpesaCallback } from './country-pack/kenya/mpesa-callback-handler';
@@ -31,21 +34,24 @@ import { closeDatabase, DatabaseMode, getDatabasePool, initDatabase } from './da
 import { dicomRouter } from './dicom/routes';
 import { emailRouter } from './email/routes';
 import { binaryRouter } from './fhir/binary';
+import { smartHealthLinkRouter } from './fhir/operations/smarthealthlinks';
+import { closeAgentCallbackSubscriber } from './fhir/operations/utils/agentcallback';
 import { initFieldEncryption, shutdownFieldEncryption } from './fhir/encryption';
 import { sendOutcome } from './fhir/outcomes';
 import { initRowLevelSecurity, resetRowLevelSecurity } from './fhir/rls';
 import { fhirRouter } from './fhir/routes';
 import { loadStructureDefinitions } from './fhir/structure';
 import { fhircastSTU2Router, fhircastSTU3Router } from './fhircast/routes';
+import { initGeoIp } from './geoip';
 import { cleanupReservedDatabaseConnections, healthcheckHandler } from './healthcheck';
 import { cleanupHeartbeat, initHeartbeat } from './heartbeat';
 import { hl7BodyParser } from './hl7/parser';
 import { initKafkaProducer, shutdownKafkaProducer } from './kafka';
 import { kenyaHieRouter } from './kenya-hie/routes';
 import { keyValueRouter } from './keyvalue/routes';
-import { getLogger, globalLogger } from './logger';
+import { drainStdout, getLogger, globalLogger } from './logger';
 import { mcpRouter } from './mcp/routes';
-import { maybeAutoRunPendingPostDeployMigration } from './migrations/migration-utils';
+import { maybeAutoRunPendingPostDeployMigrationOnAllShards } from './migrations/migration-utils';
 import { initKeys } from './oauth/keys';
 import { authenticateRequest } from './oauth/middleware';
 import { oauthRouter } from './oauth/routes';
@@ -53,19 +59,28 @@ import { openApiHandler } from './openapi';
 import { cleanupOtelHeartbeat, initOtelHeartbeat } from './otel/otel';
 import { closeRateLimiter, rateLimitHandler } from './ratelimit';
 import { closeRedis, initRedis } from './redis';
+import { getResponseRequestContext, setRawBody } from './response-locals';
 import { scimRouter } from './scim/routes';
 import { seedDatabase } from './seed';
 import { initServerRegistryHeartbeatListener } from './server-registry';
 import { initBinaryStorage } from './storage/loader';
 import { storageRouter } from './storage/routes';
 import { webhookRouter } from './webhook/routes';
-import { closeWebSockets, initWebSockets } from './websockets';
 import { wellKnownRouter } from './wellknown';
-import { closeWorkers, initWorkers } from './workers';
+import { closeWorkers, initWorkers, runWorkers } from './workers';
+import { closeWebSockets, initWebSockets } from './ws/routes';
 
 let server: http.Server | undefined = undefined;
 
 export const JSON_TYPE = [ContentType.JSON, 'application/*+json'];
+
+// Routes that can invoke a Bot, under each mount point.
+// FHIR operation paths cover both Bot $execute and Bot-backed custom operations.
+const BOT_EXECUTION_PATHS = ['', '/api', '/projects/:projectId', '/api/projects/:projectId'].flatMap((prefix) => [
+  prefix + '/webhook/:id',
+  prefix + '/fhir/R4{/*splat}/$:operation',
+  prefix + '/fhir/R4{/*splat}/%24:operation',
+]);
 
 /**
  * Sets standard headers for all requests.
@@ -95,7 +110,7 @@ function standardHeaders(_req: Request, res: Response, next: NextFunction): void
   // Disable browser features
   res.set(
     'Permissions-Policy',
-    'accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=(), interest-cohort=()'
+    'accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()'
   );
 
   // Never send the Referer header
@@ -137,12 +152,21 @@ function errorHandler(err: any, req: Request, res: Response, next: NextFunction)
   if (err.type === 'request.aborted') {
     return;
   }
+  if (err.code === 'ECONNRESET' && err.message?.includes('aborted')) {
+    // this could be handled/suppressed in an http server 'error' event handler
+    // Error: aborted
+    //   at abortIncoming (node:_http_server:848:17)
+    //   at socketOnClose (node:_http_server:842:3)
+    //   at Socket.emit (node:events:521:24)
+    //   at TCP.<anonymous> (node:net:350:12)
+    return;
+  }
   if (err.type === 'entity.parse.failed') {
     sendOutcome(res, badRequest('Content could not be parsed'));
     return;
   }
-  if (err.type === 'entity.too.large') {
-    sendOutcome(res, badRequest('File too large'));
+  if (err.type === 'entity.too.large' || err.type === 'parameters.too.many') {
+    sendOutcome(res, contentTooLarge('Request body too large'));
     return;
   }
   if (err.type === 'stream.not.readable') {
@@ -158,11 +182,21 @@ function errorHandler(err: any, req: Request, res: Response, next: NextFunction)
     sendOutcome(res, unsupportedMediaType);
     return;
   }
+  if (err instanceof URIError && 'status' in err && err.status === 400) {
+    // the router package sets err.status to 400 when decodeURIComponent throws a URIError
+    sendOutcome(res, badRequest(err.message));
+    return;
+  }
+  if (err.expose && err.status === 400) {
+    // http-errors marks client errors as safe to expose, e.g. body-parser decompression failures
+    sendOutcome(res, badRequest(err.message));
+    return;
+  }
   getLogger().error('Unhandled error', err);
   res.status(500).json({ msg: 'Internal Server Error' });
 }
 
-export async function initApp(app: Express, config: MedplumServerConfig): Promise<http.Server> {
+export async function initApp(app: Express, config: ServerConfig): Promise<http.Server> {
   if (process.env.NODE_ENV !== 'test') {
     await warnIfNewerVersionAvailable('server', { base: config.baseUrl });
   }
@@ -173,6 +207,10 @@ export async function initApp(app: Express, config: MedplumServerConfig): Promis
 
   await initAppServices(config);
   server = http.createServer(app);
+  server.on('connect', (req, socket) => {
+    socket.write('HTTP/1.1 405 Method Not Allowed\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
+    socket.end();
+  });
   initWebSockets(server);
 
   app.set('etag', false);
@@ -181,19 +219,54 @@ export async function initApp(app: Express, config: MedplumServerConfig): Promis
   app.use(standardHeaders);
   app.use(cors(corsOptions));
   app.use(compression());
-  app.use(attachRequestContext);
 
-  // Add logging middleware immediately after setting up request context, to ensure that
-  // any errors in later middleware don't skip the request logging
   if (config.logRequests) {
     app.use(loggingMiddleware);
   }
+  app.use(attachRequestContext);
 
   app.use(rateLimitHandler(config));
-  app.use('/fhir/R4/Binary', binaryRouter);
+  app.use(
+    ['/dicomweb', '/api/dicomweb', '/projects/:projectId/dicomweb', '/api/projects/:projectId/dicomweb'],
+    dicomRouter
+  );
+  app.use(
+    [
+      '/fhir/R4/Binary',
+      '/api/fhir/R4/Binary',
+      '/projects/:projectId/fhir/R4/Binary',
+      '/api/projects/:projectId/fhir/R4/Binary',
+    ],
+    binaryRouter
+  );
+  // Presigned uploads stream the raw body, so like binaryRouter this must precede the body parsers
+  app.use(
+    ['/storage', '/api/storage', '/projects/:projectId/storage', '/api/projects/:projectId/storage'],
+    storageRouter
+  );
+  // The AI gateway parses its own bodies, which are often larger than maxJsonSize
+  if (config.aiGatewayEnabled) {
+    app.use(AI_GATEWAY_PATHS, createAiGatewayRouter());
+  }
 
   // Handle async batch by enqueueing job
-  app.post('/fhir/R4', authenticateRequest, asyncBatchHandler(config));
+  app.post(
+    ['/fhir/R4', '/api/fhir/R4', '/projects/:projectId/fhir/R4', '/api/projects/:projectId/fhir/R4'],
+    authenticateRequest,
+    asyncBatchHandler(config)
+  );
+
+  // Keep the unparsed JSON, which a Bot with Bot.rawBody set gets as its input
+  app.use(
+    BOT_EXECUTION_PATHS,
+    json({
+      type: JSON_TYPE,
+      limit: config.maxJsonSize,
+      verify: (_req, res, buf) => {
+        setRawBody(res as Response, buf);
+      },
+    })
+  );
 
   app.use(urlencoded({ extended: false }));
   app.use(text({ type: [ContentType.TEXT, ContentType.HL7_V2] }));
@@ -214,16 +287,18 @@ export async function initApp(app: Express, config: MedplumServerConfig): Promis
   apiRouter.use('/admin/', adminRouter);
   apiRouter.use('/auth/', authRouter);
   apiRouter.use('/cds-services/', cdsRouter);
-  apiRouter.use('/dicom/PS3/', dicomRouter);
   apiRouter.use('/email/v1/', emailRouter);
   apiRouter.use('/fhir/R4/', fhirRouter);
   apiRouter.use('/fhircast/STU2/', fhircastSTU2Router);
   apiRouter.use('/fhircast/STU3/', fhircastSTU3Router);
   apiRouter.use('/kenya/hie/', kenyaHieRouter);
+  // Some subscribers (e.g. the OHIF DICOM viewer) hardcode `hub.url` to `/api/hub`.
+  // Alias it to the latest FHIRcast version we support.
+  apiRouter.use('/hub/', fhircastSTU3Router);
   apiRouter.use('/keyvalue/v1/', keyValueRouter);
   apiRouter.use('/oauth2/', oauthRouter);
   apiRouter.use('/scim/v2/', scimRouter);
-  apiRouter.use('/storage/', storageRouter);
+  apiRouter.use('/shl/', smartHealthLinkRouter);
   apiRouter.use('/webhook/', webhookRouter);
 
   // Public SHA callback endpoint — no auth required; signature verified inside the handler
@@ -260,14 +335,16 @@ export async function initApp(app: Express, config: MedplumServerConfig): Promis
     apiRouter.use('/mcp', mcpRouter);
   }
 
+  app.use('/api/projects/:projectId/', apiRouter);
+  app.use('/projects/:projectId/', apiRouter);
   app.use('/api/', apiRouter);
   app.use('/', apiRouter);
   app.use(errorHandler);
   return server;
 }
 
-export async function initAppServices(config: MedplumServerConfig): Promise<void> {
-  loadStructureDefinitions();
+export async function initAppServices(config: ServerConfig): Promise<void> {
+  loadStructureDefinitions(config);
   if (config.kafka) {
     initKafkaProducer(config.kafka);
   }
@@ -276,17 +353,19 @@ export async function initAppServices(config: MedplumServerConfig): Promise<void
   }
   initRedis(config);
   await initDatabase(config);
+  await initWorkers(config);
   await seedDatabase(config);
   if (config.rowLevelSecurity) {
-    await initRowLevelSecurity(getDatabasePool(DatabaseMode.WRITER));
+    await initRowLevelSecurity(getDatabasePool(DatabaseMode.WRITER, GLOBAL_SHARD_ID));
   }
   await initKeys(config);
   initBinaryStorage(config.binaryStorage);
-  initWorkers(config);
+  await initGeoIp(config);
+  runWorkers();
   initHeartbeat(config);
   initOtelHeartbeat();
   initServerRegistryHeartbeatListener();
-  await maybeAutoRunPendingPostDeployMigration();
+  await maybeAutoRunPendingPostDeployMigrationOnAllShards();
 }
 
 export async function shutdownApp(): Promise<void> {
@@ -303,6 +382,7 @@ export async function shutdownApp(): Promise<void> {
 
   await closeWorkers();
   await closeDatabase();
+  closeAgentCallbackSubscriber();
   await closeRedis();
   await shutdownKafkaProducer();
   await shutdownFieldEncryption();
@@ -314,16 +394,18 @@ export async function shutdownApp(): Promise<void> {
   if (binaryStorage?.startsWith('file:' + join(tmpdir(), 'medplum-temp-storage'))) {
     rmSync(binaryStorage.replace('file:', ''), { recursive: true, force: true });
   }
+
+  await drainStdout();
 }
 
 const loggingMiddleware = (req: Request, res: Response, next: NextFunction): void => {
-  const ctx = getRequestContext();
   const start = new Date();
 
   res.on('close', () => {
+    const ctx = getResponseRequestContext(res);
     const duration = Date.now() - start.valueOf();
-
-    ctx.logger.info('Request served', {
+    // Not getLogger(): on client disconnect, 'close' fires outside the request's async context
+    (ctx?.logger ?? globalLogger).info('Request served', {
       durationMs: duration,
       ip: req.ip,
       method: req.method,
@@ -333,6 +415,7 @@ const loggingMiddleware = (req: Request, res: Response, next: NextFunction): voi
       status: res.writableFinished ? res.statusCode : 408,
       ua: req.get('User-Agent'),
       mode: ctx instanceof AuthenticatedRequestContext ? ctx.repo.mode : undefined,
+      fhirQuota: ctx?.fhirRateLimiter?.unitsConsumed,
     });
   });
 

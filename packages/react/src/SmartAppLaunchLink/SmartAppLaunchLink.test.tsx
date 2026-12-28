@@ -1,26 +1,22 @@
 // SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
 // SPDX-License-Identifier: Apache-2.0
-import { createReference, locationUtils } from '@medplum/core';
+import { cleanNotifications, Notifications } from '@mantine/notifications';
+import { createReference } from '@medplum/core';
 import type { ClientApplication, Encounter, Patient } from '@medplum/fhirtypes';
 import { HomerEncounter, HomerSimpson, MockClient } from '@medplum/mock';
 import { MedplumProvider } from '@medplum/react-hooks';
 import type { ReactNode } from 'react';
-import { MemoryRouter } from 'react-router';
 import { act, fireEvent, render, screen, waitFor } from '../test-utils/render';
 import { SmartAppLaunchLink } from './SmartAppLaunchLink';
 
 describe('SmartAppLaunchLink', () => {
   function setup(children: ReactNode, medplum: MockClient): void {
-    render(
-      <MemoryRouter>
-        <MedplumProvider medplum={medplum}>{children}</MedplumProvider>
-      </MemoryRouter>
-    );
+    render(<MedplumProvider medplum={medplum}>{children}</MedplumProvider>);
   }
 
   test('Happy path', async () => {
-    const mockAssign = jest.fn();
-    locationUtils.assign = mockAssign;
+    const mockOpen = vi.fn();
+    window.open = mockOpen;
 
     const medplum = new MockClient();
 
@@ -41,17 +37,51 @@ describe('SmartAppLaunchLink', () => {
       fireEvent.click(screen.getByText('My SmartAppLaunchLink'));
     });
 
-    await waitFor(() => expect(mockAssign).toHaveBeenCalled());
+    await waitFor(() => expect(mockOpen).toHaveBeenCalled());
 
-    const url = mockAssign.mock.calls[0][0];
+    const url = mockOpen.mock.calls[0][0];
     expect(url).toContain('https://example.com');
     expect(url).toContain('launch=');
     expect(url).toContain('iss=');
+    expect(mockOpen).toHaveBeenCalledWith(url, '_blank');
   });
 
+  test.each(['javascript:alert(document.domain)//', 'data:text/html,<script>alert(1)</script>', 'not a url'])(
+    'Does not launch invalid launchUri %s',
+    async (launchUri) => {
+      cleanNotifications();
+      const mockOpen = vi.fn();
+      window.open = mockOpen;
+
+      const medplum = new MockClient();
+      const createSpy = vi.spyOn(medplum, 'createResource');
+
+      setup(
+        <>
+          <Notifications />
+          <SmartAppLaunchLink
+            client={{ resourceType: 'ClientApplication', launchUri }}
+            patient={createReference(HomerSimpson)}
+          >
+            My SmartAppLaunchLink
+          </SmartAppLaunchLink>
+        </>,
+        medplum
+      );
+
+      await act(async () => {
+        fireEvent.click(screen.getByText('My SmartAppLaunchLink'));
+      });
+
+      expect(await screen.findByText('Invalid launch URI')).toBeInTheDocument();
+      expect(createSpy).not.toHaveBeenCalled();
+      expect(mockOpen).not.toHaveBeenCalled();
+    }
+  );
+
   test('Includes patient identifier in SmartAppLaunch when launchIdentifierSystems is present', async () => {
-    const mockAssign = jest.fn();
-    locationUtils.assign = mockAssign;
+    const mockOpen = vi.fn();
+    window.open = mockOpen;
 
     const medplum = new MockClient();
 
@@ -100,10 +130,10 @@ describe('SmartAppLaunchLink', () => {
       fireEvent.click(screen.getByText('Health Gorilla App'));
     });
 
-    await waitFor(() => expect(mockAssign).toHaveBeenCalled());
+    await waitFor(() => expect(mockOpen).toHaveBeenCalled());
 
     // Verify the URL contains the expected launch parameters
-    const url = mockAssign.mock.calls[0][0];
+    const url = mockOpen.mock.calls[0][0];
     expect(url).toContain('https://sandbox.healthgorilla.com/app/patient-chart/launch');
     expect(url).toContain('launch=');
     expect(url).toContain('iss=');
@@ -121,8 +151,8 @@ describe('SmartAppLaunchLink', () => {
   });
 
   test('Does not include identifier in SmartAppLaunch when launchIdentifierSystems is absent', async () => {
-    const mockAssign = jest.fn();
-    locationUtils.assign = mockAssign;
+    const mockOpen = vi.fn();
+    window.open = mockOpen;
 
     const medplum = new MockClient();
 
@@ -159,10 +189,10 @@ describe('SmartAppLaunchLink', () => {
       fireEvent.click(screen.getByText('App Without Launch Identifier Systems'));
     });
 
-    await waitFor(() => expect(mockAssign).toHaveBeenCalled());
+    await waitFor(() => expect(mockOpen).toHaveBeenCalled());
 
     // Extract the launch ID and verify the SmartAppLaunch resource has no identifier
-    const url = mockAssign.mock.calls[0][0];
+    const url = mockOpen.mock.calls[0][0];
     const launchId = new URL(url).searchParams.get('launch');
     expect(launchId).toBeDefined();
 
@@ -172,8 +202,8 @@ describe('SmartAppLaunchLink', () => {
   });
 
   test('Does not include identifier in SmartAppLaunch when identifier not found on patient', async () => {
-    const mockAssign = jest.fn();
-    locationUtils.assign = mockAssign;
+    const mockOpen = vi.fn();
+    window.open = mockOpen;
 
     const medplum = new MockClient();
 
@@ -216,10 +246,10 @@ describe('SmartAppLaunchLink', () => {
       fireEvent.click(screen.getByText('App With Missing Identifier'));
     });
 
-    await waitFor(() => expect(mockAssign).toHaveBeenCalled());
+    await waitFor(() => expect(mockOpen).toHaveBeenCalled());
 
     // Extract the launch ID and verify the SmartAppLaunch resource has no identifier
-    const url = mockAssign.mock.calls[0][0];
+    const url = mockOpen.mock.calls[0][0];
     const launchId = new URL(url).searchParams.get('launch');
     expect(launchId).toBeDefined();
 
@@ -229,8 +259,8 @@ describe('SmartAppLaunchLink', () => {
   });
 
   test('Includes encounter identifier in SmartAppLaunch when launchIdentifierSystems includes Encounter', async () => {
-    const mockAssign = jest.fn();
-    locationUtils.assign = mockAssign;
+    const mockOpen = vi.fn();
+    window.open = mockOpen;
 
     const medplum = new MockClient();
 
@@ -280,9 +310,9 @@ describe('SmartAppLaunchLink', () => {
       fireEvent.click(screen.getByText('App With Encounter Identifier'));
     });
 
-    await waitFor(() => expect(mockAssign).toHaveBeenCalled());
+    await waitFor(() => expect(mockOpen).toHaveBeenCalled());
 
-    const url = mockAssign.mock.calls[0][0];
+    const url = mockOpen.mock.calls[0][0];
     const launchId = new URL(url).searchParams.get('launch');
     expect(launchId).toBeDefined();
 
@@ -295,8 +325,8 @@ describe('SmartAppLaunchLink', () => {
   });
 
   test('Includes both patient and encounter identifiers when both are configured', async () => {
-    const mockAssign = jest.fn();
-    locationUtils.assign = mockAssign;
+    const mockOpen = vi.fn();
+    window.open = mockOpen;
 
     const medplum = new MockClient();
 
@@ -361,9 +391,9 @@ describe('SmartAppLaunchLink', () => {
       fireEvent.click(screen.getByText('App With Both Identifiers'));
     });
 
-    await waitFor(() => expect(mockAssign).toHaveBeenCalled());
+    await waitFor(() => expect(mockOpen).toHaveBeenCalled());
 
-    const url = mockAssign.mock.calls[0][0];
+    const url = mockOpen.mock.calls[0][0];
     const launchId = new URL(url).searchParams.get('launch');
     expect(launchId).toBeDefined();
 

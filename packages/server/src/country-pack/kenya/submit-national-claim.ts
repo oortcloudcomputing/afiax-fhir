@@ -53,7 +53,7 @@ function rewriteReference<T extends Reference | undefined>(reference: T, referen
   return {
     ...reference,
     reference: fullUrl,
-  } as T;
+  };
 }
 
 function ensureClaimReadiness(claim: WithId<Claim>): void {

@@ -3,26 +3,24 @@
 import { SendEmailCommand, SESv2Client } from '@aws-sdk/client-sesv2';
 import type { WithId } from '@medplum/core';
 import { createReference, LOINC } from '@medplum/core';
-import type { ClientApplication, DomainConfiguration, Project } from '@medplum/fhirtypes';
+import type { ClientApplication, DomainConfiguration, Project, SmartAppLaunch } from '@medplum/fhirtypes';
+import type { AwsClientStub } from 'aws-sdk-client-mock';
+import { mockClient } from 'aws-sdk-client-mock';
 import { randomUUID } from 'crypto';
 import express from 'express';
-import { pwnedPassword } from 'hibp';
 import { simpleParser } from 'mailparser';
-import fetch from 'node-fetch';
 import request from 'supertest';
+import { vi } from 'vitest';
 import { inviteUser } from '../admin/invite';
 import { initApp, shutdownApp } from '../app';
 import { loadTestConfig } from '../config/loader';
 import type { Repository } from '../fhir/repo';
 import { getGlobalSystemRepo, getProjectSystemRepo } from '../fhir/repo';
-import { createTestProject, setupPwnedPasswordMock, setupRecaptchaMock, withTestContext } from '../test.setup';
+import { createTestProject, setupRecaptchaMock, withTestContext } from '../test.setup';
 import { registerNew } from './register';
 import { setPassword } from './setpassword';
 
-jest.mock('@aws-sdk/client-sesv2');
-jest.mock('hibp');
-jest.mock('node-fetch');
-
+const fetchMock = vi.spyOn(globalThis, 'fetch');
 const app = express();
 const email = randomUUID() + '@example.com';
 const password = randomUUID();
@@ -30,10 +28,16 @@ let project: WithId<Project>;
 let repo: Repository;
 let client: WithId<ClientApplication>;
 let corsClient: WithId<ClientApplication>;
+let mockSESv2Client: AwsClientStub<SESv2Client>;
 
 describe('Login', () => {
   beforeAll(async () => {
+    mockSESv2Client = mockClient(SESv2Client);
+    mockSESv2Client.on(SendEmailCommand).resolves({ MessageId: 'ID_TEST_123' });
+
     const config = await loadTestConfig();
+    const systemRepo = getGlobalSystemRepo();
+
     await withTestContext(async () => {
       config.emailProvider = 'awsses';
       await initApp(app, config);
@@ -63,21 +67,21 @@ describe('Login', () => {
       });
 
       // Set the test user password
-      await setPassword(user, password);
+      await setPassword(systemRepo, user, password);
     });
   });
 
   afterAll(async () => {
+    mockSESv2Client.restore();
     await shutdownApp();
   });
 
   beforeEach(() => {
-    (SESv2Client as unknown as jest.Mock).mockClear();
-    (SendEmailCommand as unknown as jest.Mock).mockClear();
-    (fetch as unknown as jest.Mock).mockClear();
-    (pwnedPassword as unknown as jest.Mock).mockClear();
-    setupPwnedPasswordMock(pwnedPassword as unknown as jest.Mock, 0);
-    setupRecaptchaMock(fetch as unknown as jest.Mock, true);
+    mockSESv2Client.reset();
+    mockSESv2Client.on(SendEmailCommand).resolves({ MessageId: 'ID_TEST_123' });
+
+    fetchMock.mockClear();
+    setupRecaptchaMock(true);
   });
 
   test('Invalid client UUID', async () => {
@@ -87,7 +91,7 @@ describe('Login', () => {
       password,
       scope: 'openid',
     });
-    expect(res.status).toBe(404);
+    expect(res).toHaveStatus(404);
   });
 
   test('Invalid client ID', async () => {
@@ -97,7 +101,7 @@ describe('Login', () => {
       password,
       scope: 'openid',
     });
-    expect(res.status).toBe(404);
+    expect(res).toHaveStatus(404);
     expect(res.body.issue).toBeDefined();
     expect(res.body.issue[0].details.text).toBe('Not found');
   });
@@ -108,7 +112,7 @@ describe('Login', () => {
       password,
       scope: 'openid',
     });
-    expect(res.status).toBe(400);
+    expect(res).toHaveStatus(400);
     expect(res.body.issue).toBeDefined();
     expect(res.body.issue[0].details.text).toBe('Valid email address is required');
   });
@@ -119,7 +123,7 @@ describe('Login', () => {
       password,
       scope: 'openid',
     });
-    expect(res.status).toBe(400);
+    expect(res).toHaveStatus(400);
     expect(res.body.issue).toBeDefined();
     expect(res.body.issue[0].details.text).toBe('Valid email address is required');
   });
@@ -130,9 +134,35 @@ describe('Login', () => {
       password: '',
       scope: 'openid',
     });
-    expect(res.status).toBe(400);
+    expect(res).toHaveStatus(400);
     expect(res.body.issue).toBeDefined();
-    expect(res.body.issue[0].details.text).toBe('Invalid password, must be at least 8 characters');
+    expect(res.body.issue[0].details.text).toBe('Password must be at least 8 characters');
+  });
+
+  test('Email array', async () => {
+    const res = await request(app)
+      .post('/auth/login')
+      .type('json')
+      .send({
+        email: [email],
+        password,
+        scope: 'openid',
+      });
+    expect(res).toHaveStatus(400);
+    expect(res.body.issue[0].details.text).toBe('Valid email address is required');
+  });
+
+  test('Password array', async () => {
+    const res = await request(app)
+      .post('/auth/login')
+      .type('json')
+      .send({
+        email,
+        password: [password],
+        scope: 'openid',
+      });
+    expect(res).toHaveStatus(400);
+    expect(res.body.issue[0].details.text).toBe('Password must be a string');
   });
 
   test('Wrong password', async () => {
@@ -141,7 +171,7 @@ describe('Login', () => {
       password: 'wrong-password',
       scope: 'openid',
     });
-    expect(res.status).toBe(400);
+    expect(res).toHaveStatus(400);
     expect(res.body.issue).toBeDefined();
     expect(res.body.issue[0].details.text).toBe('Email or password is invalid');
   });
@@ -154,8 +184,51 @@ describe('Login', () => {
       password: 'medplum_admin',
       scope: 'openid',
     });
-    expect(res.status).toBe(400);
+    expect(res).toHaveStatus(400);
     expect(res.body.issue[0].details.text).toBe('Invalid projectId');
+  });
+
+  test('Malformed launch', async () => {
+    const res = await request(app).post('/auth/login').type('json').send({
+      clientId: client.id,
+      launch: 'x',
+      email,
+      password,
+      scope: 'openid',
+    });
+    expect(res).toHaveStatus(400);
+    expect(res.body.issue[0].details.text).toBe('Invalid launch');
+  });
+
+  test('Launch not found', async () => {
+    const res = await request(app).post('/auth/login').type('json').send({
+      clientId: client.id,
+      launch: randomUUID(),
+      email,
+      password,
+      scope: 'openid',
+    });
+    expect(res).toHaveStatus(400);
+    expect(res.body.issue[0].details.text).toBe('Invalid launch');
+  });
+
+  test('Deleted launch', async () => {
+    const projectRepo = repo.getSystemRepo();
+    const launch = await projectRepo.createResource<SmartAppLaunch>({
+      resourceType: 'SmartAppLaunch',
+      meta: { project: project.id },
+    });
+    await projectRepo.deleteResource('SmartAppLaunch', launch.id);
+
+    const res = await request(app).post('/auth/login').type('json').send({
+      clientId: client.id,
+      launch: launch.id,
+      email,
+      password,
+      scope: 'openid',
+    });
+    expect(res).toHaveStatus(400);
+    expect(res.body.issue[0].details.text).toBe('Invalid launch');
   });
 
   test('Success with custom client', async () => {
@@ -165,8 +238,17 @@ describe('Login', () => {
       password,
       scope: 'openid',
     });
-    expect(res.status).toBe(200);
+    expect(res).toHaveStatus(200);
     expect(res.body.code).toBeDefined();
+  });
+
+  test('Invalid redirect URI type', async () => {
+    const res = await request(app)
+      .post('/auth/login')
+      .type('json')
+      .send({ clientId: client.id, email, password, scope: 'openid', redirectUri: { foo: 'bar' } });
+    expect(res).toHaveStatus(400);
+    expect(res.body.issue[0].details.text).toBe('Invalid redirectUri');
   });
 
   test('Success default client', async () => {
@@ -175,7 +257,7 @@ describe('Login', () => {
       password,
       scope: 'openid',
     });
-    expect(res.status).toBe(200);
+    expect(res).toHaveStatus(200);
     expect(res.body.code).toBeDefined();
   });
 
@@ -186,7 +268,7 @@ describe('Login', () => {
       scope: 'openid',
       projectId: 'new',
     });
-    expect(res.status).toBe(200);
+    expect(res).toHaveStatus(200);
     expect(res.body.login).toBeDefined();
     expect(res.body.code).not.toBeDefined();
   });
@@ -223,7 +305,7 @@ describe('Login', () => {
         ],
       });
 
-    expect(resX.status).toBe(201);
+    expect(resX).toHaveStatus(201);
 
     // Invite a new member
     const res2 = await request(app)
@@ -236,13 +318,13 @@ describe('Login', () => {
         email: memberEmail,
       });
 
-    expect(res2.status).toBe(200);
-    expect(SESv2Client).toHaveBeenCalledTimes(1);
-    expect(SendEmailCommand).toHaveBeenCalledTimes(1);
+    expect(res2).toHaveStatus(200);
+    expect(mockSESv2Client.send.callCount).toBe(1);
+    expect(mockSESv2Client.commandCalls(SendEmailCommand)).toHaveLength(1);
 
     // Parse the email for the "set password" link
-    const args = (SendEmailCommand as unknown as jest.Mock).mock.calls[0][0];
-    const parsed = await simpleParser(args.Content.Raw.Data);
+    const args = mockSESv2Client.commandCalls(SendEmailCommand)[0].args[0].input;
+    const parsed = await simpleParser(args.Content?.Raw?.Data as Buffer);
     const content = parsed.text as string;
     const url = /(https?:\/\/\S+\/setpassword\/\S+)/.exec(content)?.[0] as string;
     const paths = url.split('/');
@@ -253,7 +335,7 @@ describe('Login', () => {
     const res4 = await request(app)
       .get('/admin/projects/' + project.id + '/members/' + res2.body.id)
       .set('Authorization', 'Bearer ' + accessToken);
-    expect(res4.status).toBe(200);
+    expect(res4).toHaveStatus(200);
 
     // Set the new member's access policy
     const res5 = await request(app)
@@ -264,7 +346,7 @@ describe('Login', () => {
         ...res4.body,
         accessPolicy: createReference(resX.body),
       });
-    expect(res5.status).toBe(200);
+    expect(res5).toHaveStatus(200);
 
     // Get the project details
     // Make sure the access policy is set
@@ -272,7 +354,7 @@ describe('Login', () => {
     const res6 = await request(app)
       .get('/admin/projects/' + project.id + '/members/' + res2.body.id)
       .set('Authorization', 'Bearer ' + accessToken);
-    expect(res6.status).toBe(200);
+    expect(res6).toHaveStatus(200);
     expect(res6.body.accessPolicy).toBeDefined();
 
     // Now try to login as the new member
@@ -282,17 +364,17 @@ describe('Login', () => {
       secret,
       password: 'my-new-password',
     });
-    expect(res7.status).toBe(200);
+    expect(res7).toHaveStatus(200);
 
     // Then login
     const res8 = await request(app).post('/auth/login').type('json').send({
       email: memberEmail,
       password: 'my-new-password',
-      scope: 'openid offline',
+      scope: 'openid offline_access',
       codeChallenge: 'xyz',
       codeChallengeMethod: 'plain',
     });
-    expect(res8.status).toBe(200);
+    expect(res8).toHaveStatus(200);
     expect(res8.body.code).toBeDefined();
 
     // Then get access token
@@ -301,9 +383,9 @@ describe('Login', () => {
       code: res8.body.code,
       code_verifier: 'xyz',
     });
-    expect(res9.status).toBe(200);
+    expect(res9).toHaveStatus(200);
     expect(res9.body.token_type).toBe('Bearer');
-    expect(res9.body.scope).toBe('openid offline');
+    expect(res9.body.scope).toBe('openid offline_access');
     expect(res9.body.expires_in).toBe(3600);
     expect(res9.body.id_token).toBeDefined();
     expect(res9.body.access_token).toBeDefined();
@@ -324,7 +406,7 @@ describe('Login', () => {
           },
         ],
       });
-    expect(res10.status).toBe(201);
+    expect(res10).toHaveStatus(201);
 
     // Should not be able to create an observation
     const res11 = await request(app)
@@ -344,7 +426,7 @@ describe('Login', () => {
         },
         subject: createReference(res10.body),
       });
-    expect(res11.status).toBe(403);
+    expect(res11).toHaveStatus(403);
   });
 
   test('Require Google auth', async () => {
@@ -353,7 +435,7 @@ describe('Login', () => {
 
     // Register and create a project
     await withTestContext(async () => {
-      const { project } = await registerNew({
+      const { project: newProject } = await registerNew({
         firstName: 'Google',
         lastName: 'Google',
         projectName: 'Require Google Auth',
@@ -362,9 +444,9 @@ describe('Login', () => {
       });
 
       // As a super admin, update the project to require Google auth
-      const systemRepo = getProjectSystemRepo(project);
+      const systemRepo = await getProjectSystemRepo(newProject);
       await systemRepo.updateResource({
-        ...project,
+        ...newProject,
         features: ['google-auth-required'],
       });
     });
@@ -374,9 +456,9 @@ describe('Login', () => {
     const res8 = await request(app).post('/auth/login').type('json').send({
       email,
       password,
-      scope: 'openid offline',
+      scope: 'openid offline_access',
     });
-    expect(res8.status).toBe(400);
+    expect(res8).toHaveStatus(400);
     expect(res8.body).toMatchObject({
       resourceType: 'OperationOutcome',
       issue: [
@@ -417,11 +499,11 @@ describe('Login', () => {
     const res1 = await request(app).post('/auth/login').type('json').send({
       email,
       password,
-      scope: 'openid offline',
+      scope: 'openid offline_access',
       codeChallenge: 'xyz',
       codeChallengeMethod: 'plain',
     });
-    expect(res1.status).toBe(200);
+    expect(res1).toHaveStatus(200);
     expect(res1.body.code).toBeUndefined();
     expect(res1.body.memberships).toHaveLength(2);
 
@@ -431,11 +513,11 @@ describe('Login', () => {
       resourceType: 'Practitioner',
       email,
       password,
-      scope: 'openid offline',
+      scope: 'openid offline_access',
       codeChallenge: 'xyz',
       codeChallengeMethod: 'plain',
     });
-    expect(res2.status).toBe(200);
+    expect(res2).toHaveStatus(200);
     expect(res2.body.code).toBeDefined();
 
     // Try to login as a Patient
@@ -444,12 +526,74 @@ describe('Login', () => {
       resourceType: 'Patient',
       email,
       password,
-      scope: 'openid offline',
+      scope: 'openid offline_access',
       codeChallenge: 'xyz',
       codeChallengeMethod: 'plain',
     });
-    expect(res3.status).toBe(200);
+    expect(res3).toHaveStatus(200);
     expect(res3.body.code).toBeDefined();
+  });
+
+  test('External auth', async () => {
+    const domain = randomUUID() + '.example.com';
+    const externalEmail = `alice@${domain}`;
+    const externalPassword = 'password!@#';
+
+    // Register with a password before the domain is configured for external auth
+    await withTestContext(() =>
+      registerNew({
+        firstName: 'Alice',
+        lastName: 'Smith',
+        projectName: 'External Auth Project',
+        email: externalEmail,
+        password: externalPassword,
+      })
+    );
+
+    const res1 = await request(app).post('/auth/login').type('json').send({
+      email: externalEmail,
+      password: externalPassword,
+      scope: 'openid',
+    });
+    expect(res1).toHaveStatus(200);
+    expect(res1.body.code).toBeDefined();
+
+    // Create a domain with external auth
+    await withTestContext(() =>
+      getGlobalSystemRepo().createResource<DomainConfiguration>({
+        resourceType: 'DomainConfiguration',
+        domain,
+        identityProvider: {
+          authorizeUrl: 'https://example.com/oauth2/authorize',
+          tokenUrl: 'https://example.com/oauth2/token',
+          userInfoUrl: 'https://example.com/oauth2/userinfo',
+          clientId: '123',
+          clientSecret: '456',
+        },
+      })
+    );
+
+    // The existing password can no longer be used
+    const res2 = await request(app).post('/auth/login').type('json').send({
+      email: externalEmail,
+      password: externalPassword,
+      scope: 'openid',
+    });
+    expect(res2).toHaveStatus(400);
+    expect(res2.body.issue[0].details.text).toBe(
+      'Sign in with your organization account'
+    );
+    expect(res2.body.login).toBeUndefined();
+    expect(res2.body.code).toBeUndefined();
+
+    // A wrong password gets the same response, so it cannot be used to test guesses
+    const res3 = await request(app).post('/auth/login').type('json').send({
+      email: externalEmail,
+      password: 'wrong-password',
+      scope: 'openid',
+    });
+    expect(res3).toHaveStatus(400);
+    expect(res3.body.issue).toStrictEqual(res2.body.issue);
   });
 
   test('Case insensitive email', async () => {
@@ -473,11 +617,11 @@ describe('Login', () => {
     const res1 = await request(app).post('/auth/login').type('json').send({
       email,
       password,
-      scope: 'openid offline',
+      scope: 'openid offline_access',
       codeChallenge: 'xyz',
       codeChallengeMethod: 'plain',
     });
-    expect(res1.status).toBe(200);
+    expect(res1).toHaveStatus(200);
     expect(res1.body.code).toBeDefined();
 
     // Try to login with mixed case email
@@ -485,11 +629,11 @@ describe('Login', () => {
     const res2 = await request(app).post('/auth/login').type('json').send({
       email: email.toLowerCase(),
       password,
-      scope: 'openid offline',
+      scope: 'openid offline_access',
       codeChallenge: 'xyz',
       codeChallengeMethod: 'plain',
     });
-    expect(res2.status).toBe(200);
+    expect(res2).toHaveStatus(200);
     expect(res2.body.code).toBeDefined();
   });
 
@@ -502,7 +646,7 @@ describe('Login', () => {
       scope: 'openid',
       projectId: otherTestProject.project.id,
     });
-    expect(res.status).toBe(400);
+    expect(res).toHaveStatus(400);
     expect(res.body.login).toBeUndefined();
     expect(res.body.code).toBeUndefined();
     expect(res.body.memberships).toBeUndefined();
@@ -532,16 +676,41 @@ describe('Login', () => {
     const res = await request(app).post('/auth/login').type('json').send({
       email,
       password,
-      scope: 'openid offline',
+      scope: 'openid offline_access',
       codeChallenge: 'xyz',
       codeChallengeMethod: 'plain',
       projectId: project.id,
     });
-    expect(res.status).toBe(400);
+    expect(res).toHaveStatus(400);
     expect(res.body.login).toBeUndefined();
     expect(res.body.code).toBeUndefined();
     expect(res.body.memberships).toBeUndefined();
-    expect(res.body.issue[0].details.text).toBe('Profile not active');
+    expect(res.body.issue[0].details.text).toBe('User not found');
+  });
+
+  test('Inactive project', async () => {
+    const email = `inactive-project-${randomUUID()}@example.com`;
+    const password = 'password!@#';
+    const { project: inactiveProject } = await createTestProject();
+    const { project: activeProject } = await createTestProject();
+    await withTestContext(async () => {
+      for (const p of [inactiveProject, activeProject]) {
+        await inviteUser({ project: p, resourceType: 'Practitioner', firstName: 'T', lastName: 'U', email, password });
+      }
+    });
+    await getGlobalSystemRepo().updateResource({ ...inactiveProject, active: false });
+
+    // The inactive project is hidden, so the remaining one is chosen without prompting
+    const res1 = await request(app).post('/auth/login').type('json').send({ email, password, scope: 'openid' });
+    expect(res1).toHaveStatus(200);
+    expect(res1.body.code).toBeDefined();
+
+    const res2 = await request(app)
+      .post('/auth/login')
+      .type('json')
+      .send({ email, password, scope: 'openid', projectId: inactiveProject.id });
+    expect(res2).toHaveStatus(400);
+    expect(res2.body.issue[0].details.text).toBe('Project not active');
   });
 
   test('Success with no origin', async () => {
@@ -551,7 +720,7 @@ describe('Login', () => {
       password,
       scope: 'openid',
     });
-    expect(res.status).toBe(200);
+    expect(res).toHaveStatus(200);
     expect(res.body.code).toBeDefined();
   });
 
@@ -562,7 +731,7 @@ describe('Login', () => {
       password,
       scope: 'openid',
     });
-    expect(res.status).toBe(200);
+    expect(res).toHaveStatus(200);
     expect(res.body.code).toBeDefined();
   });
 
@@ -573,7 +742,7 @@ describe('Login', () => {
       password,
       scope: 'openid',
     });
-    expect(res.status).toBe(400);
+    expect(res).toHaveStatus(400);
     expect(res.body.issue[0].details.text).toBe('Invalid origin');
   });
 
@@ -599,7 +768,7 @@ describe('Login', () => {
         lastName: 'External',
         email: externalEmail,
       });
-      await setPassword(user, password);
+      await setPassword(getGlobalSystemRepo(), user, password);
     });
 
     const res = await request(app).post('/auth/login').type('json').send({

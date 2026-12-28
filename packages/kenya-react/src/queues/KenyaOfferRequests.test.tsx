@@ -7,6 +7,8 @@ import { act, fireEvent, renderWithMedplum, screen, waitFor } from '../test-util
 import { KenyaOfferRequests } from './KenyaOfferRequests';
 import type { OfferRequestView } from './offer-requests';
 import { NetworkTaskCodeSystem, offerCard, sortOfferCards } from './offer-requests';
+import type { Mock } from 'vitest';
+import { vi } from 'vitest';
 
 const minutes = (n: number): string => new Date(Date.now() + n * 60_000).toISOString();
 
@@ -58,10 +60,10 @@ function reply(status: number, body: unknown): Response {
 }
 const ok = (body: unknown = { status: 'ok' }): Response => reply(200, body);
 
-async function show(tasks: Task[], fetchFn: jest.Mock): Promise<{ unmount: () => void; medplum: MockClient }> {
+async function show(tasks: Task[], fetchFn: Mock): Promise<{ unmount: () => void; medplum: MockClient }> {
   const medplum = new MockClient();
-  jest.spyOn(medplum, 'searchResources').mockResolvedValue(tasks as never);
-  jest.spyOn(medplum, 'getAccessToken').mockReturnValue('chemist-token');
+  vi.spyOn(medplum, 'searchResources').mockResolvedValue(tasks as never);
+  vi.spyOn(medplum, 'getAccessToken').mockReturnValue('chemist-token');
   let unmount = (): void => undefined;
   await act(async () => {
     unmount = renderWithMedplum(
@@ -103,10 +105,10 @@ describe('KenyaOfferRequests', () => {
   });
 
   test('shows a new request without the patient, and sends an offer', async () => {
-    const fetchFn = jest.fn().mockResolvedValue(ok({ status: 'received' }));
+    const fetchFn = vi.fn().mockResolvedValue(ok({ status: 'received' }));
     const { unmount, medplum } = await show([offerTask('o1')], fetchFn);
     expect(medplum.searchResources).toHaveBeenCalledWith('Task', expect.any(URLSearchParams), { cache: 'no-cache' });
-    const params = (medplum.searchResources as jest.Mock).mock.calls[0][1] as URLSearchParams;
+    const params = (medplum.searchResources as Mock).mock.calls[0][1] as URLSearchParams;
     expect(params.get('code')).toBe(`${NetworkTaskCodeSystem}|offer`);
 
     expect(screen.getByText('Woman, 36 · 1.2 km away')).toBeInTheDocument();
@@ -129,7 +131,7 @@ describe('KenyaOfferRequests', () => {
   });
 
   test('declines with a reason', async () => {
-    const fetchFn = jest.fn().mockResolvedValue(ok({ status: 'rejected' }));
+    const fetchFn = vi.fn().mockResolvedValue(ok({ status: 'rejected' }));
     const { unmount } = await show([offerTask('o1')], fetchFn);
     fireEvent.click(screen.getByRole('button', { name: "Can't fill it" }));
     fireEvent.change(screen.getByLabelText(/Why not/), { target: { value: 'Out of stock' } });
@@ -144,7 +146,7 @@ describe('KenyaOfferRequests', () => {
   });
 
   test("shows the services' reason when an answer is refused", async () => {
-    const fetchFn = jest
+    const fetchFn = vi
       .fn()
       .mockResolvedValue(reply(409, { message: 'The patient is no longer waiting for offers on this prescription' }));
     const { unmount } = await show([offerTask('o1')], fetchFn);
@@ -159,7 +161,7 @@ describe('KenyaOfferRequests', () => {
   });
 
   test('gives the chosen chemist the patient, then marks it ready and handed over', async () => {
-    const fetchFn = jest.fn().mockResolvedValue(ok());
+    const fetchFn = vi.fn().mockResolvedValue(ok());
     const { unmount } = await show([chosenTask('accepted')], fetchFn);
     expect(screen.getByText('Wanjiru Kamau')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '+254711000111' })).toHaveAttribute('href', 'tel:+254711000111');
@@ -191,7 +193,7 @@ describe('KenyaOfferRequests', () => {
   });
 
   test('shows the time limit, and lets the chosen chemist give it up with a reason', async () => {
-    const fetchFn = jest.fn().mockResolvedValue(ok({ status: 'cancelled' }));
+    const fetchFn = vi.fn().mockResolvedValue(ok({ status: 'cancelled' }));
     const task = chosenTask('accepted');
     const { unmount } = await show([{ ...task, executionPeriod: { end: minutes(135) } }], fetchFn);
     expect(
@@ -213,7 +215,7 @@ describe('KenyaOfferRequests', () => {
   test('says by when the patient must collect', async () => {
     const { unmount } = await show(
       [{ ...chosenTask('in-progress'), executionPeriod: { end: minutes(3 * 24 * 60) } }],
-      jest.fn().mockResolvedValue(ok([]))
+      vi.fn().mockResolvedValue(ok([]))
     );
     expect(screen.getByText(/^The patient has until .* to collect it\.$/)).toBeInTheDocument();
     unmount();
@@ -227,21 +229,21 @@ describe('KenyaOfferRequests', () => {
           statusReason: { text: 'Not collected in time: the prescription was released' },
         }),
       ],
-      jest.fn().mockResolvedValue(ok([]))
+      vi.fn().mockResolvedValue(ok([]))
     );
     expect(screen.getByText('Not collected in time: the prescription was released')).toBeInTheDocument();
     unmount();
   });
 
   test("shows the chemist's own reviews, and reports one", async () => {
-    const fetchFn = jest.fn((url: string) =>
+    const fetchFn = vi.fn((url: string) =>
       Promise.resolve(
         url.endsWith('/reviews')
           ? reply(200, [{ id: 'r1', stars: 1, text: 'They overcharged me', at: '2026-11-20T09:00:00Z' }])
           : ok({ hidden: false })
       )
     );
-    const { unmount } = await show([chosenTask('completed')], fetchFn as unknown as jest.Mock);
+    const { unmount } = await show([chosenTask('completed')], fetchFn);
     expect(fetchFn).toHaveBeenCalledWith('https://services.test/erx/chemists/chem-1/reviews', expect.anything());
     expect(await screen.findByText('They overcharged me')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Report' }));
@@ -258,7 +260,7 @@ describe('KenyaOfferRequests', () => {
   });
 
   test('offers delivery too', async () => {
-    const fetchFn = jest.fn().mockResolvedValue(ok({ status: 'received' }));
+    const fetchFn = vi.fn().mockResolvedValue(ok({ status: 'received' }));
     const { unmount } = await show([offerTask('o1')], fetchFn);
     fireEvent.change(screen.getByLabelText(/Total price/), { target: { value: '590' } });
     fireEvent.click(screen.getByLabelText('We can also deliver it'));
@@ -281,7 +283,7 @@ describe('KenyaOfferRequests', () => {
   };
 
   test('sends a chosen delivery out, with where to go', async () => {
-    const fetchFn = jest.fn().mockResolvedValue(ok({ status: 'in-progress' }));
+    const fetchFn = vi.fn().mockResolvedValue(ok({ status: 'in-progress' }));
     const task = chosenTask('accepted');
     const { unmount } = await show([{ ...task, input: [...(task.input ?? []), delivery] }], fetchFn);
     expect(screen.getByText('Chosen: prepare it for delivery')).toBeInTheDocument();
@@ -304,18 +306,18 @@ describe('KenyaOfferRequests', () => {
 
   test('on the way: shares the phone position, and completes with the patient’s code', async () => {
     let report: ((p: { coords: { latitude: number; longitude: number } }) => void) | undefined;
-    const clearWatch = jest.fn();
+    const clearWatch = vi.fn();
     Object.defineProperty(globalThis.navigator, 'geolocation', {
       configurable: true,
       value: {
-        watchPosition: jest.fn((ok) => {
+        watchPosition: vi.fn((ok) => {
           report = ok;
           return 7;
         }),
         clearWatch,
       },
     });
-    const fetchFn = jest.fn().mockResolvedValue(ok({ status: 'completed' }));
+    const fetchFn = vi.fn().mockResolvedValue(ok({ status: 'completed' }));
     const task = chosenTask('in-progress');
     const { unmount } = await show([{ ...task, input: [...(task.input ?? []), delivery] }], fetchFn);
     expect(screen.getByText('Out for delivery')).toBeInTheDocument();
@@ -351,7 +353,7 @@ describe('KenyaOfferRequests', () => {
   test('says when there is nothing to answer, and lists what closed', async () => {
     const { unmount } = await show(
       [offerTask('old', { status: 'cancelled', statusReason: { text: 'The patient chose another chemist' } })],
-      jest.fn().mockResolvedValue(ok([]))
+      vi.fn().mockResolvedValue(ok([]))
     );
     expect(screen.getByText(/No open requests/)).toBeInTheDocument();
     expect(screen.getByText('The patient chose another chemist')).toBeInTheDocument();

@@ -34,7 +34,7 @@ import {
   KenyaHealthProductSystem,
   normalizeErrorString,
 } from '@medplum/core';
-import type { HumanName, MedicationRequest, Parameters, ParametersParameter, Patient } from '@medplum/fhirtypes';
+import type { MedicationRequest, Parameters, ParametersParameter, Patient } from '@medplum/fhirtypes';
 import { useMedplum } from '@medplum/react';
 import type { JSX } from 'react';
 import { useCallback, useEffect, useState } from 'react';
@@ -242,7 +242,7 @@ export function KenyaPharmacyDispense(props: KenyaPharmacyDispenseProps): JSX.El
     const now = new Date().toISOString();
     const pharmacy = medplum.getActiveLogin()?.project?.display ?? 'Pharmacy';
     const profile = medplum.getProfile();
-    const dispensedBy = profile && 'name' in profile ? formatHumanName(profile.name?.[0] as HumanName) : undefined;
+    const dispensedBy = profile && 'name' in profile ? formatHumanName(profile.name?.[0]) : undefined;
     try {
       // One at a time: the first refusal stops the rest
       for (const line of ready) {

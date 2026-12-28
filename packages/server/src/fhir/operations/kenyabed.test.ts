@@ -55,7 +55,7 @@ describe('Bed board: $kenya-bed (ADR-018 §C)', () => {
       project: { name: 'Kenya beds', setting: [{ name: 'countryPack', valueString: 'kenya' }] },
     });
     accessToken = result.accessToken;
-    project = result.project as Project & { id: string };
+    project = result.project;
     icu = await create(buildKenyaWard('ICU', 'icu'));
     ward = await create(buildKenyaWard('Female medical', 'general'));
   });
@@ -157,7 +157,7 @@ describe('Bed board: $kenya-bed (ADR-018 §C)', () => {
       name: `Kenya ${role}`,
       resource: [{ resourceType: 'Location' }, { resourceType: 'Encounter' }, { resourceType: 'Patient' }],
     };
-    const user = await addTestUser(project, policy);
+    const user = await addTestUser(project, { accessPolicy: policy });
     // addTestUser replaces meta, so tag the policy with the role afterwards, as the seeded roles are
     const ref = user.membership.accessPolicy?.reference as string;
     const saved: AccessPolicy = (await fhir('get', ref)).body;

@@ -763,13 +763,10 @@ export function getHumanName(
 ): HumanName | undefined {
   const patientName: HumanName = {};
 
-  const givenName = [];
-  if (answers[`${prefix}first-name`]?.valueString) {
-    givenName.push(answers[`${prefix}first-name`].valueString as string);
-  }
-  if (answers[`${prefix}middle-name`]?.valueString) {
-    givenName.push(answers[`${prefix}middle-name`].valueString as string);
-  }
+  const givenName = [
+    answers[`${prefix}first-name`]?.valueString,
+    answers[`${prefix}middle-name`]?.valueString,
+  ].filter((name): name is string => Boolean(name));
 
   if (givenName.length > 0) {
     patientName.given = givenName;

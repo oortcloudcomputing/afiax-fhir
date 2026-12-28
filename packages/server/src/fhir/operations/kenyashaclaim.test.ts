@@ -26,25 +26,27 @@ import {
 import { addTestUser, withTestContext } from '../../test.setup';
 import { getProjectSystemRepo } from '../repo';
 import { KenyaShaVisitExtension } from './kenyashavisit';
+import type { Mock } from 'vitest';
+import { vi } from 'vitest';
 
-jest.mock('../../country-pack/kenya/afyalink', () => ({
-  ...jest.requireActual('../../country-pack/kenya/afyalink'),
-  getKenyaAfyaLinkCredentials: jest.fn(),
+vi.mock('../../country-pack/kenya/afyalink', async () => ({
+  ...(await vi.importActual('../../country-pack/kenya/afyalink')),
+  getKenyaAfyaLinkCredentials: vi.fn(),
 }));
 
-jest.mock('../../country-pack/kenya/hie-claims', () => ({
-  ...jest.requireActual('../../country-pack/kenya/hie-claims'),
-  addKenyaHieClaimLine: jest.fn(),
-  addKenyaHieClaimAttachment: jest.fn(),
-  previewKenyaHieClaim: jest.fn(),
-  sendKenyaHieDischargeOtp: jest.fn(),
-  submitKenyaHieClaim: jest.fn(),
-  finalizeKenyaHiePartialClaim: jest.fn(),
-  dischargeKenyaHiePatient: jest.fn(),
-  addKenyaHieClaimDiagnosis: jest.fn(),
-  resubmitKenyaHieClaim: jest.fn(),
-  editKenyaHieClaimLine: jest.fn(),
-  resendKenyaHieClaim: jest.fn(),
+vi.mock('../../country-pack/kenya/hie-claims', async () => ({
+  ...(await vi.importActual('../../country-pack/kenya/hie-claims')),
+  addKenyaHieClaimLine: vi.fn(),
+  addKenyaHieClaimAttachment: vi.fn(),
+  previewKenyaHieClaim: vi.fn(),
+  sendKenyaHieDischargeOtp: vi.fn(),
+  submitKenyaHieClaim: vi.fn(),
+  finalizeKenyaHiePartialClaim: vi.fn(),
+  dischargeKenyaHiePatient: vi.fn(),
+  addKenyaHieClaimDiagnosis: vi.fn(),
+  resubmitKenyaHieClaim: vi.fn(),
+  editKenyaHieClaimLine: vi.fn(),
+  resendKenyaHieClaim: vi.fn(),
 }));
 
 const app = express();
@@ -67,8 +69,8 @@ describe('Encounter SHA claim operation (Kenya)', () => {
   });
 
   const newEncounter = (extension?: Extension, classCode = 'AMB'): Promise<WithId<Encounter>> =>
-    withTestContext(() =>
-      getProjectSystemRepo(project).createResource<Encounter>({
+    withTestContext(async () =>
+      (await getProjectSystemRepo(project)).createResource<Encounter>({
         resourceType: 'Encounter',
         meta: { project: project.id },
         status: 'in-progress',
@@ -90,15 +92,15 @@ describe('Encounter SHA claim operation (Kenya)', () => {
         password: 'password!@#',
       })
     );
-    project = await withTestContext(() =>
-      getProjectSystemRepo(registered.project).updateResource<Project>({
+    project = await withTestContext(async () =>
+      (await getProjectSystemRepo(registered.project)).updateResource<Project>({
         ...registered.project,
         setting: [{ name: 'countryPack', valueString: 'kenya' }],
       })
     );
-    (getKenyaAfyaLinkCredentials as jest.Mock).mockReturnValue(credentials);
-    patient = await withTestContext(() =>
-      getProjectSystemRepo(project).createResource<Patient>({
+    (getKenyaAfyaLinkCredentials as Mock).mockReturnValue(credentials);
+    patient = await withTestContext(async () =>
+      (await getProjectSystemRepo(project)).createResource<Patient>({
         resourceType: 'Patient',
         meta: { project: project.id },
         name: [{ family: 'Otieno' }],
@@ -106,7 +108,7 @@ describe('Encounter SHA claim operation (Kenya)', () => {
       })
     );
     const clinician = await withTestContext(() =>
-      addTestUser(project, {
+      addTestUser(project, { accessPolicy: {
         resourceType: 'AccessPolicy',
         resource: [
           { resourceType: 'Encounter' },
@@ -115,7 +117,7 @@ describe('Encounter SHA claim operation (Kenya)', () => {
           { resourceType: 'Binary' },
           { resourceType: 'DocumentReference' },
         ],
-      })
+      } })
     );
     token = clinician.accessToken;
   });
@@ -142,7 +144,7 @@ describe('Encounter SHA claim operation (Kenya)', () => {
 
   test('bills a line with the consent token from the encounter', async () => {
     const encounter = await newEncounter(visitExtension('OUTPATIENT'));
-    (addKenyaHieClaimLine as jest.Mock).mockResolvedValueOnce({ id: 'line-1' });
+    (addKenyaHieClaimLine as Mock).mockResolvedValueOnce({ id: 'line-1' });
     const res = await call(encounter.id, [
       { name: 'action', valueCode: 'add-line' },
       { name: 'interventionCode', valueString: 'SHA-09-021' },
@@ -170,7 +172,7 @@ describe('Encounter SHA claim operation (Kenya)', () => {
       .send(Buffer.from('%PDF-1.4 invoice'));
     expect(upload.status).toBe(201);
     const binary = upload.body as WithId<Binary>;
-    (addKenyaHieClaimAttachment as jest.Mock).mockResolvedValueOnce({ id: 'att-1' });
+    (addKenyaHieClaimAttachment as Mock).mockResolvedValueOnce({ id: 'att-1' });
 
     const res = await call(encounter.id, [
       { name: 'action', valueCode: 'add-attachment' },
@@ -179,7 +181,7 @@ describe('Encounter SHA claim operation (Kenya)', () => {
       { name: 'attachment', valueReference: { reference: `Binary/${binary.id}` } },
     ]);
     expect(res.status).toBe(200);
-    const [, , interventionCode, file] = (addKenyaHieClaimAttachment as jest.Mock).mock.calls[0];
+    const [, , interventionCode, file] = (addKenyaHieClaimAttachment as Mock).mock.calls[0];
     expect(interventionCode).toBe('SHA-09-021');
     expect(file).toMatchObject({ documentType: 'INVOICE', filename: 'INVOICE.pdf', contentType: 'application/pdf' });
     expect(file.data.toString()).toBe('%PDF-1.4 invoice');
@@ -204,7 +206,7 @@ describe('Encounter SHA claim operation (Kenya)', () => {
 
   test('sends the discharge OTP to the patient by Client Registry ID', async () => {
     const encounter = await newEncounter(visitExtension('OUTPATIENT'));
-    (sendKenyaHieDischargeOtp as jest.Mock).mockResolvedValueOnce({ message: 'OTP sent' });
+    (sendKenyaHieDischargeOtp as Mock).mockResolvedValueOnce({ message: 'OTP sent' });
     const res = await call(encounter.id, [{ name: 'action', valueCode: 'send-discharge-otp' }]);
     expect(res.status).toBe(200);
     expect(sendKenyaHieDischargeOtp).toHaveBeenCalledWith(credentials, 'K5HLPJVDNV', CrId);
@@ -212,7 +214,7 @@ describe('Encounter SHA claim operation (Kenya)', () => {
 
   test('submits an outpatient claim, records it, then refuses billing', async () => {
     const encounter = await newEncounter(visitExtension('OUTPATIENT'));
-    (submitKenyaHieClaim as jest.Mock).mockResolvedValueOnce({
+    (submitKenyaHieClaim as Mock).mockResolvedValueOnce({
       id: 'claim-1',
       workflow_state: 'SUBMITTED',
       invoices: [{ invoice_number: 'OPD/1/23' }],
@@ -253,7 +255,7 @@ describe('Encounter SHA claim operation (Kenya)', () => {
       'The SHA claim for this encounter is already submitted; if SHA returned it, use resubmit.'
     );
 
-    (previewKenyaHieClaim as jest.Mock).mockResolvedValueOnce({ id: 'claim-1', workflow_state: 'SUBMITTED' });
+    (previewKenyaHieClaim as Mock).mockResolvedValueOnce({ id: 'claim-1', workflow_state: 'SUBMITTED' });
     const preview = await call(encounter.id, [{ name: 'action', valueCode: 'preview' }]);
     expect(preview.status).toBe(200);
     expect(JSON.parse(out(preview, 'result').valueString)).toMatchObject({ claimId: 'claim-1' });
@@ -261,7 +263,7 @@ describe('Encounter SHA claim operation (Kenya)', () => {
 
   test('a partial discharge can be finalised once', async () => {
     const encounter = await newEncounter(visitExtension('OUTPATIENT'));
-    (submitKenyaHieClaim as jest.Mock).mockResolvedValueOnce({ workflow_state: 'DISCHARGED' });
+    (submitKenyaHieClaim as Mock).mockResolvedValueOnce({ workflow_state: 'DISCHARGED' });
     const partial = await call(encounter.id, [
       { name: 'action', valueCode: 'submit' },
       { name: 'invoiceNumber', valueString: 'OPD/2' },
@@ -279,7 +281,7 @@ describe('Encounter SHA claim operation (Kenya)', () => {
     ]);
     expect(resubmit.status).toBe(400);
 
-    (finalizeKenyaHiePartialClaim as jest.Mock).mockResolvedValueOnce({ workflow_state: 'SUBMITTED' });
+    (finalizeKenyaHiePartialClaim as Mock).mockResolvedValueOnce({ workflow_state: 'SUBMITTED' });
     const final = await call(encounter.id, [{ name: 'action', valueCode: 'finalize' }]);
     expect(final.status).toBe(200);
     expect(finalizeKenyaHiePartialClaim).toHaveBeenCalledWith(credentials, 'K5HLPJVDNV');
@@ -306,7 +308,7 @@ describe('Encounter SHA claim operation (Kenya)', () => {
     expect(submit.status).toBe(400);
     expect(submit.body.issue[0].details.text).toBe('An inpatient claim is dispatched with discharge, not submit.');
 
-    (dischargeKenyaHiePatient as jest.Mock).mockResolvedValueOnce({ workflow_state: 'SUBMITTED' });
+    (dischargeKenyaHiePatient as Mock).mockResolvedValueOnce({ workflow_state: 'SUBMITTED' });
     const discharge = await call(inpatient.id, [
       { name: 'action', valueCode: 'discharge' },
       { name: 'invoiceNumber', valueString: 'IP/1' },
@@ -348,7 +350,7 @@ describe('Encounter SHA claim operation (Kenya)', () => {
     ]);
     expect(earlyEdit.status).toBe(400);
 
-    (resubmitKenyaHieClaim as jest.Mock).mockResolvedValueOnce({ status: 'DRAFT_RESUBMIT' });
+    (resubmitKenyaHieClaim as Mock).mockResolvedValueOnce({ status: 'DRAFT_RESUBMIT' });
     const reopened = await call(encounter.id, [{ name: 'action', valueCode: 'resubmit' }]);
     expect(reopened.status).toBe(200);
     expect(resubmitKenyaHieClaim).toHaveBeenCalledWith(credentials, 'K5HLPJVDNV');
@@ -362,7 +364,7 @@ describe('Encounter SHA claim operation (Kenya)', () => {
     expect(addLine.status).toBe(400);
     expect(addLine.body.issue[0].details.text).toContain('only adding attachments or diagnoses');
 
-    (addKenyaHieClaimDiagnosis as jest.Mock).mockResolvedValueOnce({ claim_diagnosis_id: 1 });
+    (addKenyaHieClaimDiagnosis as Mock).mockResolvedValueOnce({ claim_diagnosis_id: 1 });
     const diagnosis = await call(encounter.id, [
       { name: 'action', valueCode: 'add-diagnosis' },
       { name: 'interventionCode', valueString: 'SHA-09-021' },
@@ -371,7 +373,7 @@ describe('Encounter SHA claim operation (Kenya)', () => {
     expect(diagnosis.status).toBe(200);
 
     const line = { id: 'l1', intervention_code: 'SHA-09-021', quantity: '2', unit_price: '300', line_net_amount: 600 };
-    (previewKenyaHieClaim as jest.Mock).mockResolvedValueOnce({ invoices: [{ lines: [line] }] });
+    (previewKenyaHieClaim as Mock).mockResolvedValueOnce({ invoices: [{ lines: [line] }] });
     const up = await call(encounter.id, [
       { name: 'action', valueCode: 'edit-line' },
       { name: 'lineId', valueString: 'l1' },
@@ -381,8 +383,8 @@ describe('Encounter SHA claim operation (Kenya)', () => {
     expect(up.status).toBe(400);
     expect(up.body.issue[0].details.text).toContain('only to go down');
 
-    (previewKenyaHieClaim as jest.Mock).mockResolvedValueOnce({ invoices: [{ lines: [line] }] });
-    (editKenyaHieClaimLine as jest.Mock).mockResolvedValueOnce({ id: 'l1' });
+    (previewKenyaHieClaim as Mock).mockResolvedValueOnce({ invoices: [{ lines: [line] }] });
+    (editKenyaHieClaimLine as Mock).mockResolvedValueOnce({ id: 'l1' });
     const down = await call(encounter.id, [
       { name: 'action', valueCode: 'edit-line' },
       { name: 'lineId', valueString: 'l1' },
@@ -396,7 +398,7 @@ describe('Encounter SHA claim operation (Kenya)', () => {
       quantity: 2,
     });
 
-    (resendKenyaHieClaim as jest.Mock).mockResolvedValueOnce({ workflow_state: 'SUBMITTED' });
+    (resendKenyaHieClaim as Mock).mockResolvedValueOnce({ workflow_state: 'SUBMITTED' });
     const sent = await call(encounter.id, [{ name: 'action', valueCode: 'submit' }]);
     expect(sent.status).toBe(200);
     expect(resendKenyaHieClaim).toHaveBeenCalledWith(credentials, 'K5HLPJVDNV', 'submit');
@@ -412,12 +414,12 @@ describe('Encounter SHA claim operation (Kenya)', () => {
       visitExtension('INPATIENT', [{ url: KenyaShaVisitExtension.dispatch, valueCode: 'discharged' }]),
       'IMP'
     );
-    (previewKenyaHieClaim as jest.Mock).mockResolvedValueOnce({ workflow_state: 'FAILED_TO_SUBMIT' });
+    (previewKenyaHieClaim as Mock).mockResolvedValueOnce({ workflow_state: 'FAILED_TO_SUBMIT' });
     const preview = await call(encounter.id, [{ name: 'action', valueCode: 'preview' }]);
     expect(preview.status).toBe(200);
     expect(out(preview, 'encounter')).toBeDefined();
 
-    (resendKenyaHieClaim as jest.Mock).mockResolvedValueOnce({ workflow_state: 'SUBMITTED' });
+    (resendKenyaHieClaim as Mock).mockResolvedValueOnce({ workflow_state: 'SUBMITTED' });
     const again = await call(encounter.id, [{ name: 'action', valueCode: 'discharge' }]);
     expect(again.status).toBe(200);
     expect(resendKenyaHieClaim).toHaveBeenCalledWith(credentials, 'K5HLPJVDNV', 'discharge');

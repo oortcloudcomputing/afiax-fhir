@@ -9,8 +9,10 @@ import {
   KenyaShaBundleIdIdentifierSystem,
   submitKenyaShaClaimBundle,
 } from './sha';
+import type { Mock } from 'vitest';
+import { vi } from 'vitest';
 
-jest.mock('node-fetch');
+vi.mock('node-fetch');
 
 const baseCredentials = {
   baseUrl: 'https://qa-mis.apeiro-digital.com',
@@ -115,16 +117,16 @@ describe('getKenyaShaClaimsCredentials', () => {
 
 describe('submitKenyaShaClaimBundle', () => {
   beforeEach(() => {
-    (fetch as unknown as jest.Mock).mockClear();
+    (fetch as unknown as Mock).mockClear();
   });
 
   const minimalBundle: Bundle = { resourceType: 'Bundle', type: 'message' };
 
   test('POSTs to /v1/shr-med/bundle with Bearer token and FHIR content type', async () => {
-    (fetch as unknown as jest.Mock).mockResolvedValueOnce({
+    (fetch as unknown as Mock).mockResolvedValueOnce({
       ok: true,
       status: 202,
-      text: jest.fn(async () => JSON.stringify({ status: 'accepted' })),
+      text: vi.fn(async () => JSON.stringify({ status: 'accepted' })),
     });
 
     const result = await submitKenyaShaClaimBundle(baseCredentials, minimalBundle, 'bundle-abc');
@@ -149,10 +151,10 @@ describe('submitKenyaShaClaimBundle', () => {
   });
 
   test('includes X-Callback-Url header when callbackUrl is configured', async () => {
-    (fetch as unknown as jest.Mock).mockResolvedValueOnce({
+    (fetch as unknown as Mock).mockResolvedValueOnce({
       ok: true,
       status: 202,
-      text: jest.fn(async () => '{}'),
+      text: vi.fn(async () => '{}'),
     });
 
     await submitKenyaShaClaimBundle(
@@ -172,23 +174,23 @@ describe('submitKenyaShaClaimBundle', () => {
   });
 
   test('does not include X-Callback-Url header when callbackUrl is not configured', async () => {
-    (fetch as unknown as jest.Mock).mockResolvedValueOnce({
+    (fetch as unknown as Mock).mockResolvedValueOnce({
       ok: true,
       status: 202,
-      text: jest.fn(async () => '{}'),
+      text: vi.fn(async () => '{}'),
     });
 
     await submitKenyaShaClaimBundle(baseCredentials, minimalBundle, 'bundle-abc');
 
-    const callArgs = (fetch as unknown as jest.Mock).mock.calls[0][1];
+    const callArgs = (fetch as unknown as Mock).mock.calls[0][1];
     expect(callArgs.headers).not.toHaveProperty('X-Callback-Url');
   });
 
   test('throws when SHA returns a non-ok status', async () => {
-    (fetch as unknown as jest.Mock).mockResolvedValueOnce({
+    (fetch as unknown as Mock).mockResolvedValueOnce({
       ok: false,
       status: 422,
-      text: jest.fn(async () => 'Unprocessable Entity'),
+      text: vi.fn(async () => 'Unprocessable Entity'),
     });
 
     await expect(submitKenyaShaClaimBundle(baseCredentials, minimalBundle, 'bundle-abc')).rejects.toThrow(
@@ -199,14 +201,14 @@ describe('submitKenyaShaClaimBundle', () => {
 
 describe('checkKenyaShaClaimStatus', () => {
   beforeEach(() => {
-    (fetch as unknown as jest.Mock).mockClear();
+    (fetch as unknown as Mock).mockClear();
   });
 
   test('GETs /v1/shr-med/claim-status?claim_id=...', async () => {
-    (fetch as unknown as jest.Mock).mockResolvedValueOnce({
+    (fetch as unknown as Mock).mockResolvedValueOnce({
       ok: true,
       status: 200,
-      text: jest.fn(async () => JSON.stringify({ claim_state: 'Payment Approved', message: 'Approved' })),
+      text: vi.fn(async () => JSON.stringify({ claim_state: 'Payment Approved', message: 'Approved' })),
     });
 
     const result = await checkKenyaShaClaimStatus(baseCredentials, 'bundle-xyz');
@@ -235,10 +237,10 @@ describe('checkKenyaShaClaimStatus', () => {
       outcome: 'complete',
       disposition: 'Claim approved',
     };
-    (fetch as unknown as jest.Mock).mockResolvedValueOnce({
+    (fetch as unknown as Mock).mockResolvedValueOnce({
       ok: true,
       status: 200,
-      text: jest.fn(async () =>
+      text: vi.fn(async () =>
         JSON.stringify({
           resourceType: 'Bundle',
           type: 'collection',
@@ -255,10 +257,10 @@ describe('checkKenyaShaClaimStatus', () => {
   });
 
   test('throws when SHA returns a non-ok status', async () => {
-    (fetch as unknown as jest.Mock).mockResolvedValueOnce({
+    (fetch as unknown as Mock).mockResolvedValueOnce({
       ok: false,
       status: 404,
-      text: jest.fn(async () => 'Not Found'),
+      text: vi.fn(async () => 'Not Found'),
     });
 
     await expect(checkKenyaShaClaimStatus(baseCredentials, 'bundle-missing')).rejects.toThrow(

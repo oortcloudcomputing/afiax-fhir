@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
 // SPDX-License-Identifier: AGPL-3.0-only
+import { GLOBAL_SHARD_ID } from './sharding';
 import type { Observation, Patient } from '@medplum/fhirtypes';
 import fetch from 'node-fetch';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -16,11 +17,13 @@ import {
   shutdownFieldEncryption,
 } from './encryption';
 import type { Repository } from './repo';
-import { getGlobalSystemRepo } from './repo';
+import { getProjectSystemRepo } from './repo';
+import type { Mock } from 'vitest';
+import { vi } from 'vitest';
 
-jest.mock('node-fetch', () => {
-  const actual = jest.requireActual('node-fetch');
-  return { __esModule: true, ...actual, default: jest.fn(actual.default) };
+vi.mock('node-fetch', async () => {
+  const actual = await vi.importActual<any>('node-fetch');
+  return { __esModule: true, ...actual, default: vi.fn(actual.default) };
 });
 
 const localKey = randomBytes(32).toString('base64');
@@ -84,7 +87,7 @@ describe('Field encryption (local key)', () => {
 });
 
 describe('Field encryption (Vault Transit)', () => {
-  const mockFetch = fetch as unknown as jest.Mock;
+  const mockFetch = fetch as unknown as Mock;
   const dek = randomBytes(32);
 
   function vaultResponse(data: object, status = 200): object {
@@ -141,7 +144,7 @@ describe('Field encryption in the repository', () => {
 
   afterAll(async () => {
     await initFieldEncryption({ enabled: true, localKey });
-    const systemRepo = getGlobalSystemRepo();
+    const systemRepo = await getProjectSystemRepo(repo.currentProject()?.id as string);
     for (const { resourceType, id } of created) {
       await systemRepo.expungeResource(resourceType, id);
     }
@@ -158,7 +161,7 @@ describe('Field encryption in the repository', () => {
   });
 
   async function rawContent(table: string, id: string): Promise<string> {
-    const result = await getDatabasePool(DatabaseMode.WRITER).query(`SELECT content FROM "${table}" WHERE id = $1`, [
+    const result = await getDatabasePool(DatabaseMode.WRITER, GLOBAL_SHARD_ID).query(`SELECT content FROM "${table}" WHERE id = $1`, [
       id,
     ]);
     return result.rows[0].content;

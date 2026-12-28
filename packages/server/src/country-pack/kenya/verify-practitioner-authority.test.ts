@@ -3,17 +3,18 @@
 import type { Practitioner, Project } from '@medplum/fhirtypes';
 import * as afyaLink from './afyalink';
 import { verifyKenyaPractitionerAuthority } from './verify-practitioner-authority';
+import { vi } from 'vitest';
 
 describe('verifyKenyaPractitionerAuthority', () => {
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   function createContext(project: Project): any {
     return {
       repo: {},
       systemRepo: {
-        readResource: jest.fn(async () => project),
+        readResource: vi.fn(async () => project),
       },
       project,
       projectMembers: [],
@@ -57,7 +58,7 @@ describe('verifyKenyaPractitionerAuthority', () => {
       ],
     };
 
-    jest.spyOn(afyaLink, 'searchAfyaLinkPractitioner').mockResolvedValueOnce({
+    vi.spyOn(afyaLink, 'searchAfyaLinkPractitioner').mockResolvedValueOnce({
       message: {
         registration_number: '40675898',
         found: 1,
@@ -106,7 +107,7 @@ describe('verifyKenyaPractitionerAuthority', () => {
       ],
     };
 
-    jest.spyOn(afyaLink, 'searchAfyaLinkPractitioner').mockResolvedValueOnce({
+    vi.spyOn(afyaLink, 'searchAfyaLinkPractitioner').mockResolvedValueOnce({
       message: {
         registration_number: '40675898',
         found: 1,

@@ -5,6 +5,7 @@ import type { Encounter, MedicationRequest, Parameters, Patient, Task, ValueSet 
 import { MockClient } from '@medplum/mock';
 import { act, fireEvent, renderWithMedplum, screen } from '../test-utils/render';
 import { KenyaEncounterOrders } from './KenyaEncounterOrders';
+import { vi } from 'vitest';
 
 const amoxicillin = { system: KenyaHealthProductSystem, code: 'GE10160', display: 'Amoxicillin 500 mg Oral Capsule' };
 
@@ -34,7 +35,7 @@ async function setup(status: Encounter['status']): Promise<{ medplum: MockClient
     subject: { reference: `Patient/${patient.id}` },
   });
   const realGet = medplum.get.bind(medplum);
-  jest
+  vi
     .spyOn(medplum, 'get')
     .mockImplementation(((url: string | URL, options?: RequestInit) =>
       url.toString().includes('$knhts-search')
@@ -47,7 +48,7 @@ describe('KenyaEncounterOrders', () => {
   test('choosing a medicine prefills the suggested dose, which stays editable', async () => {
     const { medplum, encounter } = await setup('in-progress');
     const realPost = medplum.post.bind(medplum);
-    jest
+    vi
       .spyOn(medplum, 'post')
       .mockImplementation(((url: string | URL, body: unknown) =>
         url.toString().includes('$cds-check')
@@ -80,7 +81,7 @@ describe('KenyaEncounterOrders', () => {
   test('a medicine with a high-severity CDS alert needs an override reason', async () => {
     const { medplum, encounter } = await setup('in-progress');
     const realPost = medplum.post.bind(medplum);
-    const postSpy = jest.spyOn(medplum, 'post').mockImplementation(((url: string | URL, body: unknown) => {
+    const postSpy = vi.spyOn(medplum, 'post').mockImplementation(((url: string | URL, body: unknown) => {
       if (url.toString().includes('$cds-check')) {
         return Promise.resolve(allergyAlert);
       }
@@ -188,10 +189,10 @@ describe('KenyaEncounterOrders', () => {
       encounter: { reference: `Encounter/${encounter.id}` },
       medicationCodeableConcept: { coding: [amoxicillin], text: amoxicillin.display },
     });
-    const win = { location: { href: '' }, close: jest.fn() };
-    jest.spyOn(window, 'open').mockReturnValue(win as unknown as Window);
-    URL.createObjectURL = jest.fn(() => 'blob:prescription');
-    const download = jest
+    const win = { location: { href: '' }, close: vi.fn() };
+    vi.spyOn(window, 'open').mockReturnValue(win as unknown as Window);
+    URL.createObjectURL = vi.fn(() => 'blob:prescription');
+    const download = vi
       .spyOn(medplum, 'download')
       .mockResolvedValue(new Blob(['%PDF-1.3'], { type: 'application/pdf' }));
 

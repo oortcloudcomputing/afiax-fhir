@@ -3,8 +3,10 @@
 import type { Project } from '@medplum/fhirtypes';
 import fetch from 'node-fetch';
 import { buildKhisDataValueSet, getKhisCredentials, pushKhisDataValueSet } from './khis';
+import type { Mock } from 'vitest';
+import { vi } from 'vitest';
 
-jest.mock('node-fetch');
+vi.mock('node-fetch');
 
 function buildProject(overrides?: Partial<Project>): Project {
   return {
@@ -27,7 +29,7 @@ function buildProject(overrides?: Partial<Project>): Project {
       { name: 'kenyaKhisPassword', valueString: 'secret' },
     ],
     ...overrides,
-  } as Project;
+  };
 }
 
 describe('getKhisCredentials', () => {
@@ -151,13 +153,13 @@ describe('buildKhisDataValueSet', () => {
 });
 
 describe('pushKhisDataValueSet', () => {
-  beforeEach(() => (fetch as unknown as jest.Mock).mockClear());
+  beforeEach(() => (fetch as unknown as Mock).mockClear());
 
   test('returns import summary on success', async () => {
-    (fetch as unknown as jest.Mock).mockResolvedValueOnce({
+    (fetch as unknown as Mock).mockResolvedValueOnce({
       ok: true,
       status: 200,
-      json: jest.fn(async () => ({
+      json: vi.fn(async () => ({
         status: 'SUCCESS',
         importCount: { imported: 5, updated: 0, ignored: 0, deleted: 0 },
       })),
@@ -173,16 +175,16 @@ describe('pushKhisDataValueSet', () => {
 
     expect(summary.status).toBe('SUCCESS');
     expect(summary.importCount?.imported).toBe(5);
-    const call = (fetch as unknown as jest.Mock).mock.calls[0];
+    const call = (fetch as unknown as Mock).mock.calls[0];
     expect(call[0]).toContain('/api/dataValueSets');
     expect(call[1].headers['Authorization']).toMatch(/^Basic /);
   });
 
   test('throws on HTTP error', async () => {
-    (fetch as unknown as jest.Mock).mockResolvedValueOnce({
+    (fetch as unknown as Mock).mockResolvedValueOnce({
       ok: false,
       status: 401,
-      json: jest.fn(async () => ({ status: 'ERROR', description: 'Unauthorized' })),
+      json: vi.fn(async () => ({ status: 'ERROR', description: 'Unauthorized' })),
     });
 
     const creds = getKhisCredentials(buildProject());
@@ -197,7 +199,7 @@ describe('pushKhisDataValueSet', () => {
   });
 
   test('throws on network failure', async () => {
-    (fetch as unknown as jest.Mock).mockRejectedValueOnce(new Error('ECONNREFUSED'));
+    (fetch as unknown as Mock).mockRejectedValueOnce(new Error('ECONNREFUSED'));
     const creds = getKhisCredentials(buildProject());
     await expect(
       pushKhisDataValueSet(creds, {

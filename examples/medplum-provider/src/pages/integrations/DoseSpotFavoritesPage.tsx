@@ -19,7 +19,8 @@ import { DOSESPOT_CLINIC_FAVORITE_ID_SYSTEM, useDoseSpotClinicFormulary } from '
 import type { CodeableConcept, MedicationKnowledge } from '@medplum/fhirtypes';
 import { AsyncAutocomplete, useMedplum } from '@medplum/react';
 import { IconPlus } from '@tabler/icons-react';
-import React, { useEffect, useState } from 'react';
+import type React from 'react';
+import { useEffect, useState } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import { showErrorNotification } from '../../utils/notifications';
 import { FavoriteMedicationsTable } from './FavoriteMedicationsTable';
@@ -88,7 +89,7 @@ export function DoseSpotFavoritesPage(): React.JSX.Element {
     } catch (error) {
       showErrorNotification({
         title: 'Error adding medication to favorites',
-        message: normalizeErrorString(error as Error),
+        message: normalizeErrorString(error),
         color: 'red',
       });
     } finally {

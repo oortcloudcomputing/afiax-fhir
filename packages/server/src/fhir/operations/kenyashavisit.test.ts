@@ -22,26 +22,28 @@ import {
 import { addTestUser, withTestContext } from '../../test.setup';
 import { getProjectSystemRepo } from '../repo';
 import { KenyaShaVisitClaimIdSystem, KenyaShaVisitExtension } from './kenyashavisit';
+import type { Mock } from 'vitest';
+import { vi } from 'vitest';
 
-jest.mock('../../country-pack/kenya/afyalink', () => ({
-  ...jest.requireActual('../../country-pack/kenya/afyalink'),
-  getKenyaAfyaLinkCredentials: jest.fn(),
+vi.mock('../../country-pack/kenya/afyalink', async () => ({
+  ...(await vi.importActual('../../country-pack/kenya/afyalink')),
+  getKenyaAfyaLinkCredentials: vi.fn(),
 }));
 
-jest.mock('../../country-pack/kenya/hie-coverage', () => ({
-  ...jest.requireActual('../../country-pack/kenya/hie-coverage'),
-  getKenyaHieInterventions: jest.fn(),
-  getKenyaHieUtilization: jest.fn(),
+vi.mock('../../country-pack/kenya/hie-coverage', async () => ({
+  ...(await vi.importActual('../../country-pack/kenya/hie-coverage')),
+  getKenyaHieInterventions: vi.fn(),
+  getKenyaHieUtilization: vi.fn(),
 }));
 
-jest.mock('../../country-pack/kenya/hie-visit', () => ({
-  ...jest.requireActual('../../country-pack/kenya/hie-visit'),
-  getKenyaHiePatientContacts: jest.fn(),
-  sendKenyaHieVisitOtp: jest.fn(),
-  createKenyaHieBiometricsAuthorization: jest.fn(),
-  getKenyaHieAuthorizations: jest.fn(),
-  rejectKenyaHieAuthorization: jest.fn(),
-  startKenyaHieVisit: jest.fn(),
+vi.mock('../../country-pack/kenya/hie-visit', async () => ({
+  ...(await vi.importActual('../../country-pack/kenya/hie-visit')),
+  getKenyaHiePatientContacts: vi.fn(),
+  sendKenyaHieVisitOtp: vi.fn(),
+  createKenyaHieBiometricsAuthorization: vi.fn(),
+  getKenyaHieAuthorizations: vi.fn(),
+  rejectKenyaHieAuthorization: vi.fn(),
+  startKenyaHieVisit: vi.fn(),
 }));
 
 const app = express();
@@ -66,15 +68,15 @@ describe('Encounter SHA visit operations (Kenya)', () => {
         password: 'password!@#',
       })
     );
-    project = await withTestContext(() =>
-      getProjectSystemRepo(registered.project).updateResource<Project>({
+    project = await withTestContext(async () =>
+      (await getProjectSystemRepo(registered.project)).updateResource<Project>({
         ...registered.project,
         setting: [{ name: 'countryPack', valueString: 'kenya' }],
       })
     );
-    (getKenyaAfyaLinkCredentials as jest.Mock).mockReturnValue(credentials);
+    (getKenyaAfyaLinkCredentials as Mock).mockReturnValue(credentials);
 
-    const repo = getProjectSystemRepo(project);
+    const repo = await getProjectSystemRepo(project);
     const facility = await withTestContext(() =>
       repo.createResource<Organization>({
         resourceType: 'Organization',
@@ -119,20 +121,20 @@ describe('Encounter SHA visit operations (Kenya)', () => {
     );
 
     const clinician = await withTestContext(() =>
-      addTestUser(project, {
+      addTestUser(project, { accessPolicy: {
         resourceType: 'AccessPolicy',
         resource: [{ resourceType: 'Encounter' }, { resourceType: 'Patient' }, { resourceType: 'Organization' }],
-      })
+      } })
     );
     clinicianToken = clinician.accessToken;
     const readOnly = await withTestContext(() =>
-      addTestUser(project, {
+      addTestUser(project, { accessPolicy: {
         resourceType: 'AccessPolicy',
         resource: [
           { resourceType: 'Encounter', readonly: true },
           { resourceType: 'Patient', readonly: true },
         ],
-      })
+      } })
     );
     readOnlyToken = readOnly.accessToken;
   });
@@ -151,7 +153,7 @@ describe('Encounter SHA visit operations (Kenya)', () => {
     JSON.parse(res.body.parameter.find((p: { name: string }) => p.name === 'result').valueString);
 
   test('lists the patient contacts by Client Registry ID', async () => {
-    (getKenyaHiePatientContacts as jest.Mock).mockResolvedValueOnce([{ id: 1, value: '+254714***898' }]);
+    (getKenyaHiePatientContacts as Mock).mockResolvedValueOnce([{ id: 1, value: '+254714***898' }]);
 
     const res = await call(clinicianToken, encounter.id, 'kenya-visit-consent', [
       { name: 'action', valueCode: 'contacts' },
@@ -162,7 +164,7 @@ describe('Encounter SHA visit operations (Kenya)', () => {
   });
 
   test('sends the OTP for the intervention codes and chosen contact', async () => {
-    (sendKenyaHieVisitOtp as jest.Mock).mockResolvedValueOnce({ message: 'OTP sent' });
+    (sendKenyaHieVisitOtp as Mock).mockResolvedValueOnce({ message: 'OTP sent' });
 
     const res = await call(clinicianToken, encounter.id, 'kenya-visit-consent', [
       { name: 'action', valueCode: 'send-otp' },
@@ -178,7 +180,7 @@ describe('Encounter SHA visit operations (Kenya)', () => {
   });
 
   test("uses the facility's FR code and name for fingerprint consent", async () => {
-    (createKenyaHieBiometricsAuthorization as jest.Mock).mockResolvedValueOnce({ guid: 'g-1', status: 'PENDING' });
+    (createKenyaHieBiometricsAuthorization as Mock).mockResolvedValueOnce({ guid: 'g-1', status: 'PENDING' });
 
     const res = await call(clinicianToken, encounter.id, 'kenya-visit-consent', [
       { name: 'action', valueCode: 'authorize-biometrics' },
@@ -203,7 +205,7 @@ describe('Encounter SHA visit operations (Kenya)', () => {
 
   test('returns DHA validation errors as 400 with the DHA message', async () => {
     const failure: HieResult = { status: 400, ok: false, body: { message: 'invalid intervention' }, text: '' };
-    (sendKenyaHieVisitOtp as jest.Mock).mockRejectedValueOnce(new KenyaHieRequestError('send OTP', failure));
+    (sendKenyaHieVisitOtp as Mock).mockRejectedValueOnce(new KenyaHieRequestError('send OTP', failure));
 
     const res = await call(clinicianToken, encounter.id, 'kenya-visit-consent', [
       { name: 'action', valueCode: 'send-otp' },
@@ -236,7 +238,7 @@ describe('Encounter SHA visit operations (Kenya)', () => {
   });
 
   test('starts the visit and records it on the encounter, once', async () => {
-    (startKenyaHieVisit as jest.Mock).mockResolvedValueOnce({
+    (startKenyaHieVisit as Mock).mockResolvedValueOnce({
       claimId: '991',
       consentToken: 'ZLXNV8CUJR',
       authorizationGuid: 'g-2',
@@ -265,8 +267,8 @@ describe('Encounter SHA visit operations (Kenya)', () => {
 
     const reference = res.body.parameter.find((p: { name: string }) => p.name === 'encounter').valueReference;
     expect(reference.reference).toBe(`Encounter/${encounter.id}`);
-    const updated = await withTestContext(() =>
-      getProjectSystemRepo(project).readResource<Encounter>('Encounter', encounter.id)
+    const updated = await withTestContext(async () =>
+      (await getProjectSystemRepo(project)).readResource<Encounter>('Encounter', encounter.id)
     );
     expect(updated.identifier).toContainEqual({ system: KenyaShaVisitClaimIdSystem, value: '991' });
     const visit = updated.extension?.find((e) => e.url === KenyaShaVisitExtension.url);
@@ -301,7 +303,7 @@ describe('Encounter SHA visit operations (Kenya)', () => {
   });
 
   test('looks up the interventions for the visit type from the encounter class', async () => {
-    (getKenyaHieInterventions as jest.Mock).mockResolvedValueOnce({ count: 1, results: [{ code: 'SHA-19-404' }] });
+    (getKenyaHieInterventions as Mock).mockResolvedValueOnce({ count: 1, results: [{ code: 'SHA-19-404' }] });
 
     const res = await call(clinicianToken, encounter.id, 'kenya-sha-coverage', [
       { name: 'action', valueCode: 'interventions' },
@@ -318,7 +320,7 @@ describe('Encounter SHA visit operations (Kenya)', () => {
   });
 
   test('reads the utilization of one intervention for an inpatient visit', async () => {
-    (getKenyaHieUtilization as jest.Mock).mockResolvedValueOnce([{ code: 'SHA-18-005', limitAvailableAmount: 140 }]);
+    (getKenyaHieUtilization as Mock).mockResolvedValueOnce([{ code: 'SHA-18-005', limitAvailableAmount: 140 }]);
 
     const res = await call(clinicianToken, encounter.id, 'kenya-sha-coverage', [
       { name: 'action', valueCode: 'utilization' },

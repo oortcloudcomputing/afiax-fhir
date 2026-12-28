@@ -242,9 +242,8 @@ describe('ChargeItemList', () => {
     expect(cptInput).toBeDefined();
 
     // Type in CPT code input
-    await act(async () => {
-      await user.type(cptInput, '99214');
-    });
+    await user.type(cptInput, '99214');
+    await screen.findByText('Office Visit Level 4', undefined, { timeout: 3000 });
 
     // Wait for valueSetExpand to be called
     await waitFor(

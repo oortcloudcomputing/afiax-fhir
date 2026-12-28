@@ -18,23 +18,25 @@ import { KenyaShaConsentTokenSystem, KenyaShaVisitExtension } from '../fhir/oper
 import { getGlobalSystemRepo, getProjectSystemRepo } from '../fhir/repo';
 import { addTestUser, withTestContext } from '../test.setup';
 import { KenyaHieCallbackEventSystem, KenyaHieCallbackSecretName } from './routes';
+import type { Mock } from 'vitest';
+import { vi } from 'vitest';
 
-jest.mock('../country-pack/kenya/afyalink', () => ({
-  ...jest.requireActual('../country-pack/kenya/afyalink'),
-  getKenyaAfyaLinkCredentials: jest.fn(),
+vi.mock('../country-pack/kenya/afyalink', async () => ({
+  ...(await vi.importActual('../country-pack/kenya/afyalink')),
+  getKenyaAfyaLinkCredentials: vi.fn(),
 }));
-jest.mock('../country-pack/kenya/hie-claims', () => ({
-  ...jest.requireActual('../country-pack/kenya/hie-claims'),
-  previewKenyaHieClaim: jest.fn(),
+vi.mock('../country-pack/kenya/hie-claims', async () => ({
+  ...(await vi.importActual('../country-pack/kenya/hie-claims')),
+  previewKenyaHieClaim: vi.fn(),
 }));
-jest.mock('../country-pack/kenya/hie-preauths', () => ({
-  ...jest.requireActual('../country-pack/kenya/hie-preauths'),
-  getKenyaHiePreauth: jest.fn(),
+vi.mock('../country-pack/kenya/hie-preauths', async () => ({
+  ...(await vi.importActual('../country-pack/kenya/hie-preauths')),
+  getKenyaHiePreauth: vi.fn(),
 }));
-jest.mock('../country-pack/kenya/hie-callbacks', () => ({
-  ...jest.requireActual('../country-pack/kenya/hie-callbacks'),
-  registerKenyaHieCallbacks: jest.fn(),
-  listKenyaHieCallbacks: jest.fn(),
+vi.mock('../country-pack/kenya/hie-callbacks', async () => ({
+  ...(await vi.importActual('../country-pack/kenya/hie-callbacks')),
+  registerKenyaHieCallbacks: vi.fn(),
+  listKenyaHieCallbacks: vi.fn(),
 }));
 
 const app = express();
@@ -72,8 +74,8 @@ describe('DHA HIE status callbacks (Kenya)', () => {
         systemSecret: [{ name: KenyaHieCallbackSecretName, valueString: Secret }],
       })
     );
-    (getKenyaAfyaLinkCredentials as jest.Mock).mockReturnValue(credentials);
-    const repo = getProjectSystemRepo(project);
+    (getKenyaAfyaLinkCredentials as Mock).mockReturnValue(credentials);
+    const repo = await getProjectSystemRepo(project);
     const patient = await withTestContext(() =>
       repo.createResource<Patient>({ resourceType: 'Patient', meta: { project: project.id } })
     );
@@ -101,7 +103,7 @@ describe('DHA HIE status callbacks (Kenya)', () => {
       })
     );
     const clinician = await withTestContext(() =>
-      addTestUser(project, { resourceType: 'AccessPolicy', resource: [{ resourceType: 'Encounter' }] })
+      addTestUser(project, { accessPolicy: { resourceType: 'AccessPolicy', resource: [{ resourceType: 'Encounter' }] } })
     );
     clinicianToken = clinician.accessToken;
   });
@@ -128,8 +130,8 @@ describe('DHA HIE status callbacks (Kenya)', () => {
       .send(body);
 
   const events = (key: string): Promise<Communication[]> =>
-    withTestContext(() =>
-      getProjectSystemRepo(project).searchResources<Communication>({
+    withTestContext(async () =>
+      (await getProjectSystemRepo(project)).searchResources<Communication>({
         resourceType: 'Communication',
         filters: [
           { code: '_project', operator: Operator.EQUALS, value: project.id },
@@ -152,7 +154,7 @@ describe('DHA HIE status callbacks (Kenya)', () => {
   }
 
   const readEncounter = async (): Promise<Encounter> =>
-    withTestContext(() => getProjectSystemRepo(project).readResource<Encounter>('Encounter', encounter.id));
+    withTestContext(async () => (await getProjectSystemRepo(project)).readResource<Encounter>('Encounter', encounter.id));
 
   test('a wrong secret or unknown project is a plain 404', async () => {
     expect((await post(claimCallback('APPROVED'), 'b'.repeat(64))).status).toBe(404);
@@ -165,7 +167,7 @@ describe('DHA HIE status callbacks (Kenya)', () => {
   });
 
   test('accepts, de-duplicates and records the state DHA confirms', async () => {
-    (previewKenyaHieClaim as jest.Mock).mockResolvedValueOnce({ id: 'c1', workflow_state: 'APPROVED' });
+    (previewKenyaHieClaim as Mock).mockResolvedValueOnce({ id: 'c1', workflow_state: 'APPROVED' });
     const first = await post(claimCallback('APPROVED'));
     expect(first.status).toBe(200);
     expect(first.body).toEqual({ received: true });
@@ -189,14 +191,14 @@ describe('DHA HIE status callbacks (Kenya)', () => {
   });
 
   test('a callback state is never applied as sent: DHA is re-read and its state recorded', async () => {
-    (previewKenyaHieClaim as jest.Mock).mockResolvedValueOnce({ workflow_state: 'REJECTED' });
+    (previewKenyaHieClaim as Mock).mockResolvedValueOnce({ workflow_state: 'REJECTED' });
     await post(claimCallback('PAID'));
     const c = await waitForNote('claim:guid-PAID:PAID');
     expect(c.note?.[0].text).toContain("REJECTED (differs from the callback's PAID)");
   });
 
   test('when DHA cannot be read nothing changes', async () => {
-    (getKenyaHiePreauth as jest.Mock).mockRejectedValueOnce(new Error('DHA unavailable'));
+    (getKenyaHiePreauth as Mock).mockRejectedValueOnce(new Error('DHA unavailable'));
     await post(
       {
         subject_guid: 'pa-1',
@@ -234,7 +236,7 @@ describe('DHA HIE status callbacks (Kenya)', () => {
       .send({ resourceType: 'Parameters', parameter: [{ name: 'action', valueCode: 'list' }] });
     expect(denied.status).toBe(403);
 
-    (registerKenyaHieCallbacks as jest.Mock).mockResolvedValueOnce([
+    (registerKenyaHieCallbacks as Mock).mockResolvedValueOnce([
       { entityType: 'claim', endpointId: 'e1', operationId: 'o1', url: `https://x/${Secret}/claim-status` },
     ]);
     const res = await request(app)
@@ -248,7 +250,7 @@ describe('DHA HIE status callbacks (Kenya)', () => {
         ],
       });
     expect(res.status).toBe(200);
-    const [, input] = (registerKenyaHieCallbacks as jest.Mock).mock.calls[0];
+    const [, input] = (registerKenyaHieCallbacks as Mock).mock.calls[0];
     expect(input).toMatchObject({
       facilityFrCode: 'FID-47-105963-0',
       environment: 'sandbox',
@@ -257,7 +259,7 @@ describe('DHA HIE status callbacks (Kenya)', () => {
     expect(input.baseUrl).toMatch(new RegExp(`/kenya/hie/callbacks/${project.id}/${Secret}$`));
     expect(JSON.stringify(res.body)).not.toContain(Secret);
 
-    (listKenyaHieCallbacks as jest.Mock).mockResolvedValueOnce([{ base_url: `https://x/${Secret}`, operations: [] }]);
+    (listKenyaHieCallbacks as Mock).mockResolvedValueOnce([{ base_url: `https://x/${Secret}`, operations: [] }]);
     const list = await request(app)
       .post('/fhir/R4/$kenya-hie-callbacks')
       .set('Authorization', 'Bearer ' + adminToken)

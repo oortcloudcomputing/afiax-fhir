@@ -1,9 +1,11 @@
 // SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
 // SPDX-License-Identifier: Apache-2.0
+import type { WithId } from '@medplum/core';
 import type { Binary, Resource } from '@medplum/fhirtypes';
 import { getConfig } from '../config/loader';
 import { getLogger } from '../logger';
 import { getPresignedUrl } from '../storage/loader';
+import { isEncryptedContent } from './encryption';
 import type { Repository } from './repo';
 
 /**
@@ -32,6 +34,24 @@ export const RewriteMode = {
 } as const;
 export type RewriteMode = (typeof RewriteMode)[keyof typeof RewriteMode];
 
+const binaryUrlFree = new WeakSet<object>();
+
+/**
+ * Cheap pre-parse check on the raw JSON text of a stored resource.
+ * Must be called with the exact text that `resource` was parsed from, before `resource` is mutated.
+ * @param content - The raw JSON text of the resource.
+ * @param resource - The object parsed from `content`.
+ */
+export function flagBinaryUrlFree(content: string | null | undefined, resource: object): void {
+  if (isEncryptedContent(content ?? undefined)) {
+    // Afiax: the links are not visible in encrypted text, so this shortcut must not skip the rewrite
+    return;
+  }
+  if (!content || (!content.includes('Binary/') && !content.includes(getConfig().storageBaseUrl))) {
+    binaryUrlFree.add(resource);
+  }
+}
+
 /**
  * Rewrites an object to replace any attachment references with signed URLs.
  *
@@ -43,7 +63,49 @@ export type RewriteMode = (typeof RewriteMode)[keyof typeof RewriteMode];
  * @returns The rewritten value.
  */
 export async function rewriteAttachments<T>(mode: RewriteMode, repo: Repository, input: T): Promise<T> {
+  // Rewriting rebuilds the whole object graph and awaits once per property, which most resources
+  // do not need. The result may therefore be the input itself: callers that mutate it must copy.
+  if (!containsBinaryUrl(input)) {
+    return input;
+  }
   return new Rewriter(mode, repo).rewriteValue(input);
+}
+
+/**
+ * Determines whether a value contains any attachment URL that {@link Rewriter} would rewrite.
+ *
+ * Must mirror the property and `Binary` handling in `Rewriter.rewriteValue`: a false negative
+ * here silently skips a rewrite.
+ * @param input - The input value (object, array, or primitive).
+ * @returns True if the value contains at least one binary URL.
+ */
+function containsBinaryUrl(input: unknown): boolean {
+  if (input === null || typeof input !== 'object') {
+    return false;
+  }
+
+  if (Array.isArray(input)) {
+    return input.some(containsBinaryUrl);
+  }
+
+  if (binaryUrlFree.has(input) || (input as Resource).resourceType === 'Binary') {
+    return false;
+  }
+
+  for (const key of Object.keys(input)) {
+    const value = (input as Record<string, unknown>)[key];
+    if ((key === 'url' || key === 'path') && typeof value === 'string') {
+      // Extensions put a canonical URL on every element, so test for an actual binary
+      // rather than for the presence of a `url` property.
+      if (normalizeBinaryUrl(value).id) {
+        return true;
+      }
+    } else if (containsBinaryUrl(value)) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 /**
@@ -54,6 +116,7 @@ class Rewriter {
   readonly cache: Record<string, string> = {};
   private readonly mode: RewriteMode;
   private readonly repo: Repository;
+  private extendedRepo?: Repository;
 
   constructor(mode: RewriteMode, repo: Repository) {
     this.mode = mode;
@@ -79,6 +142,10 @@ class Rewriter {
     }
 
     if (typeof input === 'object') {
+      if (binaryUrlFree.has(input)) {
+        return input;
+      }
+
       if ((input as unknown as Resource).resourceType === 'Binary') {
         // Be careful to never rewrite URLs within a Binary resource.
         // Even though Binary does not have a URL property,
@@ -155,22 +222,21 @@ class Rewriter {
    * @returns The attachment presigned URL.
    */
   async getAttachmentPresignedUrl(id: string, versionId?: string): Promise<string> {
-    let binary: Binary;
+    // Extended mode returns meta.project, so presigning does not read the Binary again
+    const repo = (this.extendedRepo ??= this.repo.withOverrideConfig({ extendedMode: true }));
+    let binary: WithId<Binary>;
     try {
       if (versionId) {
-        binary = await this.repo.readVersion<Binary>('Binary', id, versionId);
+        binary = await repo.readVersion<Binary>('Binary', id, versionId);
       } else {
-        binary = await this.repo.readResource<Binary>('Binary', id);
-      }
-      if (binary.securityContext) {
-        await this.repo.readReference(binary.securityContext);
+        binary = await repo.readResource<Binary>('Binary', id);
       }
     } catch (err: any) {
       getLogger().debug('Error reading binary to generate presigned URL', err);
       return `Binary/${id}`;
     }
 
-    return getPresignedUrl(binary);
+    return getPresignedUrl(repo, binary);
   }
 }
 
@@ -186,7 +252,7 @@ class Rewriter {
  * @param url - The input URL.
  * @returns The normalized binary ID and version ID.
  */
-function normalizeBinaryUrl(url: string): { id?: string; versionId?: string } {
+export function normalizeBinaryUrl(url: string): { id?: string; versionId?: string } {
   const config = getConfig();
   let refStr: string | undefined;
 

@@ -3,7 +3,7 @@
 import { MantineProvider } from '@mantine/core';
 import { Notifications } from '@mantine/notifications';
 import type { WithId } from '@medplum/core';
-import type { Appointment, Bundle, CodeableConcept, Schedule, Slot } from '@medplum/fhirtypes';
+import type { Appointment, CodeableConcept, Schedule, Slot } from '@medplum/fhirtypes';
 import { MockClient } from '@medplum/mock';
 import { MedplumProvider } from '@medplum/react';
 import { act, render, screen, waitFor } from '@testing-library/react';
@@ -81,7 +81,7 @@ describe('FindPane', () => {
       resourceType: 'Bundle',
       type: 'searchset',
       entry: mockSlots.map((slot) => ({ resource: slot })),
-    } as Bundle<Slot>);
+    });
   });
 
   type SetupOptions = {

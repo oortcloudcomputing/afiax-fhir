@@ -6,7 +6,7 @@
 
 import type { MedplumClient, WithId } from '@medplum/core';
 import { getReferenceString } from '@medplum/core';
-import type { Annotation, Bundle, Communication, DiagnosticReport, Patient, Resource, Task } from '@medplum/fhirtypes';
+import type { Bundle, Communication, DiagnosticReport, Patient, Resource, Task } from '@medplum/fhirtypes';
 
 /** Tag a clinician puts on a completed order's Task once they have seen the result. */
 export const InboxTagSystem = 'https://afiax.africa/kenya/inbox';
@@ -202,7 +202,7 @@ export async function markResultReviewed(medplum: MedplumClient, task: WithId<Ta
         text: 'Result reviewed',
         time: now,
         authorReference: profile
-          ? ({ reference: getReferenceString(profile) } as Annotation['authorReference'])
+          ? ({ reference: getReferenceString(profile) })
           : undefined,
       },
     ],

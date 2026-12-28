@@ -465,7 +465,7 @@ export async function kenyaShaPreauthHandler(req: FhirRequest): Promise<FhirResp
         throw new OperationOutcomeError(badRequest('No pre-visit authorization on this encounter.'));
       }
       const [auth] = await callHie(() =>
-        getKenyaHieAuthorizations(credentials, guid ? { guid } : { token: token as string })
+        getKenyaHieAuthorizations(credentials, guid ? { guid } : { token: token })
       );
       if (!auth) {
         throw new OperationOutcomeError(badRequest('DHA returned no authorization.'));

@@ -4,7 +4,7 @@ import { Loader, Modal, ScrollArea } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { getProjectSettingString, getReferenceString, isOk } from '@medplum/core';
 import type { OperationOutcome } from '@medplum/fhirtypes';
-import { Document, OperationOutcomeAlert, PatientSummary, useMedplum } from '@medplum/react';
+import { Document, OperationOutcomeAlert, getDefaultSections, PatientSummary, useMedplum } from '@medplum/react';
 import type { JSX } from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Location } from 'react-router';
@@ -15,7 +15,7 @@ import { KenyaChartContext } from '../../components/kenya/chart/KenyaChartContex
 import { PatientBanner } from '../../components/kenya/chart/PatientBanner';
 import { RecordVitalsDrawer } from '../../components/kenya/chart/RecordVitalsDrawer';
 import { TriageDrawer } from '../../components/kenya/chart/TriageDrawer';
-import { DoseSpotPharmacyDialog } from '../../components/pharmacy/DoseSpotPharmacyDialog';
+import { getDoseSpotSections } from '../../components/pharmacy/pharmacySections';
 import { useOpenVisit } from '../../hooks/useOpenVisit';
 import { usePatient } from '../../hooks/usePatient';
 import { canReadClinicalRecord } from '../../utils/clinicalAccess';
@@ -60,6 +60,11 @@ export function PatientPage(): JSX.Element {
   );
   const [chartVersion, setChartVersion] = useState(0);
   const isPhone = useMediaQuery('(max-width: 37.5em)');
+  const isKenya = getProjectSettingString(medplum.getProject(), 'countryPack') === 'kenya';
+  const sections = useMemo(
+    () => (isKenya ? getDefaultSections : getDoseSpotSections)(() => setIsLabsModalOpen(true)),
+    [isKenya]
+  );
   const kenyaChart = useMemo(
     () => ({
       openVisit,
@@ -70,7 +75,6 @@ export function PatientPage(): JSX.Element {
     }),
     [openVisit, chartVersion]
   );
-  const isKenya = getProjectSettingString(medplum.getProject(), 'countryPack') === 'kenya';
   const tabs = getPatientPageTabs(membership, isKenya, medplum.getAccessPolicy());
   const [currentTab, setCurrentTab] = useState<string>(() => {
     return (getTabFromLocation(location, tabs) ?? tabs[0]).id;
@@ -179,10 +183,7 @@ export function PatientPage(): JSX.Element {
               onClickResource={(resource) =>
                 navigate(`/Patient/${patientId}/${resource.resourceType}/${resource.id}`)?.catch(console.error)
               }
-              onRequestLabs={() => {
-                setIsLabsModalOpen(true);
-              }}
-              pharmacyDialogComponent={isKenya ? undefined : DoseSpotPharmacyDialog}
+              sections={sections}
             />
           </ScrollArea>
         </div>

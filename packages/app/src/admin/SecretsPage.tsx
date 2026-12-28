@@ -120,7 +120,7 @@ export function SecretsPage(): JSX.Element {
   const projectId = getProjectId(medplum);
   const projectDetails = medplum.get(`admin/projects/${projectId}`).read();
   const loadedSecretsKey = JSON.stringify(projectDetails.project.secret || []);
-  const [schemaLoaded, setSchemaLoaded] = useState<boolean>(false);
+  const [schemaLoaded, setSchemaLoaded] = useState(false);
   const [secrets, setSecrets] = useState<ProjectSetting[] | undefined>();
   const [testingAfyaLink, setTestingAfyaLink] = useState(false);
 

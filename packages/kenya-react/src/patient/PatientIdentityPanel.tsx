@@ -89,7 +89,7 @@ function PatientIdentityPanelContent(props: PatientIdentityPanelProps): JSX.Elem
   const [error, setError] = useState<string>();
   const [result, setResult] = useState<IdentityResult>();
 
-  const currentResult: IdentityResult | undefined = (result ?? persisted) as IdentityResult | undefined;
+  const currentResult: IdentityResult | undefined = (result ?? persisted);
 
   async function handleResolve(): Promise<void> {
     const number = idNumber.trim();
@@ -150,7 +150,7 @@ function PatientIdentityPanelContent(props: PatientIdentityPanelProps): JSX.Elem
       <Group align="flex-end" grow>
         <NativeSelect
           label="ID Type"
-          data={KenyaPatientIdentificationTypes as unknown as string[]}
+          data={KenyaPatientIdentificationTypes}
           value={idType}
           onChange={(e) => setIdType(e.currentTarget.value as KenyaPatientIdentificationType)}
         />

@@ -20,6 +20,8 @@ export interface ReferenceInputProps<T extends Resource = Resource> {
   readonly required?: boolean;
   readonly onChange?: (value: Reference<T> | undefined) => void;
   readonly disabled?: boolean;
+  /** Render the dropdowns inside the DOM tree (not a portal); defaults to portalled. */
+  readonly withinPortal?: boolean;
 }
 
 interface BaseTargetType {
@@ -43,7 +45,7 @@ type TargetType = ResourceTypeTargetType | ProfileTargetType;
 export function ReferenceInput<T extends Resource = Resource>(props: ReferenceInputProps<T>): JSX.Element {
   const { onChange } = props;
   const medplum = useMedplum();
-  const [value, setValue] = useState<Reference<T> | undefined>(props.defaultValue);
+  const [value, setValue] = useState(props.defaultValue);
   const [targetTypes, setTargetTypes] = useState<TargetType[] | undefined>(() => createTargetTypes(props.targetTypes));
   const [targetType, setTargetType] = useState<TargetType | undefined>(() =>
     getInitialTargetType(props.defaultValue, targetTypes)
@@ -127,7 +129,7 @@ export function ReferenceInput<T extends Resource = Resource>(props: ReferenceIn
 
   const setValueHelper = useCallback(
     (item: T | undefined) => {
-      const newValue = item ? createReference<T>(item) : undefined;
+      const newValue = item ? createReference(item) : undefined;
       setValue(newValue);
       if (onChange) {
         onChange(newValue);
@@ -183,6 +185,7 @@ export function ReferenceInput<T extends Resource = Resource>(props: ReferenceIn
             }}
             name={props.name + '-resourceType'}
             placeholder="Resource Type"
+            withinPortal={props.withinPortal}
           />
         )}
         <ResourceInput
@@ -194,6 +197,7 @@ export function ReferenceInput<T extends Resource = Resource>(props: ReferenceIn
           searchCriteria={searchCriteria}
           onChange={setValueHelper}
           disabled={props.disabled}
+          withinPortal={props.withinPortal}
         />
       </Group>
     </>

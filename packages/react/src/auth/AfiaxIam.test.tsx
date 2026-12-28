@@ -15,6 +15,7 @@ import {
   LAST_ACTIVITY_KEY,
   signOutEverywhere,
 } from './AfiaxIam';
+import { vi } from 'vitest';
 
 const METHOD: AfiaxIamMethod = {
   domain: 'afiax-iam',
@@ -24,7 +25,7 @@ const METHOD: AfiaxIamMethod = {
 
 function withIam(medplum: MockClient, method: AfiaxIamMethod | undefined): void {
   const get = medplum.get.bind(medplum);
-  jest.spyOn(medplum, 'get').mockImplementation(((url: string | URL, options?: RequestInit) => {
+  vi.spyOn(medplum, 'get').mockImplementation(((url: string | URL, options?: RequestInit) => {
     if (url.toString().includes('auth/iam')) {
       return method ? Promise.resolve(method) : Promise.reject(new Error('Afiax IAM is not set up'));
     }
@@ -50,8 +51,8 @@ describe('Afiax IAM', () => {
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
-    jest.useRealTimers();
+    vi.restoreAllMocks();
+    vi.useRealTimers();
   });
 
   test('No button when the server has no Afiax IAM', async () => {
@@ -62,7 +63,7 @@ describe('Afiax IAM', () => {
   });
 
   test('Button sends the browser to Afiax IAM with state for this app', async () => {
-    const assign = jest.spyOn(locationUtils, 'assign').mockImplementation(() => {});
+    const assign = vi.spyOn(locationUtils, 'assign').mockImplementation(() => {});
     const medplum = new MockClient({ profile: null });
     withIam(medplum, METHOD);
     await setup(medplum, <AfiaxIamButton projectId="p1" />);
@@ -82,8 +83,8 @@ describe('Afiax IAM', () => {
   });
 
   test('autoStart goes to Afiax IAM without a click, leaving no history entry', async () => {
-    const assign = jest.spyOn(locationUtils, 'assign').mockImplementation(() => {});
-    const replace = jest.spyOn(locationUtils, 'replace').mockImplementation(() => {});
+    const assign = vi.spyOn(locationUtils, 'assign').mockImplementation(() => {});
+    const replace = vi.spyOn(locationUtils, 'replace').mockImplementation(() => {});
     const medplum = new MockClient({ profile: null });
     withIam(medplum, METHOD);
     await setup(medplum, <AfiaxIamButton autoStart />);
@@ -95,9 +96,9 @@ describe('Afiax IAM', () => {
   });
 
   test('Sign out after an Afiax IAM sign-in ends the IAM session too', async () => {
-    const assign = jest.spyOn(locationUtils, 'assign').mockImplementation(() => {});
+    const assign = vi.spyOn(locationUtils, 'assign').mockImplementation(() => {});
     const medplum = new MockClient();
-    const signOut = jest.spyOn(medplum, 'signOut');
+    const signOut = vi.spyOn(medplum, 'signOut');
     window.localStorage.setItem(AFIAX_IAM_END_SESSION_KEY, METHOD.endSessionUrl);
     expect(await signOutEverywhere(medplum)).toBe(true);
     expect(signOut).toHaveBeenCalled();
@@ -108,73 +109,73 @@ describe('Afiax IAM', () => {
   });
 
   test('Sign out after a password sign-in stays in the app', async () => {
-    const assign = jest.spyOn(locationUtils, 'assign').mockImplementation(() => {});
+    const assign = vi.spyOn(locationUtils, 'assign').mockImplementation(() => {});
     const medplum = new MockClient();
-    jest.spyOn(medplum, 'signOut').mockRejectedValue(new Error('expired'));
-    const clear = jest.spyOn(medplum, 'clear');
+    vi.spyOn(medplum, 'signOut').mockRejectedValue(new Error('expired'));
+    const clear = vi.spyOn(medplum, 'clear');
     expect(await signOutEverywhere(medplum)).toBe(false);
     expect(clear).toHaveBeenCalled();
     expect(assign).not.toHaveBeenCalled();
   });
 
   test('Idle: warns a minute before, then signs out', async () => {
-    jest.useFakeTimers();
-    const assign = jest.spyOn(locationUtils, 'assign').mockImplementation(() => {});
+    vi.useFakeTimers();
+    const assign = vi.spyOn(locationUtils, 'assign').mockImplementation(() => {});
     const medplum = new MockClient();
-    const signOut = jest.spyOn(medplum, 'signOut');
+    const signOut = vi.spyOn(medplum, 'signOut');
     await setup(medplum, <IdleSignOut timeoutMs={5 * 60_000} />);
 
     await act(async () => {
-      jest.advanceTimersByTime(4 * 60_000 + 1_000);
+      vi.advanceTimersByTime(4 * 60_000 + 1_000);
     });
     // Let the dialog's opening transition run
     await act(async () => {
-      jest.advanceTimersByTime(500);
+      vi.advanceTimersByTime(500);
     });
     expect(screen.getByText('Are you still there?')).toBeInTheDocument();
     expect(signOut).not.toHaveBeenCalled();
 
     await act(async () => {
-      jest.advanceTimersByTime(59_000);
+      vi.advanceTimersByTime(59_000);
     });
     expect(signOut).toHaveBeenCalled();
     expect(assign).toHaveBeenCalledWith('/signin');
   });
 
   test('Idle: "Stay signed in" and activity in another tab keep the session', async () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     const medplum = new MockClient();
-    const signOut = jest.spyOn(medplum, 'signOut');
+    const signOut = vi.spyOn(medplum, 'signOut');
     await setup(medplum, <IdleSignOut timeoutMs={5 * 60_000} />);
 
     await act(async () => {
-      jest.advanceTimersByTime(4 * 60_000 + 1_000);
+      vi.advanceTimersByTime(4 * 60_000 + 1_000);
     });
     // Let the dialog's opening transition run
     await act(async () => {
-      jest.advanceTimersByTime(500);
+      vi.advanceTimersByTime(500);
     });
     await act(async () => {
       fireEvent.click(screen.getByText('Stay signed in'));
     });
     await act(async () => {
-      jest.advanceTimersByTime(3 * 60_000);
+      vi.advanceTimersByTime(3 * 60_000);
     });
     // Another tab was used
     window.localStorage.setItem(LAST_ACTIVITY_KEY, String(Date.now()));
     await act(async () => {
-      jest.advanceTimersByTime(3 * 60_000);
+      vi.advanceTimersByTime(3 * 60_000);
     });
     expect(signOut).not.toHaveBeenCalled();
   });
 
   test('Idle: 0 switches it off', async () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     const medplum = new MockClient();
-    const signOut = jest.spyOn(medplum, 'signOut');
+    const signOut = vi.spyOn(medplum, 'signOut');
     await setup(medplum, <IdleSignOut timeoutMs={0} />);
     await act(async () => {
-      jest.advanceTimersByTime(60 * 60_000);
+      vi.advanceTimersByTime(60 * 60_000);
     });
     expect(signOut).not.toHaveBeenCalled();
   });

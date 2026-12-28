@@ -1,36 +1,28 @@
 // SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
 // SPDX-License-Identifier: Apache-2.0
 import type { WithId } from '@medplum/core';
-import { createReference, singularize } from '@medplum/core';
-import type {
-  AccessPolicy,
-  ClientApplication,
-  IdentityProvider,
-  Project,
-  ProjectMembership,
-  Reference,
-} from '@medplum/fhirtypes';
+import { createReference, forbidden, OperationOutcomeError, singularize } from '@medplum/core';
+import type { AccessPolicy, ClientApplication, Project, ProjectMembership, Reference } from '@medplum/fhirtypes';
 import type { Request, Response } from 'express';
-import { body } from 'express-validator';
 import { getAuthenticatedContext } from '../context';
+import { getDefaultAccessPolicy } from '../fhir/default-access-policies';
 import type { Repository } from '../fhir/repo';
 import { generateSecret } from '../oauth/keys';
-import { makeValidationMiddleware } from '../util/validator';
+import { makeValidationMiddleware, stringField } from '../util/validator';
 
 export const createClientValidator = makeValidationMiddleware([
-  body('name').notEmpty().withMessage('Client name is required'),
+  stringField('name', 'Client name is required').notEmpty(),
 ]);
 
 export async function createClientHandler(req: Request, res: Response): Promise<void> {
-  let project: Project;
-  const { project: localsProject, repo } = getAuthenticatedContext();
-  if (localsProject.superAdmin) {
-    project = { resourceType: 'Project', id: singularize(req.params.projectId) };
-  } else {
-    project = localsProject;
+  const ctx = getAuthenticatedContext();
+  const projectId = singularize(req.params.projectId) as string;
+  if (!ctx.project.superAdmin && projectId !== ctx.project.id) {
+    throw new OperationOutcomeError(forbidden);
   }
-
-  const client = await createClient(repo, {
+  const project =
+    projectId === ctx.project.id ? ctx.project : await ctx.repo.readResource<Project>('Project', projectId);
+  const client = await createClient(ctx.repo, {
     ...req.body,
     project,
   });
@@ -38,47 +30,35 @@ export async function createClientHandler(req: Request, res: Response): Promise<
   res.status(201).json(client);
 }
 
-export interface CreateClientRequest {
+export interface CreateClientRequest extends Partial<ClientApplication> {
   readonly project: Project;
-  readonly name: string;
-  readonly description?: string;
-  readonly redirectUris?: string[];
   readonly accessPolicy?: Reference<AccessPolicy>;
-  readonly identityProvider?: IdentityProvider;
-  readonly accessTokenLifetime?: string;
-  readonly refreshTokenLifetime?: string;
-
-  /** @deprecated Use redirectUris instead */
-  readonly redirectUri?: string;
 }
 
 export async function createClient(repo: Repository, request: CreateClientRequest): Promise<WithId<ClientApplication>> {
+  const { project, accessPolicy, meta, ...rest } = request;
+
   const systemRepo = repo.getSystemRepo();
   const client = await systemRepo.createResource<ClientApplication>({
+    ...rest,
     meta: {
-      project: request.project.id,
+      ...meta,
+      project: project.id,
       author: repo.getConfig().author,
     },
     resourceType: 'ClientApplication',
-    name: request.name,
-    secret: generateSecret(32),
-    description: request.description,
-    redirectUri: request.redirectUri,
-    redirectUris: request.redirectUris,
-    identityProvider: request.identityProvider,
-    accessTokenLifetime: request.accessTokenLifetime,
-    refreshTokenLifetime: request.refreshTokenLifetime,
+    secret: rest.secret ?? generateSecret(32),
   });
 
   await systemRepo.createResource<ProjectMembership>({
     meta: {
-      project: request.project.id,
+      project: project.id,
     },
     resourceType: 'ProjectMembership',
-    project: createReference(request.project),
+    project: createReference(project),
     user: createReference(client),
     profile: createReference(client),
-    accessPolicy: request.accessPolicy,
+    accessPolicy: accessPolicy ?? getDefaultAccessPolicy(project, 'ClientApplication'),
   });
 
   return client;

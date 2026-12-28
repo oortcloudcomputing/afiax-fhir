@@ -1,13 +1,22 @@
 // SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
 // SPDX-License-Identifier: Apache-2.0
 import type { Reference, Resource } from '@medplum/fhirtypes';
+import { isValidCronString } from '../cron';
 import type { Atom, AtomContext } from '../fhirlexer/parse';
 import type { TypedValue } from '../types';
 import { PropertyType, isResource } from '../types';
-import { calculateAge, getExtension, isEmpty, resolveId } from '../utils';
+import { calculateAge, getExtensions, isEmpty, resolveId } from '../utils';
 import { DotAtom, SymbolAtom } from './atoms';
 import { parseDateString } from './date';
-import { booleanToTypedValue, fhirPathIs, isQuantity, removeDuplicates, toJsBoolean, toTypedValue } from './utils';
+import {
+  booleanToTypedValue,
+  fhirPathIs,
+  isQuantity,
+  removeDuplicates,
+  singleton,
+  toJsBoolean,
+  toTypedValue,
+} from './utils';
 
 /*
  * Collection of FHIRPath
@@ -21,6 +30,25 @@ export type FhirPathFunction = (context: AtomContext, input: TypedValue[], ...ar
  * @returns Empty array.
  */
 const stub: FhirPathFunction = (): [] => [];
+
+/**
+ * Resolves a FHIRPath type specifier atom (as used by `is`, `as`, and `ofType`)
+ * to its type name. The specifier is either a simple identifier (`Quantity`) or a
+ * qualified identifier (`FHIR.Quantity`, `System.String`). Any other atom (a
+ * literal, arithmetic expression, etc.) does not name a type, so this returns the
+ * empty string and callers should treat the operation as yielding an empty collection.
+ * @param typeAtom - The type specifier atom (the right operand of `is`/`as`).
+ * @returns The resolved type name, or the empty string if the atom is not a type identifier.
+ */
+export function getTypeName(typeAtom: Atom): string {
+  if (typeAtom instanceof SymbolAtom) {
+    return typeAtom.name;
+  }
+  if (typeAtom instanceof DotAtom && typeAtom.left instanceof SymbolAtom && typeAtom.right instanceof SymbolAtom) {
+    return typeAtom.left.name + '.' + typeAtom.right.name;
+  }
+  return '';
+}
 
 export const functions: Record<string, FhirPathFunction> = {
   /*
@@ -189,7 +217,8 @@ export const functions: Record<string, FhirPathFunction> = {
       return booleanToTypedValue(false);
     }
 
-    return booleanToTypedValue(input.every((e) => otherArray.some((o) => o.value === e.value)));
+    const otherValues = new Set(otherArray.map((o) => o.value));
+    return booleanToTypedValue(input.every((e) => hasRawValue(otherValues, e.value)));
   },
 
   /**
@@ -217,7 +246,8 @@ export const functions: Record<string, FhirPathFunction> = {
       return booleanToTypedValue(false);
     }
 
-    return booleanToTypedValue(otherArray.every((e) => input.some((o) => o.value === e.value)));
+    const inputValues = new Set(input.map((o) => o.value));
+    return booleanToTypedValue(otherArray.every((e) => hasRawValue(inputValues, e.value)));
   },
 
   /**
@@ -250,9 +280,12 @@ export const functions: Record<string, FhirPathFunction> = {
    */
   distinct: (_context: AtomContext, input: TypedValue[]): TypedValue[] => {
     const result: TypedValue[] = [];
-    for (const value of input) {
-      if (!result.some((e) => e.value === value.value)) {
-        result.push(value);
+    const seen = new Set<unknown>();
+    for (const typedValue of input) {
+      const value = typedValue.value;
+      if (!hasRawValue(seen, value)) {
+        seen.add(value);
+        result.push(typedValue);
       }
     }
     return result;
@@ -339,7 +372,11 @@ export const functions: Record<string, FhirPathFunction> = {
    * @returns A collection containing only those elements in the input collection that are of the given type or a subclass thereof.
    */
   ofType: (_context: AtomContext, input: TypedValue[], criteria: Atom): TypedValue[] => {
-    return input.filter((e) => e.type === (criteria as SymbolAtom).name);
+    const typeName = getTypeName(criteria);
+    if (!typeName) {
+      return [];
+    }
+    return input.filter((e) => fhirPathIs(e, typeName));
   },
 
   /*
@@ -447,9 +484,6 @@ export const functions: Record<string, FhirPathFunction> = {
     if (typeof numValue !== 'number') {
       throw new TypeError('Expected a number for take(num)');
     }
-    if (numValue >= input.length) {
-      return input;
-    }
     if (numValue <= 0) {
       return [];
     }
@@ -472,9 +506,12 @@ export const functions: Record<string, FhirPathFunction> = {
       return input;
     }
     const otherArray = other.eval(context, getRootInput(context));
+    const otherValues = new Set(otherArray.map((e) => e.value));
+    const seen = new Set<unknown>();
     const result: TypedValue[] = [];
     for (const value of input) {
-      if (!result.some((e) => e.value === value.value) && otherArray.some((e) => e.value === value.value)) {
+      if (hasRawValue(otherValues, value.value) && !seen.has(value.value)) {
+        seen.add(value.value);
         result.push(value);
       }
     }
@@ -498,9 +535,10 @@ export const functions: Record<string, FhirPathFunction> = {
       return input;
     }
     const otherArray = other.eval(context, getRootInput(context));
+    const otherValues = new Set(otherArray.map((e) => e.value));
     const result: TypedValue[] = [];
     for (const value of input) {
-      if (!otherArray.some((e) => e.value === value.value)) {
+      if (!hasRawValue(otherValues, value.value)) {
         result.push(value);
       }
     }
@@ -1684,12 +1722,7 @@ export const functions: Record<string, FhirPathFunction> = {
    * @returns True if the input element is of the desired type.
    */
   is: (_context: AtomContext, input: TypedValue[], typeAtom: Atom): TypedValue[] => {
-    let typeName = '';
-    if (typeAtom instanceof SymbolAtom) {
-      typeName = typeAtom.name;
-    } else if (typeAtom instanceof DotAtom) {
-      typeName = (typeAtom.left as SymbolAtom).name + '.' + (typeAtom.right as SymbolAtom).name;
-    }
+    const typeName = getTypeName(typeAtom);
     if (!typeName) {
       return [];
     }
@@ -1757,12 +1790,25 @@ export const functions: Record<string, FhirPathFunction> = {
 
   /**
    * The as operator can be used to treat a value as a specific type.
-   * @param _context - The evaluation context.
+   * @param context - The evaluation context.
    * @param input - The input value.
+   * @param specifier - The type specifier.
    * @returns The value as the specific type.
    */
-  as: (_context: AtomContext, input: TypedValue[]): TypedValue[] => {
-    return input;
+  as: (context: AtomContext, input: TypedValue[], specifier: Atom): TypedValue[] => {
+    // Per the FHIRPath spec, for `x as T`:
+    //   - if the right operand cannot be resolved to a valid type identifier, throw;
+    //   - if the input contains more than one item, throw (handled by `singleton`);
+    //   - otherwise return the item when it is of type T (or a subtype), else empty.
+    // See: https://hl7.org/fhirpath/N1/#:~:text=in%20a%20model.-,Type%20specifiers%20can%20have%20qualifiers%2C%20e.g.%20FHIR.Patient%2C%20where%20the%20qualifier%20is%20the%20name%20of%20the%20model.,-Patient.contained.all
+    const dataType = getTypeName(specifier);
+    if (!dataType) {
+      throw new Error(
+        `Expected a valid type identifier as the right operand of 'as', but found ${specifier.toString()}`
+      );
+    }
+    const value = singleton(input);
+    return value && fhirPathIs(value, dataType) ? [value] : [];
   },
 
   /*
@@ -1833,7 +1879,7 @@ export const functions: Record<string, FhirPathFunction> = {
    * @returns The resource key.
    */
   getResourceKey: (_context: AtomContext, input: TypedValue[]): TypedValue[] => {
-    const resource = input[0].value as Resource;
+    const resource = input[0]?.value as Resource;
     if (!resource?.id) {
       return [];
     }
@@ -1860,7 +1906,7 @@ export const functions: Record<string, FhirPathFunction> = {
    * @returns The reference key.
    */
   getReferenceKey: (context: AtomContext, input: TypedValue[], typeAtom: Atom): TypedValue[] => {
-    const reference = input[0].value as Reference;
+    const reference = input[0]?.value as Reference;
     if (!reference?.reference) {
       return [];
     }
@@ -1876,16 +1922,39 @@ export const functions: Record<string, FhirPathFunction> = {
     return [{ type: PropertyType.id, value: resolveId(reference) }];
   },
 
+  /**
+   * Returns true if the input string is a cron expression the Medplum job scheduler can run.
+   *
+   * This is a Medplum extension, not part of the FHIRPath specification.
+   *
+   * If the input collection is empty, the result is empty ({ }).
+   *
+   * If the input collection contains multiple items, the evaluation of the expression will end and signal an error to the calling environment.
+   * @param context - The evaluation context.
+   * @param input - The input collection.
+   * @returns True if the input string is a valid cron expression.
+   */
+  isValidCron: (context: AtomContext, input: TypedValue[]): TypedValue[] => {
+    return applyStringFunc(isValidCronString, context, input);
+  },
+
+  /**
+   * Returns every extension with the given URL on every item in the input collection.
+   *
+   * Equivalent to `.extension.where(url = string)`.
+   *
+   * See: https://hl7.org/fhir/fhirpath.html#functions
+   *
+   * @param context - The evaluation context.
+   * @param input - The input collection.
+   * @param urlAtom - The extension URL.
+   * @returns All matching extensions.
+   */
   extension: (context: AtomContext, input: TypedValue[], urlAtom: Atom): TypedValue[] => {
     const url = urlAtom.eval(context, input)[0].value as string;
-    const resource = input?.[0]?.value;
-    if (resource) {
-      const extension = getExtension(resource, url);
-      if (extension) {
-        return [{ type: PropertyType.Extension, value: extension }];
-      }
-    }
-    return [];
+    return input.flatMap((e) =>
+      getExtensions(e.value, url).map((extension) => ({ type: PropertyType.Extension, value: extension }))
+    );
   },
 };
 
@@ -1957,4 +2026,15 @@ function getRootInput(context: AtomContext): [TypedValue] {
     last = last.parent;
   }
   return [last.variables.$this];
+}
+
+/**
+ * Returns true if the set contains a value that is `===` to the given value.
+ * Same as `Set.has`, except NaN never matches, as with `===`.
+ * @param values - The set of raw values.
+ * @param value - The raw value to look up.
+ * @returns True if the value is in the set.
+ */
+function hasRawValue(values: Set<unknown>, value: unknown): boolean {
+  return !Number.isNaN(value) && values.has(value);
 }

@@ -1,20 +1,18 @@
 // SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
 // SPDX-License-Identifier: Apache-2.0
-import { createReference, Operator, resolveId } from '@medplum/core';
-import type { Patient } from '@medplum/fhirtypes';
+import { badRequest, createReference, Operator, resolveId } from '@medplum/core';
+import type { Login, Patient, ProjectMembership } from '@medplum/fhirtypes';
 import { randomUUID } from 'crypto';
 import express from 'express';
-import { pwnedPassword } from 'hibp';
-import fetch from 'node-fetch';
 import request from 'supertest';
+import { vi } from 'vitest';
 import { initApp, shutdownApp } from '../app';
 import { loadTestConfig } from '../config/loader';
-import { getGlobalSystemRepo } from '../fhir/repo';
-import { setupPwnedPasswordMock, setupRecaptchaMock, withTestContext } from '../test.setup';
+import { getGlobalSystemRepo, getProjectSystemRepo } from '../fhir/repo';
+import { setupRecaptchaMock, withTestContext } from '../test.setup';
+import { registerNew } from './register';
 
-jest.mock('hibp');
-jest.mock('node-fetch');
-
+const fetchMock = vi.spyOn(globalThis, 'fetch');
 const app = express();
 
 describe('New patient', () => {
@@ -28,10 +26,8 @@ describe('New patient', () => {
   });
 
   beforeEach(async () => {
-    (fetch as unknown as jest.Mock).mockClear();
-    (pwnedPassword as unknown as jest.Mock).mockClear();
-    setupPwnedPasswordMock(pwnedPassword as unknown as jest.Mock, 0);
-    setupRecaptchaMock(fetch as unknown as jest.Mock, true);
+    fetchMock.mockClear();
+    setupRecaptchaMock(true);
   });
 
   test('Patient registration', async () => {
@@ -50,25 +46,31 @@ describe('New patient', () => {
         codeChallenge: 'xyz',
         codeChallengeMethod: 'plain',
       });
-    expect(res1.status).toBe(200);
+    expect(res1).toHaveStatus(200);
 
     const res2 = await request(app).post('/auth/newproject').type('json').send({
       login: res1.body.login,
       projectName: 'Christina Project',
     });
-    expect(res2.status).toBe(200);
+    expect(res2).toHaveStatus(200);
 
     const res3 = await request(app).post('/oauth2/token').type('form').send({
       grant_type: 'authorization_code',
       code: res2.body.code,
       code_verifier: 'xyz',
     });
-    expect(res3.status).toBe(200);
+    expect(res3).toHaveStatus(200);
 
     const projectId = resolveId(res3.body.project) as string;
 
-    // Try to register as a patient in the new project
-    // (This should fail)
+    // Enable open registration. New projects already have a Patient entry in defaultAccessPolicies.
+    await withTestContext(async () => {
+      await systemRepo.patchResource('Project', projectId, [
+        { op: 'add', path: '/setting', value: [{ name: 'openPatientRegistration', valueBoolean: true }] },
+      ]);
+    });
+
+    // Register as a patient in the new project
     const res4 = await request(app)
       .post('/auth/newuser')
       .type('json')
@@ -82,80 +84,46 @@ describe('New patient', () => {
         codeChallenge: 'xyz',
         codeChallengeMethod: 'plain',
       });
-    expect(res4.status).toBe(200);
+    expect(res4).toHaveStatus(200);
+
+    // Try to use the login for a different project
+    // (This should fail)
+    const res4b = await request(app).post('/auth/newpatient').type('json').send({
+      login: res4.body.login,
+      projectId: randomUUID(),
+    });
+    expect(res4b).toHaveStatus(400);
+    expect(res4b.body).toMatchObject(badRequest('Invalid project'));
 
     const res5 = await request(app).post('/auth/newpatient').type('json').send({
       login: res4.body.login,
       projectId: projectId,
     });
-    expect(res5.status).toBe(400);
-
-    // As Christina, create a default access policy for new patients
-    const res6 = await request(app)
-      .post(`/fhir/R4/AccessPolicy`)
-      .set('Authorization', 'Bearer ' + res3.body.access_token)
-      .type('json')
-      .send({
-        resourceType: 'AccessPolicy',
-        name: 'Default Patient Policy',
-        compartment: {
-          reference: '%patient',
-        },
-        resource: [
-          {
-            resourceType: 'Patient',
-            criteria: 'Patient?_id=%patient.id',
-          },
-          {
-            resourceType: 'Observation',
-            criteria: 'Observation?subject=%patient',
-          },
-        ],
-      });
-    expect(res6.status).toBe(201);
-
-    // As a super admin, enable patient registration
-    await withTestContext(() =>
-      systemRepo.patchResource('Project', projectId, [
-        {
-          op: 'add',
-          path: '/defaultPatientAccessPolicy',
-          value: createReference(res6.body),
-        },
-      ])
-    );
-
-    // Try to register as a patient in the new project
-    // (This should succeed)
-    const res7 = await request(app).post('/auth/newpatient').type('json').send({
-      login: res4.body.login,
-      projectId,
-    });
-    expect(res7.status).toBe(200);
-    expect(res7.body.code).toBeDefined();
+    expect(res5).toHaveStatus(200);
+    expect(res5.body.code).toBeDefined();
 
     // Try to reuse the login
     // (This should fail)
-    const res8 = await request(app).post('/auth/newpatient').type('json').send({
+    const res6 = await request(app).post('/auth/newpatient').type('json').send({
       login: res4.body.login,
       projectId,
     });
-    expect(res8.status).toBe(400);
+    expect(res6).toHaveStatus(400);
 
     // Try to register as a patient without a login
     // (This should fail)
-    const res9 = await request(app).post('/auth/newpatient').type('json').send({
+    const res7 = await request(app).post('/auth/newpatient').type('json').send({
       projectId,
     });
-    expect(res9.status).toBe(400);
+    expect(res7).toHaveStatus(400);
 
     // Get the Patient
-    const res10 = await request(app)
+    const res8 = await request(app)
       .get(`/fhir/R4/Patient`)
       .set('Authorization', 'Bearer ' + res3.body.access_token);
-    expect(res10.status).toBe(200);
+    expect(res8).toHaveStatus(200);
 
-    const patient = res10.body.entry[0].resource as Patient;
+    const patient = res8.body.entry[0].resource as Patient;
 
     // Get the ProjectMembership
     const membershipBundle = await systemRepo.search({
@@ -167,7 +135,7 @@ describe('New patient', () => {
     expect(membershipBundle.entry).toHaveLength(1);
 
     // Create an observation for the new patient
-    const res11 = await request(app)
+    const res9 = await request(app)
       .post(`/fhir/R4/Observation`)
       .set('Authorization', 'Bearer ' + res3.body.access_token)
       .type('json')
@@ -177,10 +145,10 @@ describe('New patient', () => {
         code: { text: 'test' },
         subject: createReference(patient),
       });
-    expect(res11.status).toBe(201);
+    expect(res9).toHaveStatus(201);
 
     // Create an observation for a different patient
-    const res12 = await request(app)
+    const res10 = await request(app)
       .post(`/fhir/R4/Observation`)
       .set('Authorization', 'Bearer ' + res3.body.access_token)
       .type('json')
@@ -190,23 +158,182 @@ describe('New patient', () => {
         code: { text: 'test' },
         subject: { reference: randomUUID() },
       });
-    expect(res12.status).toBe(201);
+    expect(res10).toHaveStatus(201);
 
     // Login as the patient
-    const res13 = await request(app).post('/oauth2/token').type('form').send({
+    const res11 = await request(app).post('/oauth2/token').type('form').send({
       grant_type: 'authorization_code',
-      code: res7.body.code,
+      code: res5.body.code,
       code_verifier: 'xyz',
     });
-    expect(res13.status).toBe(200);
+    expect(res11).toHaveStatus(200);
 
     // Make sure that the patient can only access their observations
-    const res14 = await request(app)
+    const res12 = await request(app)
       .get(`/fhir/R4/Observation`)
-      .set('Authorization', 'Bearer ' + res13.body.access_token);
-    expect(res14.status).toBe(200);
-    expect(res14.body.entry).toHaveLength(1);
-    expect(res14.body.entry[0].resource.id).toStrictEqual(res11.body.id);
+      .set('Authorization', 'Bearer ' + res11.body.access_token);
+    expect(res12).toHaveStatus(200);
+    expect(res12.body.entry).toHaveLength(1);
+    expect(res12.body.entry[0].resource.id).toStrictEqual(res9.body.id);
+  });
+
+  test('Uses legacy defaultPatientAccessPolicy when defaultAccessPolicies has no Patient entry', async () => {
+    const { project } = await withTestContext(() =>
+      registerNew({
+        firstName: 'Owner',
+        lastName: 'Owner',
+        projectName: 'Legacy Policy',
+        email: `owner${randomUUID()}@example.com`,
+        password: 'password!@#',
+      })
+    );
+    const legacyPolicy = project.defaultAccessPolicies?.find((p) => p.profileType === 'Patient')?.accessPolicy;
+    expect(legacyPolicy).toBeDefined();
+
+    await withTestContext(async () => {
+      const systemRepo = getGlobalSystemRepo();
+      await systemRepo.updateResource({
+        ...project,
+        defaultAccessPolicies: project.defaultAccessPolicies?.filter((p) => p.profileType !== 'Patient'),
+        defaultPatientAccessPolicy: legacyPolicy,
+        setting: [{ name: 'openPatientRegistration', valueBoolean: true }],
+      });
+    });
+
+    const res1 = await request(app)
+      .post('/auth/newuser')
+      .type('json')
+      .send({
+        projectId: project.id,
+        firstName: 'Peggy',
+        lastName: 'Patient',
+        email: `peggy${randomUUID()}@example.com`,
+        password: 'password!@#',
+        recaptchaToken: 'xyz',
+      });
+    expect(res1).toHaveStatus(200);
+
+    const res2 = await request(app).post('/auth/newpatient').type('json').send({
+      login: res1.body.login,
+      projectId: project.id,
+    });
+    expect(res2).toHaveStatus(200);
+
+    const login = await getGlobalSystemRepo().readResource<Login>('Login', res1.body.login);
+    const membershipRef = login.membership;
+    if (!membershipRef) {
+      throw new Error('Expected login membership');
+    }
+    const membership = await getGlobalSystemRepo().readReference(membershipRef);
+    expect(membership.accessPolicy?.reference).toBe(legacyPolicy?.reference);
+  });
+
+  test('Requires default patient access policy in the project', async () => {
+    const register = (projectName: string): ReturnType<typeof registerNew> =>
+      withTestContext(() =>
+        registerNew({
+          firstName: 'Owner',
+          lastName: 'Owner',
+          projectName,
+          email: `owner${randomUUID()}@example.com`,
+          password: 'password!@#',
+        })
+      );
+    const { project } = await register('Project A');
+    const { project: otherProject } = await register('Project B');
+    const systemRepo = getGlobalSystemRepo();
+
+    await withTestContext(async () => {
+      const otherPatient = await (
+        await getProjectSystemRepo(otherProject)
+      ).createResource<Patient>({
+        resourceType: 'Patient',
+        name: [{ given: ['Other'], family: 'Patient' }],
+      });
+      await systemRepo.updateResource({
+        ...project,
+        defaultAccessPolicies: project.defaultAccessPolicies?.filter((p) => p.profileType !== 'Patient'),
+        defaultPatientAccessPolicy: { reference: `Patient/${otherPatient.id}` },
+        setting: [{ name: 'openPatientRegistration', valueBoolean: true }],
+      });
+    });
+
+    const res1 = await request(app)
+      .post('/auth/newuser')
+      .type('json')
+      .send({
+        projectId: project.id,
+        firstName: 'Peggy',
+        lastName: 'Patient',
+        email: `peggy${randomUUID()}@example.com`,
+        password: 'password!@#',
+        recaptchaToken: 'xyz',
+      });
+    expect(res1).toHaveStatus(200);
+
+    const res2 = await request(app).post('/auth/newpatient').type('json').send({
+      login: res1.body.login,
+      projectId: project.id,
+    });
+    expect(res2).toHaveStatus(404);
+
+    const memberships = await systemRepo.searchResources<ProjectMembership>({
+      resourceType: 'ProjectMembership',
+      filters: [
+        { code: 'project', operator: Operator.EQUALS, value: `Project/${project.id}` },
+        { code: 'profile-type', operator: Operator.EQUALS, value: 'Patient' },
+      ],
+    });
+    expect(memberships).toHaveLength(0);
+  });
+
+  test('Fails when open registration is not enabled', async () => {
+    // Register as Christina
+    const res1 = await request(app)
+      .post('/auth/newuser')
+      .type('json')
+      .send({
+        firstName: 'Christina',
+        lastName: 'Smith',
+        email: `christina${randomUUID()}@example.com`,
+        password: 'password!@#',
+        recaptchaToken: 'xyz',
+        codeChallenge: 'xyz',
+        codeChallengeMethod: 'plain',
+      });
+    expect(res1).toHaveStatus(200);
+
+    const res2 = await request(app).post('/auth/newproject').type('json').send({
+      login: res1.body.login,
+      projectName: 'Christina Project',
+    });
+    expect(res2).toHaveStatus(200);
+
+    const res3 = await request(app).post('/oauth2/token').type('form').send({
+      grant_type: 'authorization_code',
+      code: res2.body.code,
+      code_verifier: 'xyz',
+    });
+    expect(res3).toHaveStatus(200);
+
+    const projectId = resolveId(res3.body.project) as string;
+
+    // New projects have a Patient default access policy, but openPatientRegistration is off
+    const res4 = await request(app)
+      .post('/auth/newuser')
+      .type('json')
+      .send({
+        projectId,
+        firstName: 'Peggy',
+        lastName: 'Patient',
+        email: `peggy${randomUUID()}@example.com`,
+        password: 'password!@#',
+        recaptchaToken: 'xyz',
+        codeChallenge: 'xyz',
+        codeChallengeMethod: 'plain',
+      });
+    expect(res4).toHaveStatus(400);
+    expect(res4.body).toMatchObject(badRequest('Project does not allow open registration'));
   });
 
   test('Afiax: no open registration in a project with selfRegistration false (ADR-025)', async () => {
@@ -246,6 +373,7 @@ describe('New patient', () => {
     await withTestContext(() =>
       systemRepo.patchResource('Project', projectId, [
         { op: 'add', path: '/defaultPatientAccessPolicy', value: createReference(policy.body) },
+        { op: 'add', path: '/setting', value: [{ name: 'openPatientRegistration', valueBoolean: true }] },
       ])
     );
 
@@ -268,7 +396,11 @@ describe('New patient', () => {
     // Close self-registration
     await withTestContext(() =>
       systemRepo.patchResource('Project', projectId, [
-        { op: 'add', path: '/setting', value: [{ name: 'selfRegistration', valueBoolean: false }] },
+        { op: 'add', path: '/setting', value: [
+            { name: 'openPatientRegistration', valueBoolean: true },
+            { name: 'selfRegistration', valueBoolean: false },
+          ],
+        },
       ])
     );
 

@@ -5,6 +5,7 @@ import { MedplumProvider } from '@medplum/react-hooks';
 import type { JSX } from 'react';
 import { act, fireEvent, render, screen, waitFor } from '../test-utils/render';
 import { NewProjectForm } from './NewProjectForm';
+import { vi } from 'vitest';
 
 describe('NewProjectForm', () => {
   function setup(ui: JSX.Element): void {
@@ -12,7 +13,7 @@ describe('NewProjectForm', () => {
   }
 
   test('renders country pack choices', async () => {
-    setup(<NewProjectForm login="test-login" handleAuthResponse={jest.fn()} />);
+    setup(<NewProjectForm login="test-login" handleAuthResponse={vi.fn()} />);
 
     expect(screen.getByLabelText('Project Name', { exact: false })).toBeInTheDocument();
     expect(screen.getByLabelText('Country Pack', { exact: false })).toBeInTheDocument();
@@ -22,8 +23,8 @@ describe('NewProjectForm', () => {
 
   test('submits selected country pack', async () => {
     const medplum = new MockClient();
-    medplum.startNewProject = jest.fn(async () => ({ login: 'test-login', code: 'test-code' }));
-    const handleAuthResponse = jest.fn();
+    medplum.startNewProject = vi.fn(async () => ({ login: 'test-login', code: 'test-code' }));
+    const handleAuthResponse = vi.fn();
 
     render(<NewProjectForm login="test-login" handleAuthResponse={handleAuthResponse} />, ({ children }) => (
       <MedplumProvider medplum={medplum}>{children}</MedplumProvider>

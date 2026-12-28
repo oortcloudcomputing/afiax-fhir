@@ -80,7 +80,7 @@ function NationalRecordPublicationPanelContent(props: NationalRecordPublicationP
   const [includeConditions, setIncludeConditions] = useState(true);
   const [includeEncounters, setIncludeEncounters] = useState(false);
 
-  const currentResult: PublicationResult | undefined = (result ?? persisted) as PublicationResult | undefined;
+  const currentResult: PublicationResult | undefined = (result ?? persisted);
 
   async function handlePublish(): Promise<void> {
     setPublishing(true);

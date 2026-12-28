@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
 // SPDX-License-Identifier: Apache-2.0
 import type { MedplumClient, WithId } from '@medplum/core';
-import { ContentType, encodeBase64, OAuthSigningAlgorithm } from '@medplum/core';
+import { ContentType, encodeBase64, isOk, normalizeErrorString, OAuthSigningAlgorithm } from '@medplum/core';
 import type { Bot, Extension, OperationOutcome } from '@medplum/fhirtypes';
 import { Command } from 'commander';
 import { SignJWT } from 'jose';
@@ -9,6 +9,7 @@ import { createHmac, createPrivateKey, randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, extname, resolve } from 'node:path';
 import { isPromise } from 'node:util/types';
+import type { TarInput } from 'tar';
 import { extract } from 'tar';
 import { FileSystemStorage } from './storage';
 
@@ -85,6 +86,9 @@ export async function deployBot(medplum: MedplumClient, botConfig: MedplumBotCon
     filename: basename(codePath),
   });
   console.log('Deploy result: ' + deployResult.issue?.[0]?.details?.text);
+  if (!isOk(deployResult)) {
+    throw new Error(`Bot deploy failed: ${normalizeErrorString(deployResult)}`);
+  }
 }
 
 export async function createBot(
@@ -111,8 +115,8 @@ export async function createBot(
     dist: distFile,
   };
 
-  await saveBot(medplum, botConfig as MedplumBotConfig, bot);
-  await deployBot(medplum, botConfig as MedplumBotConfig, bot);
+  await saveBot(medplum, botConfig, bot);
+  await deployBot(medplum, botConfig, bot);
   console.log(`Success! Bot created: ${bot.id}`);
 
   if (writeConfig) {
@@ -200,22 +204,24 @@ function escapeRegex(str: string): string {
 }
 
 /**
- * Creates a safe tar extractor that limits the number of files and total size.
+ * Extracts a tar archive into a directory, limiting the number of files and total size.
  *
  * Expanding archive files without controlling resource consumption is security-sensitive
  *
  * See: https://sonarcloud.io/organizations/medplum/rules?open=typescript%3AS5042&rule_key=typescript%3AS5042
- * @param destinationDir - The destination directory where all files will be extracted.
- * @returns A tar file extractor.
+ * @param input - The archive data.
+ * @param destinationDir - The absolute path of the existing directory where all files will be extracted.
+ * @returns A promise that resolves when the archive is extracted.
  */
-export function safeTarExtractor(destinationDir: string): NodeJS.WritableStream {
+export async function safeTarExtract(input: TarInput, destinationDir: string): Promise<void> {
   const MAX_FILES = 100;
   const MAX_SIZE = 10 * 1024 * 1024; // 10 MB
 
   let fileCount = 0;
   let totalSize = 0;
 
-  return extract({
+  await extract({
+    input,
     cwd: destinationDir,
     filter: (_path, entry) => {
       fileCount++;
@@ -249,6 +255,10 @@ export function getCodeContentType(filename: string): string {
     return ContentType.TYPESCRIPT;
   }
   return ContentType.TEXT;
+}
+
+export function getProfileName(options: { profile?: string }): string {
+  return options.profile ?? process.env['MEDPLUM_PROFILE'] ?? 'default';
 }
 
 export function saveProfile(profileName: string, options: Profile): Profile {

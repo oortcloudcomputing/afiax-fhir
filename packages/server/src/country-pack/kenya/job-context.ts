@@ -20,12 +20,9 @@ export const KenyaSchedulerDisplay = 'Afiax surveillance scheduler';
  * @param project - The project the job acts on.
  * @returns The job context.
  */
-export function buildKenyaJobContext(project: WithId<Project>): KenyaContext {
-  const systemRepo = getProjectSystemRepo(project);
-  return {
-    project,
-    repo: systemRepo,
-    systemRepo,
-    profile: { reference: `Project/${project.id}`, display: KenyaSchedulerDisplay },
-  } as unknown as KenyaContext;
+export async function buildKenyaJobContext(project: WithId<Project>): Promise<KenyaContext> {
+  const systemRepo = await getProjectSystemRepo(project);
+  // Only the profile needs a cast: the job acts as the project, which is not a profile type
+  const profile = { reference: `Project/${project.id}`, display: KenyaSchedulerDisplay } as KenyaContext['profile'];
+  return { project, repo: systemRepo, systemRepo, profile };
 }

@@ -4,6 +4,7 @@ import type { Bundle, Flag, Patient, Project } from '@medplum/fhirtypes';
 import { allOk } from '@medplum/core';
 import { enforceKenyaSecurityLabels } from './security-labels';
 import type { FhirResponse } from '@medplum/fhir-router';
+import { vi } from 'vitest';
 
 const ConfidentialitySystem = 'http://terminology.hl7.org/CodeSystem/v3-Confidentiality';
 const BreakGlassFlagSystem = 'https://afiax.africa/CodeSystem/kenya-security-flag';
@@ -25,7 +26,7 @@ function makeCtx(overrides: Partial<{
       isSuperAdmin: () => superAdmin,
     },
     systemRepo: {
-      search: jest.fn(async (): Promise<Bundle<Flag>> => ({
+      search: vi.fn(async (): Promise<Bundle<Flag>> => ({
         resourceType: 'Bundle',
         type: 'searchset',
         entry: flags.map((r) => ({ resource: r })),

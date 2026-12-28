@@ -8,22 +8,24 @@ import request from 'supertest';
 import { initApp, shutdownApp } from '../../app';
 import { loadTestConfig } from '../../config/loader';
 import { sendEmail } from '../../email/email';
-import { getGlobalSystemRepo } from '../../fhir/repo';
+import { getProjectSystemRepo } from '../../fhir/repo';
 import { createTestProject, withTestContext } from '../../test.setup';
 import { runWeeklyIdsrForProject } from '../../workers/kenya-surveillance';
 import { retryFailedKenyaIdsrDeliveries } from './idsr-delivery';
 import { buildKenyaJobContext } from './job-context';
+import type { Mock } from 'vitest';
+import { vi } from 'vitest';
 
-jest.mock('../../email/email', () => ({ sendEmail: jest.fn(async () => undefined) }));
+vi.mock('../../email/email', () => ({ sendEmail: vi.fn(async () => undefined) }));
 
 // Intercept only KHIS calls; everything else (e.g. KNHTS) uses the real fetch
 let mockKhisAvailable = true;
 const mockKhisCalls: { url: string; body: any }[] = [];
-jest.mock('node-fetch', () => {
-  const actual = jest.requireActual('node-fetch');
-  const mockFetch = jest.fn(async (url: string, init?: { body?: string }) => {
+vi.mock('node-fetch', async () => {
+  const actual = await vi.importActual<any>('node-fetch');
+  const mockFetch = vi.fn(async (url: string, init?: { body?: string }) => {
     if (!url.includes('hiskenya')) {
-      return actual(url, init);
+      return actual.default(url, init);
     }
     mockKhisCalls.push({ url, body: init?.body ? JSON.parse(init.body) : undefined });
     if (!mockKhisAvailable) {
@@ -39,7 +41,7 @@ jest.mock('node-fetch', () => {
     const text = JSON.stringify(json);
     return { ok: true, status: 200, json: async () => json, text: async () => text };
   });
-  return Object.assign(mockFetch, { default: mockFetch, __esModule: true });
+  return { default: mockFetch };
 });
 
 const app = express();
@@ -120,8 +122,8 @@ describe('IDSR reporting to KHIS', () => {
     });
     accessToken = result.accessToken;
     project = result.project;
-    await withTestContext(() =>
-      getGlobalSystemRepo().createResource<Organization>({
+    await withTestContext(async () =>
+      (await getProjectSystemRepo(project)).createResource<Organization>({
         resourceType: 'Organization',
         meta: { project: project.id },
         name: 'Kisumu Test Hospital',
@@ -137,7 +139,7 @@ describe('IDSR reporting to KHIS', () => {
   beforeEach(() => {
     mockKhisCalls.length = 0;
     mockKhisAvailable = true;
-    (sendEmail as jest.Mock).mockClear();
+    (sendEmail as Mock).mockClear();
   });
 
   test('Cholera diagnosis is sent to KHIS and the county in real time (DHA REP-IMM-001)', async () => {
@@ -172,14 +174,14 @@ describe('IDSR reporting to KHIS', () => {
     const failed = await waitForNotificationTask(condition, 'delivery-failed');
     expect(failed?.note?.at(-1)?.text).toContain('ECONNREFUSED');
     expect(sendEmail).toHaveBeenCalledTimes(1);
-    const mail = (sendEmail as jest.Mock).mock.calls[0][1];
+    const mail = (sendEmail as Mock).mock.calls[0][1];
     expect(mail.subject).toBe('IDSR immediate notification: Cholera at Kisumu Test Hospital');
     expect(mail.text).toContain('THIS CASE IS NOT IN KHIS YET');
     expect(mail.html).toContain('Cholera');
 
     // Two more hourly retries while KHIS is still down: no more emails, and one note that counts
     for (let i = 0; i < 2; i++) {
-      await withTestContext(() => retryFailedKenyaIdsrDeliveries(buildKenyaJobContext(project)));
+      await withTestContext(async () => retryFailedKenyaIdsrDeliveries(await buildKenyaJobContext(project)));
     }
     expect(sendEmail).toHaveBeenCalledTimes(1);
     const stillFailed = await waitForNotificationTask(condition, 'delivery-failed');
@@ -188,7 +190,7 @@ describe('IDSR reporting to KHIS', () => {
     expect(failureNotes[0]?.text).toMatch(/^KHIS delivery failed 3 times/);
 
     mockKhisAvailable = true;
-    const result = await withTestContext(() => retryFailedKenyaIdsrDeliveries(buildKenyaJobContext(project)));
+    const result = await withTestContext(async () => retryFailedKenyaIdsrDeliveries(await buildKenyaJobContext(project)));
     expect(result.delivered).toBeGreaterThanOrEqual(1);
     expect(await waitForNotificationTask(condition, 'reported')).toBeDefined();
     // Reported at last, still without a second email to the county
@@ -220,8 +222,8 @@ describe('IDSR reporting to KHIS', () => {
   });
 
   test('With two facilities, a case is reported under its encounter facility', async () => {
-    const second = await withTestContext(() =>
-      getGlobalSystemRepo().createResource<Organization>({
+    const second = await withTestContext(async () =>
+      (await getProjectSystemRepo(project)).createResource<Organization>({
         resourceType: 'Organization',
         meta: { project: project.id },
         name: 'Kisumu Annex Clinic',

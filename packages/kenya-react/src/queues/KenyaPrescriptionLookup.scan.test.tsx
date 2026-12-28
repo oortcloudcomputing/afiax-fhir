@@ -3,9 +3,10 @@
 import { MockClient } from '@medplum/mock';
 import { act, fireEvent, renderWithMedplum, screen, waitFor } from '../test-utils/render';
 import { KenyaPrescriptionLookup } from './KenyaPrescriptionLookup';
+import { vi } from 'vitest';
 
 // The camera itself cannot run here: the scanner "reads" a code as soon as it opens
-jest.mock('./PrescriptionQrScanner', () => ({
+vi.mock('./PrescriptionQrScanner', () => ({
   PrescriptionQrScanner: (props: { opened: boolean; onScan: (code: string) => void }) => {
     if (props.opened) {
       setTimeout(() => props.onScan('RX-0123-4567-8Z'), 0);
@@ -16,7 +17,7 @@ jest.mock('./PrescriptionQrScanner', () => ({
 
 test('a scanned QR code fills the box and looks the prescription up', async () => {
   const medplum = new MockClient();
-  const get = jest.spyOn(medplum, 'get').mockResolvedValue({
+  const get = vi.spyOn(medplum, 'get').mockResolvedValue({
     resourceType: 'Parameters',
     parameter: [
       {

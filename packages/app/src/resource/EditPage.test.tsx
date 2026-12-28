@@ -1,6 +1,5 @@
 // SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
 // SPDX-License-Identifier: Apache-2.0
-import { MantineProvider } from '@mantine/core';
 import { Notifications } from '@mantine/notifications';
 import type { Practitioner } from '@medplum/fhirtypes';
 import { MockClient } from '@medplum/mock';
@@ -18,14 +17,12 @@ describe('EditPage', () => {
       render(
         <MedplumProvider medplum={medplum}>
           <MemoryRouter initialEntries={[url]} initialIndex={0}>
-            <MantineProvider>
-              <Notifications />
-              <ErrorBoundary>
-                <Suspense fallback={<Loading />}>
-                  <AppRoutes />
-                </Suspense>
-              </ErrorBoundary>
-            </MantineProvider>
+            <Notifications />
+            <ErrorBoundary>
+              <Suspense fallback={<Loading />}>
+                <AppRoutes />
+              </Suspense>
+            </ErrorBoundary>
           </MemoryRouter>
         </MedplumProvider>
       );
@@ -33,7 +30,7 @@ describe('EditPage', () => {
   }
 
   test('Edit tab renders', async () => {
-    await setup('/Practitioner/123/edit');
+    await setup('/Practitioner/124/edit');
     expect(await screen.findByText('Edit')).toBeInTheDocument();
   });
 
@@ -56,7 +53,7 @@ describe('EditPage', () => {
   });
 
   test('Delete button on edit page', async () => {
-    await setup('/Practitioner/123/edit');
+    await setup('/Practitioner/124/edit');
 
     const moreActions = screen.getByLabelText('More actions');
     expect(moreActions).toBeDefined();
@@ -74,7 +71,7 @@ describe('EditPage', () => {
   });
 
   test('Patch button on edit page', async () => {
-    await setup('/Practitioner/123/edit');
+    await setup('/Practitioner/124/edit');
 
     const moreActions = screen.getByLabelText('More actions');
     expect(moreActions).toBeDefined();

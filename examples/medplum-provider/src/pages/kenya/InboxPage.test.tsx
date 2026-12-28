@@ -58,7 +58,7 @@ async function seed(medplum: MockClient): Promise<{ order: Task }> {
     status: 'requested',
     intent: 'order',
     description: 'Call patient with results',
-    owner: me as Task['owner'],
+    owner: me,
     for: createReference(patient),
   });
   return { order };

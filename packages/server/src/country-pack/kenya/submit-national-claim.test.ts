@@ -4,12 +4,14 @@ import fetch from 'node-fetch';
 import type { Claim, Coverage, Organization, Patient, Practitioner, Project } from '@medplum/fhirtypes';
 import { buildKenyaNationalClaimBundle, submitKenyaNationalClaim } from './submit-national-claim';
 import { checkKenyaShaClaimStatus } from './sha';
+import type { Mock } from 'vitest';
+import { vi } from 'vitest';
 
-jest.mock('node-fetch');
+vi.mock('node-fetch');
 
 describe('submitKenyaNationalClaim', () => {
   beforeEach(() => {
-    (fetch as unknown as jest.Mock).mockReset();
+    (fetch as unknown as Mock).mockReset();
   });
 
   test('builds a Kenya SHA claim bundle from Medplum claim resources', async () => {
@@ -65,7 +67,7 @@ describe('submitKenyaNationalClaim', () => {
     ]);
 
     const repo = {
-      readReference: jest.fn(async (reference: { reference?: string }) => {
+      readReference: vi.fn(async (reference: { reference?: string }) => {
         const resource = reference.reference ? resources.get(reference.reference) : undefined;
         if (!resource) {
           throw new Error(`Missing reference ${reference.reference}`);
@@ -160,7 +162,7 @@ describe('submitKenyaNationalClaim', () => {
     ]);
 
     const repo = {
-      readReference: jest.fn(async (reference: { reference?: string }) => {
+      readReference: vi.fn(async (reference: { reference?: string }) => {
         const resource = reference.reference ? resources.get(reference.reference) : undefined;
         if (!resource) {
           throw new Error(`Missing reference ${reference.reference}`);
@@ -171,7 +173,7 @@ describe('submitKenyaNationalClaim', () => {
 
     // systemRepo.readResource is called by the fire-and-forget ERPNext sync; no ERPNext credentials → sync is skipped
     const systemRepo = {
-      readResource: jest.fn(async () => ({
+      readResource: vi.fn(async () => ({
         resourceType: 'Project',
         id: 'project-123',
         setting: [{ name: 'erpnextEnabled', valueBoolean: false }],
@@ -179,11 +181,11 @@ describe('submitKenyaNationalClaim', () => {
       })),
     };
 
-    (fetch as unknown as jest.Mock)
+    (fetch as unknown as Mock)
       .mockResolvedValueOnce({
         ok: true,
         status: 202,
-        text: jest.fn(async () => JSON.stringify({ status: 'accepted', bundleId: 'remote-123' })),
+        text: vi.fn(async () => JSON.stringify({ status: 'accepted', bundleId: 'remote-123' })),
       });
 
     const result = await submitKenyaNationalClaim({
@@ -225,10 +227,10 @@ describe('submitKenyaNationalClaim', () => {
   });
 
   test('parses Kenya SHA claim status from root-level DHA response fields', async () => {
-    (fetch as unknown as jest.Mock).mockResolvedValueOnce({
+    (fetch as unknown as Mock).mockResolvedValueOnce({
       ok: true,
       status: 200,
-      text: jest.fn(async () =>
+      text: vi.fn(async () =>
         JSON.stringify({
           claim_id: 'bundle-123',
           claim_state: 'Payment Approved',

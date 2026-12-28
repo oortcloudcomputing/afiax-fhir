@@ -4,14 +4,15 @@ import { MantineProvider } from '@mantine/core';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { MapPin } from './OffersMap';
 import { OffersMap } from './OffersMap';
+import { vi } from 'vitest';
 
-jest.mock('../config', () => ({ MAP_AVAILABLE: true, MEDPLUM_MAPTILER_KEY: 'test-key' }));
+vi.mock('../config', () => ({ MAP_AVAILABLE: true, MEDPLUM_MAPTILER_KEY: 'test-key' }));
 
 const karen = { lat: -1.3197, lng: 36.7076 };
 
 describe('OffersMap', () => {
   test('shows the patient and a price pin per offer; tapping a pin picks it', async () => {
-    const onPick = jest.fn();
+    const onPick = vi.fn();
     await act(async () => {
       render(
         <MantineProvider>

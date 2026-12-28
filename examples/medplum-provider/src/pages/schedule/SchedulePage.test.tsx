@@ -373,7 +373,7 @@ describe('$find/$book component integration tests', () => {
       resourceType: 'Bundle',
       type: 'searchset',
       entry: [],
-    } as Bundle<Slot>);
+    });
 
     await act(async () => {
       setup();
@@ -532,7 +532,7 @@ describe('$find/$book component integration tests', () => {
       resourceType: 'Bundle',
       type: 'searchset',
       entry: [],
-    } as Bundle<Slot>);
+    });
 
     await act(async () => {
       setup();
@@ -552,7 +552,7 @@ describe('$find/$book component integration tests', () => {
       resourceType: 'Bundle',
       type: 'searchset',
       entry: [],
-    } as Bundle<Slot>);
+    });
 
     await act(async () => {
       setup();
@@ -578,7 +578,7 @@ describe('$find/$book component integration tests', () => {
       resourceType: 'Bundle',
       type: 'searchset',
       entry: [],
-    } as Bundle<Slot>);
+    });
 
     await act(async () => {
       setup();

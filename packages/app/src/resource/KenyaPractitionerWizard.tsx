@@ -45,7 +45,7 @@ function extractMessage(resp: LookupResponse): PractitionerLookupMessage | undef
     return r.message;
   }
   if ('found' in r) {
-    return r as PractitionerLookupMessage;
+    return r;
   }
   return undefined;
 }

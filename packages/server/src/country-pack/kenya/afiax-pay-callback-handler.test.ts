@@ -1,6 +1,5 @@
 // SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
 // SPDX-License-Identifier: AGPL-3.0-only
-import { jest } from '@jest/globals';
 import type { KenyaErpNextSubmissionSnapshot } from '@medplum/core';
 import {
   buildKenyaErpNextSubmissionExtension,
@@ -13,24 +12,26 @@ import fetch from 'node-fetch';
 import { handleKenyaAfiaxPayCallback } from './afiax-pay-callback-handler';
 import { AfiaxPayRequestSystem } from './post-patient-payment';
 
-jest.mock('node-fetch');
-const mockFetch = fetch as jest.MockedFunction<typeof fetch>;
+vi.mock('node-fetch');
+const mockFetch = fetch as MockedFunction<typeof fetch>;
 
-jest.mock('../../fhir/repo', () => ({
-  getGlobalSystemRepo: jest.fn(),
-  getProjectSystemRepo: jest.fn(),
+vi.mock('../../fhir/repo', () => ({
+  getGlobalSystemRepo: vi.fn(),
+  getProjectSystemRepo: vi.fn(),
   SystemRepository: function SystemRepository() {
     // Mocked class stand-in
   },
 }));
 
-jest.mock('../../config/loader', () => ({
+vi.mock('../../config/loader', () => ({
   getConfig: () => ({ baseUrl: 'https://api.afiax.africa/' }),
 }));
 
 import { getGlobalSystemRepo, getProjectSystemRepo } from '../../fhir/repo';
-const mockGetGlobalRepo = getGlobalSystemRepo as jest.MockedFunction<typeof getGlobalSystemRepo>;
-const mockGetProjectRepo = getProjectSystemRepo as jest.MockedFunction<typeof getProjectSystemRepo>;
+import type { MockedFunction } from 'vitest';
+import { vi } from 'vitest';
+const mockGetGlobalRepo = getGlobalSystemRepo as MockedFunction<typeof getGlobalSystemRepo>;
+const mockGetProjectRepo = getProjectSystemRepo as MockedFunction<typeof getProjectSystemRepo>;
 
 // ---------------------------------------------------------------------------
 
@@ -122,20 +123,20 @@ function makeClaimWithInvoice(): Claim {
 
 function makeProjectRepo(project: Project, notice: PaymentNotice | null, claim: Claim | null): any {
   return {
-    readResource: jest.fn(async (type: string) => {
+    readResource: vi.fn(async (type: string) => {
       if (type === 'Claim') {
         return claim;
       }
       throw new Error(`Unexpected: ${type}`);
     }),
-    readReference: jest.fn(async (ref: { reference?: string }) => {
+    readReference: vi.fn(async (ref: { reference?: string }) => {
       if (ref.reference?.startsWith('Patient/')) {
         return { resourceType: 'Patient', id: 'patient-001', name: [{ given: ['Jane'], family: 'Mwangi' }] };
       }
       throw new Error(`Unexpected readReference: ${ref.reference}`);
     }),
-    updateResource: jest.fn(async (r: object) => r),
-    search: jest.fn(async (req: { resourceType: string }): Promise<Bundle> => {
+    updateResource: vi.fn(async (r: object) => r),
+    search: vi.fn(async (req: { resourceType: string }): Promise<Bundle> => {
       if (req.resourceType === 'PaymentNotice') {
         return { resourceType: 'Bundle', type: 'searchset', entry: notice ? [{ resource: notice }] : [] };
       }
@@ -148,13 +149,13 @@ function makeProjectRepo(project: Project, notice: PaymentNotice | null, claim: 
 }
 
 function makeGlobalRepo(project: Project): any {
-  return { readResource: jest.fn(async () => project) } as any;
+  return { readResource: vi.fn(async () => project) } as any;
 }
 
 // ---------------------------------------------------------------------------
 
 describe('handleKenyaAfiaxPayCallback', () => {
-  afterEach(() => jest.clearAllMocks());
+  afterEach(() => vi.clearAllMocks());
 
   test('confirms payment, creates ERPNext entry, updates PaymentNotice', async () => {
     const project = makeProject();
@@ -439,7 +440,7 @@ describe('handleKenyaAfiaxPayCallback', () => {
 
   test('returns error when project is not found', async () => {
     mockGetGlobalRepo.mockReturnValue({
-      readResource: jest.fn(async () => {
+      readResource: vi.fn(async () => {
         throw new Error('Not found');
       }),
     } as any);

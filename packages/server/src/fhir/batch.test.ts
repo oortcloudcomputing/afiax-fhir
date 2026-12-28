@@ -6,6 +6,7 @@ import type {
   Bundle,
   BundleEntryResponse,
   CareTeam,
+  Coverage,
   Observation,
   OperationOutcome,
   OperationOutcomeIssue,
@@ -17,30 +18,91 @@ import type {
   UserConfiguration,
 } from '@medplum/fhirtypes';
 import type { Job } from 'bullmq';
+import { DelayedError } from 'bullmq';
 import { randomUUID } from 'crypto';
 import express from 'express';
+import type { PoolClient } from 'pg';
 import type { RateLimiterRes } from 'rate-limiter-flexible';
 import { RateLimiterRedis } from 'rate-limiter-flexible';
 import request from 'supertest';
 import { initApp, shutdownApp } from '../app';
 import { loadTestConfig } from '../config/loader';
-import { runInAsyncContext } from '../context';
+import { runInAuthenticatedContext } from '../context';
+import { DatabaseMode, getDatabasePool } from '../database';
+import { generateAccessToken } from '../oauth/keys';
+import * as otelModule from '../otel/otel';
 import { createTestProject, initTestAuth, waitForAsyncJob } from '../test.setup';
 import type { BatchJobData } from '../workers/batch';
-import { execBatchJob, getBatchQueue } from '../workers/batch';
+import { execBatchJob as execBatchJobImpl, getBatchQueue } from '../workers/batch';
+import { queueRegistry } from '../workers/utils';
+import { Repository } from './repo';
+import { normalizeShardId, TODO_SHARD_ID } from './sharding';
+import { PostgresError } from './sql';
+
+/**
+ * Builds a minimal mock BullMQ Job for driving execBatchJob in tests. Provides an in-memory
+ * `updateData` so the re-entrant worker can persist its progress marker, and `queueName`/`token`
+ * so graceful-shutdown/delay code paths can be exercised.
+ * @param data - The batch job data.
+ * @param overrides - Optional overrides applied on top of the defaults.
+ * @returns A mock Job usable with execBatchJob.
+ */
+function mockBatchJob(data: BatchJobData, overrides?: Record<string, unknown>): Job<BatchJobData> {
+  const job: any = {
+    id: '1',
+    data,
+    queueName: 'BatchQueue',
+    token: 'test-token',
+    async updateData(newData: BatchJobData) {
+      job.data = newData;
+    },
+    async moveToDelayed() {},
+    ...overrides,
+  };
+  return job as Job<BatchJobData>;
+}
+
+async function execBatchJob(job: Job<BatchJobData>): Promise<void> {
+  const { authState, requestId, traceId } = job.data;
+  await runInAuthenticatedContext(authState, requestId, traceId, { async: true }, () => execBatchJobImpl(job));
+}
 
 describe('Batch and Transaction processing', () => {
   const app = express();
   let accessToken: string;
+  let baseUrl: string;
+  let projectScopedAccessToken: string;
+  let projectId: string;
 
   beforeAll(async () => {
     const config = await loadTestConfig();
+    baseUrl = config.baseUrl;
     await initApp(app, config);
-    accessToken = await initTestAuth({ project: { features: ['transaction-bundles'] }, membership: { admin: true } });
+    const testProject = await createTestProject({
+      withAccessToken: true,
+      withClient: true,
+      project: {
+        features: ['transaction-bundles', 'async-batch'],
+      },
+      membership: { admin: true },
+    });
+    accessToken = testProject.accessToken;
+    projectId = testProject.project.id;
+    projectScopedAccessToken = await generateAccessToken(
+      {
+        login_id: testProject.login.id,
+        sub: testProject.client.id,
+        username: testProject.client.id,
+        client_id: testProject.client.id,
+        profile: `${testProject.client.resourceType}/${testProject.client.id}`,
+        scope: testProject.login.scope as string,
+      },
+      { issuer: `${config.issuer}projects/${projectId}/` }
+    );
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   afterAll(async () => {
@@ -57,7 +119,7 @@ describe('Batch and Transaction processing', () => {
       .set('Authorization', 'Bearer ' + accessToken)
       .set('Content-Type', ContentType.FHIR_JSON)
       .send({ resourceType: 'Practitioner' });
-    expect(res1.status).toStrictEqual(201);
+    expect(res1).toHaveStatus(201);
     expect(res1.body.resourceType).toStrictEqual('Practitioner');
     const practitioner = res1.body as WithId<Practitioner>;
 
@@ -66,7 +128,7 @@ describe('Batch and Transaction processing', () => {
       .set('Authorization', 'Bearer ' + accessToken)
       .set('Content-Type', ContentType.FHIR_JSON)
       .send({ resourceType: 'Patient' });
-    expect(res2.status).toStrictEqual(201);
+    expect(res2).toHaveStatus(201);
     expect(res2.body.resourceType).toStrictEqual('Patient');
     const toDelete = res2.body as WithId<Patient>;
 
@@ -125,12 +187,23 @@ describe('Batch and Transaction processing', () => {
         },
       ],
     };
+    const histogram = vi.spyOn(otelModule, 'recordHistogramValue');
     const res = await request(app)
       .post(`/fhir/R4/`)
       .set('Authorization', 'Bearer ' + accessToken)
       .set('Content-Type', ContentType.FHIR_JSON)
       .send(batch);
-    expect(res.status).toBe(200);
+
+    try {
+      const metricOptions = { attributes: { bundleType: 'batch', async: false } };
+      expect(histogram).toHaveBeenCalledWith('medplum.batch.entries', 6, metricOptions);
+      expect(histogram).toHaveBeenCalledWith('medplum.batch.errors', 1, metricOptions);
+      expect(histogram).toHaveBeenCalledWith('medplum.batch.size', expect.any(Number), metricOptions);
+    } finally {
+      histogram.mockRestore();
+    }
+
+    expect(res).toHaveStatus(200);
     expect(res.body.resourceType).toStrictEqual('Bundle');
 
     const results = res.body as Bundle;
@@ -169,6 +242,56 @@ describe('Batch and Transaction processing', () => {
     expect(results.entry?.[5]?.resource).toBeUndefined();
   });
 
+  test('FHIRPath Patch in batch', async () => {
+    const created = await request(app)
+      .post(`/fhir/R4/Patient`)
+      .set('Authorization', 'Bearer ' + accessToken)
+      .set('Content-Type', ContentType.FHIR_JSON)
+      .send({ resourceType: 'Patient' });
+    expect(created).toHaveStatus(201);
+    const patient = created.body as WithId<Patient>;
+
+    const batch: Bundle = {
+      resourceType: 'Bundle',
+      type: 'batch',
+      entry: [
+        {
+          request: { method: 'PATCH', url: 'Patient/' + patient.id },
+          resource: {
+            resourceType: 'Parameters',
+            parameter: [
+              {
+                name: 'operation',
+                part: [
+                  { name: 'type', valueCode: 'add' },
+                  { name: 'path', valueString: 'Patient' },
+                  { name: 'name', valueString: 'gender' },
+                  { name: 'value', valueCode: 'unknown' },
+                ],
+              },
+            ],
+          },
+        },
+      ],
+    };
+
+    const res = await request(app)
+      .post(`/projects/${projectId}/fhir/R4/`)
+      .set('Authorization', 'Bearer ' + projectScopedAccessToken)
+      .set('Content-Type', ContentType.FHIR_JSON)
+      .send(batch);
+    expect(res).toHaveStatus(200);
+    const results = res.body as Bundle;
+    expect(results.entry?.[0]?.response?.status).toStrictEqual('200');
+    expect(results.entry?.[0]?.resource).toMatchObject<Patient>({ resourceType: 'Patient', gender: 'unknown' });
+
+    const reread = await request(app)
+      .get(`/fhir/R4/Patient/` + patient.id)
+      .set('Authorization', 'Bearer ' + accessToken);
+    expect(reread).toHaveStatus(200);
+    expect(reread.body).toMatchObject<Patient>({ resourceType: 'Patient', gender: 'unknown' });
+  });
+
   test('Transaction success', async () => {
     const id1 = randomUUID();
     const id2 = randomUUID();
@@ -179,7 +302,7 @@ describe('Batch and Transaction processing', () => {
       .set('Authorization', 'Bearer ' + accessToken)
       .set('Content-Type', ContentType.FHIR_JSON)
       .send({ resourceType: 'Practitioner' });
-    expect(res1.status).toStrictEqual(201);
+    expect(res1).toHaveStatus(201);
     expect(res1.body.resourceType).toStrictEqual('Practitioner');
     const practitioner = res1.body as WithId<Practitioner>;
 
@@ -188,7 +311,7 @@ describe('Batch and Transaction processing', () => {
       .set('Authorization', 'Bearer ' + accessToken)
       .set('Content-Type', ContentType.FHIR_JSON)
       .send({ resourceType: 'Patient' });
-    expect(res2.status).toStrictEqual(201);
+    expect(res2).toHaveStatus(201);
     expect(res2.body.resourceType).toStrictEqual('Patient');
     const toDelete = res2.body as WithId<Patient>;
 
@@ -200,7 +323,7 @@ describe('Batch and Transaction processing', () => {
         resourceType: 'RelatedPerson',
         patient: { reference: getReferenceString(toDelete) },
       });
-    expect(res3.status).toStrictEqual(201);
+    expect(res3).toHaveStatus(201);
     expect(res3.body.resourceType).toStrictEqual('RelatedPerson');
     const relatedPerson = res3.body as WithId<RelatedPerson>;
 
@@ -272,7 +395,7 @@ describe('Batch and Transaction processing', () => {
       .set('Authorization', 'Bearer ' + accessToken)
       .set('Content-Type', ContentType.FHIR_JSON)
       .send(transaction);
-    expect(res.status).toBe(200);
+    expect(res).toHaveStatus(200);
     expect(res.body.resourceType).toStrictEqual('Bundle');
 
     const results = res.body as Bundle;
@@ -336,7 +459,7 @@ describe('Batch and Transaction processing', () => {
       .set('Authorization', 'Bearer ' + accessToken)
       .set('Content-Type', ContentType.FHIR_JSON)
       .send({ resourceType: 'Practitioner' });
-    expect(res1.status).toStrictEqual(201);
+    expect(res1).toHaveStatus(201);
     expect(res1.body.resourceType).toStrictEqual('Practitioner');
     const practitioner = res1.body as WithId<Practitioner>;
 
@@ -345,7 +468,7 @@ describe('Batch and Transaction processing', () => {
       .set('Authorization', 'Bearer ' + accessToken)
       .set('Content-Type', ContentType.FHIR_JSON)
       .send({ resourceType: 'Patient' });
-    expect(res2.status).toStrictEqual(201);
+    expect(res2).toHaveStatus(201);
     expect(res2.body.resourceType).toStrictEqual('Patient');
     const toDelete = res2.body as WithId<Patient>;
 
@@ -410,7 +533,7 @@ describe('Batch and Transaction processing', () => {
       .set('Authorization', 'Bearer ' + accessToken)
       .set('Content-Type', ContentType.FHIR_JSON)
       .send(transaction);
-    expect(res.status).toBe(400);
+    expect(res).toHaveStatus(400);
     expect(res.body.resourceType).toStrictEqual('OperationOutcome');
 
     const res3 = await request(app)
@@ -420,7 +543,7 @@ describe('Batch and Transaction processing', () => {
       .send({ resourceType: 'Patient' });
     // Although DELETE was processed before the failed POST in the transaction,
     // rollback means the resource should still exist after the transaction fails
-    expect(res3.status).toStrictEqual(200);
+    expect(res3).toHaveStatus(200);
     expect(res3.body).toMatchObject<Patient>({
       resourceType: 'Patient',
       id: toDelete.id,
@@ -433,7 +556,7 @@ describe('Batch and Transaction processing', () => {
       .set('Authorization', 'Bearer ' + accessToken)
       .set('Content-Type', ContentType.TEXT)
       .send('hello');
-    expect(res.status).toBe(400);
+    expect(res).toHaveStatus(400);
   });
 
   test('Conditional create in transaction', async () => {
@@ -450,7 +573,7 @@ describe('Batch and Transaction processing', () => {
         resourceType: 'Practitioner',
         identifier: [{ system: 'http://hl7.org.fhir/sid/us-npi', value: practitionerIdentifier }],
       });
-    expect(createdPractitioner.status).toStrictEqual(201);
+    expect(createdPractitioner).toHaveStatus(201);
     const practitionerReference = {
       reference: 'Practitioner?identifier=http://hl7.org.fhir/sid/us-npi|' + practitionerIdentifier,
     };
@@ -553,7 +676,7 @@ describe('Batch and Transaction processing', () => {
       .set('Content-Type', ContentType.FHIR_JSON)
       .send(tx);
 
-    expect(res.status).toStrictEqual(200);
+    expect(res).toHaveStatus(200);
     const ccreateResult = res.body.entry[0].response as BundleEntryResponse;
     expect(ccreateResult.status).toStrictEqual('201');
   });
@@ -566,7 +689,7 @@ describe('Batch and Transaction processing', () => {
       .set('Authorization', 'Bearer ' + accessToken)
       .set('Content-Type', ContentType.FHIR_JSON)
       .send({ resourceType: 'Patient', identifier: [{ value: patientIdentifier }] });
-    expect(createdPatient.status).toStrictEqual(201);
+    expect(createdPatient).toHaveStatus(201);
     const patient = createdPatient.body;
 
     const tx: Bundle = {
@@ -590,7 +713,7 @@ describe('Batch and Transaction processing', () => {
       .set('Content-Type', ContentType.FHIR_JSON)
       .send(tx);
 
-    expect(res.status).toStrictEqual(200);
+    expect(res).toHaveStatus(200);
     const updateResult = res.body.entry[0].response as BundleEntryResponse;
     expect(updateResult.status).toStrictEqual('200');
   });
@@ -602,7 +725,7 @@ describe('Batch and Transaction processing', () => {
       .set('Authorization', 'Bearer ' + accessToken)
       .set('Content-Type', ContentType.FHIR_JSON)
       .send({ resourceType: 'Patient', name: [{ family: 'Doe', given: ['Jane'] }] });
-    expect(patient1Res.status).toStrictEqual(201);
+    expect(patient1Res).toHaveStatus(201);
     const patient1 = patient1Res.body as WithId<Patient>;
 
     const patient2Res = await request(app)
@@ -610,7 +733,7 @@ describe('Batch and Transaction processing', () => {
       .set('Authorization', 'Bearer ' + accessToken)
       .set('Content-Type', ContentType.FHIR_JSON)
       .send({ resourceType: 'Patient', name: [{ family: 'Johnson', given: ['Bob'] }], active: true });
-    expect(patient2Res.status).toStrictEqual(201);
+    expect(patient2Res).toHaveStatus(201);
     const patient2 = patient2Res.body as WithId<Patient>;
 
     // Read the current version of resources to get versionIds
@@ -662,7 +785,7 @@ describe('Batch and Transaction processing', () => {
       .set('Content-Type', ContentType.FHIR_JSON)
       .send(transactionBundle);
 
-    expect(res.status).toStrictEqual(200);
+    expect(res).toHaveStatus(200);
     const resultBundle = res.body as Bundle;
     expect(resultBundle.entry).toHaveLength(2);
 
@@ -694,7 +817,7 @@ describe('Batch and Transaction processing', () => {
       .set('Authorization', 'Bearer ' + accessToken)
       .set('Content-Type', ContentType.FHIR_JSON)
       .send({ resourceType: 'Patient', name: [{ family: 'Doe', given: ['Jane'] }] });
-    expect(patientRes.status).toStrictEqual(201);
+    expect(patientRes).toHaveStatus(201);
     const patient = patientRes.body as WithId<Patient>;
 
     // Read the current version
@@ -738,7 +861,233 @@ describe('Batch and Transaction processing', () => {
       .set('Content-Type', ContentType.FHIR_JSON)
       .send(transactionBundle);
 
-    expect(res.status).toStrictEqual(412);
+    expect(res).toHaveStatus(412);
+  });
+
+  test('Batch FHIRPath PATCH with stale ifMatch fails and does not modify resource', async () => {
+    const created = await request(app)
+      .post('/fhir/R4/Patient')
+      .set('Authorization', 'Bearer ' + accessToken)
+      .set('Content-Type', ContentType.FHIR_JSON)
+      .send({ resourceType: 'Patient', active: false });
+    expect(created).toHaveStatus(201);
+    const patient = created.body as WithId<Patient>;
+
+    // Change the version so the captured versionId is stale
+    const updated = await request(app)
+      .put(`/fhir/R4/Patient/${patient.id}`)
+      .set('Authorization', 'Bearer ' + accessToken)
+      .set('Content-Type', ContentType.FHIR_JSON)
+      .send({ ...patient, active: true });
+    expect(updated).toHaveStatus(200);
+
+    const batch: Bundle = {
+      resourceType: 'Bundle',
+      type: 'batch',
+      entry: [
+        {
+          request: {
+            method: 'PATCH',
+            url: 'Patient/' + patient.id,
+            ifMatch: `W/"${patient.meta?.versionId}"`,
+          },
+          resource: {
+            resourceType: 'Parameters',
+            parameter: [
+              {
+                name: 'operation',
+                part: [
+                  { name: 'type', valueCode: 'add' },
+                  { name: 'path', valueString: 'Patient' },
+                  { name: 'name', valueString: 'gender' },
+                  { name: 'value', valueCode: 'female' },
+                ],
+              },
+            ],
+          },
+        },
+      ],
+    };
+
+    const res = await request(app)
+      .post(`/fhir/R4/`)
+      .set('Authorization', 'Bearer ' + accessToken)
+      .set('Content-Type', ContentType.FHIR_JSON)
+      .send(batch);
+    expect(res).toHaveStatus(200);
+    expect((res.body as Bundle).entry?.[0]?.response?.status).toStrictEqual('412');
+
+    // The stale precondition must have prevented the patch from being applied
+    const reread = await request(app)
+      .get(`/fhir/R4/Patient/` + patient.id)
+      .set('Authorization', 'Bearer ' + accessToken);
+    expect(reread).toHaveStatus(200);
+    expect((reread.body as Patient).gender).toBeUndefined();
+  });
+
+  test('Batch DELETE with ifMatch', async () => {
+    const created = await request(app)
+      .post('/fhir/R4/Patient')
+      .set('Authorization', 'Bearer ' + accessToken)
+      .set('Content-Type', ContentType.FHIR_JSON)
+      .send({ resourceType: 'Patient', active: false });
+    expect(created).toHaveStatus(201);
+    const patient = created.body as WithId<Patient>;
+
+    const updated = await request(app)
+      .put(`/fhir/R4/Patient/${patient.id}`)
+      .set('Authorization', 'Bearer ' + accessToken)
+      .set('Content-Type', ContentType.FHIR_JSON)
+      .send({ ...patient, active: true });
+    expect(updated).toHaveStatus(200);
+
+    const deleteBatch = (versionId: string | undefined): Bundle => ({
+      resourceType: 'Bundle',
+      type: 'batch',
+      entry: [{ request: { method: 'DELETE', url: 'Patient/' + patient.id, ifMatch: `W/"${versionId}"` } }],
+    });
+
+    // A stale version leaves the resource in place
+    const res1 = await request(app)
+      .post(`/fhir/R4/`)
+      .set('Authorization', 'Bearer ' + accessToken)
+      .set('Content-Type', ContentType.FHIR_JSON)
+      .send(deleteBatch(patient.meta?.versionId));
+    expect(res1).toHaveStatus(200);
+    expect((res1.body as Bundle).entry?.[0]?.response?.status).toStrictEqual('412');
+    const reread = await request(app)
+      .get(`/fhir/R4/Patient/` + patient.id)
+      .set('Authorization', 'Bearer ' + accessToken);
+    expect(reread).toHaveStatus(200);
+
+    const res2 = await request(app)
+      .post(`/fhir/R4/`)
+      .set('Authorization', 'Bearer ' + accessToken)
+      .set('Content-Type', ContentType.FHIR_JSON)
+      .send(deleteBatch((updated.body as Patient).meta?.versionId));
+    expect(res2).toHaveStatus(200);
+    expect((res2.body as Bundle).entry?.[0]?.response?.status).toStrictEqual('200');
+    const gone = await request(app)
+      .get(`/fhir/R4/Patient/` + patient.id)
+      .set('Authorization', 'Bearer ' + accessToken);
+    expect(gone).toHaveStatus(410);
+  });
+
+  test('Batch FHIRPath PATCH with current ifMatch succeeds and persists', async () => {
+    const created = await request(app)
+      .post('/fhir/R4/Patient')
+      .set('Authorization', 'Bearer ' + accessToken)
+      .set('Content-Type', ContentType.FHIR_JSON)
+      .send({ resourceType: 'Patient', active: false });
+    expect(created).toHaveStatus(201);
+    const patient = created.body as WithId<Patient>;
+
+    const batch: Bundle = {
+      resourceType: 'Bundle',
+      type: 'batch',
+      entry: [
+        {
+          request: {
+            method: 'PATCH',
+            url: 'Patient/' + patient.id,
+            ifMatch: `W/"${patient.meta?.versionId}"`,
+          },
+          resource: {
+            resourceType: 'Parameters',
+            parameter: [
+              {
+                name: 'operation',
+                part: [
+                  { name: 'type', valueCode: 'add' },
+                  { name: 'path', valueString: 'Patient' },
+                  { name: 'name', valueString: 'gender' },
+                  { name: 'value', valueCode: 'female' },
+                ],
+              },
+            ],
+          },
+        },
+      ],
+    };
+
+    const res = await request(app)
+      .post(`/fhir/R4/`)
+      .set('Authorization', 'Bearer ' + accessToken)
+      .set('Content-Type', ContentType.FHIR_JSON)
+      .send(batch);
+    expect(res).toHaveStatus(200);
+    expect((res.body as Bundle).entry?.[0]?.response?.status).toStrictEqual('200');
+
+    const reread = await request(app)
+      .get(`/fhir/R4/Patient/` + patient.id)
+      .set('Authorization', 'Bearer ' + accessToken);
+    expect((reread.body as Patient).gender).toStrictEqual('female');
+  });
+
+  test('Transaction PATCH with stale ifMatch rolls back the whole transaction', async () => {
+    const created = await request(app)
+      .post('/fhir/R4/Patient')
+      .set('Authorization', 'Bearer ' + accessToken)
+      .set('Content-Type', ContentType.FHIR_JSON)
+      .send({ resourceType: 'Patient', active: false });
+    expect(created).toHaveStatus(201);
+    const patient = created.body as WithId<Patient>;
+
+    // Bump the version so the captured versionId is stale
+    const updated = await request(app)
+      .put(`/fhir/R4/Patient/${patient.id}`)
+      .set('Authorization', 'Bearer ' + accessToken)
+      .set('Content-Type', ContentType.FHIR_JSON)
+      .send({ ...patient, active: true });
+    expect(updated).toHaveStatus(200);
+
+    const orgIdentifier = randomUUID();
+    const transaction: Bundle = {
+      resourceType: 'Bundle',
+      type: 'transaction',
+      entry: [
+        {
+          // A create that must be rolled back when the later PATCH fails its precondition
+          request: { method: 'POST', url: 'Organization' },
+          resource: { resourceType: 'Organization', identifier: [{ value: orgIdentifier }] },
+        },
+        {
+          request: {
+            method: 'PATCH',
+            url: 'Patient/' + patient.id,
+            ifMatch: `W/"${patient.meta?.versionId}"`,
+          },
+          resource: {
+            resourceType: 'Parameters',
+            parameter: [
+              {
+                name: 'operation',
+                part: [
+                  { name: 'type', valueCode: 'add' },
+                  { name: 'path', valueString: 'Patient' },
+                  { name: 'name', valueString: 'gender' },
+                  { name: 'value', valueCode: 'female' },
+                ],
+              },
+            ],
+          },
+        },
+      ],
+    };
+
+    const res = await request(app)
+      .post(`/fhir/R4/`)
+      .set('Authorization', 'Bearer ' + accessToken)
+      .set('Content-Type', ContentType.FHIR_JSON)
+      .send(transaction);
+    expect(res).toHaveStatus(412);
+
+    // The Organization created in the first entry must have been rolled back
+    const search = await request(app)
+      .get(`/fhir/R4/Organization?identifier=${orgIdentifier}`)
+      .set('Authorization', 'Bearer ' + accessToken);
+    expect(search).toHaveStatus(200);
+    expect((search.body as Bundle).entry?.length ?? 0).toStrictEqual(0);
   });
 
   test('Conditional update (create-as-update) in transaction', async () => {
@@ -755,7 +1104,7 @@ describe('Batch and Transaction processing', () => {
         resourceType: 'Practitioner',
         identifier: [{ system: 'http://hl7.org.fhir/sid/us-npi', value: practitionerIdentifier }],
       });
-    expect(createdPractitioner.status).toStrictEqual(201);
+    expect(createdPractitioner).toHaveStatus(201);
     const practitionerReference = {
       reference: 'Practitioner?identifier=http://hl7.org.fhir/sid/us-npi|' + practitionerIdentifier,
     };
@@ -765,7 +1114,7 @@ describe('Batch and Transaction processing', () => {
       .set('Authorization', 'Bearer ' + accessToken)
       .set('Content-Type', ContentType.FHIR_JSON)
       .send({ resourceType: 'Patient' });
-    expect(createdPatient.status).toStrictEqual(201);
+    expect(createdPatient).toHaveStatus(201);
     const patient = createdPatient.body;
     const patientReference = createReference(patient);
     const careTeamCondition = 'CareTeam?subject=' + patientReference.reference;
@@ -871,7 +1220,7 @@ describe('Batch and Transaction processing', () => {
       .set('Content-Type', ContentType.FHIR_JSON)
       .send(tx);
 
-    expect(res.status).toStrictEqual(200);
+    expect(res).toHaveStatus(200);
     const ccreateResult = res.body.entry[0].response as BundleEntryResponse;
     expect(ccreateResult.status).toStrictEqual('201');
 
@@ -919,7 +1268,7 @@ describe('Batch and Transaction processing', () => {
       .set('Authorization', 'Bearer ' + accessToken)
       .set('Content-Type', ContentType.FHIR_JSON)
       .send(transaction);
-    expect(res.status).toBe(200);
+    expect(res).toHaveStatus(200);
     expect(res.body.resourceType).toStrictEqual('Bundle');
   });
 
@@ -967,7 +1316,7 @@ describe('Batch and Transaction processing', () => {
       .set('Authorization', 'Bearer ' + accessToken)
       .set('Content-Type', ContentType.FHIR_JSON)
       .send(transaction);
-    expect(res.status).toBe(400);
+    expect(res).toHaveStatus(400);
     expect(res.body.resourceType).toStrictEqual('OperationOutcome');
 
     const res2 = await request(app)
@@ -975,7 +1324,7 @@ describe('Batch and Transaction processing', () => {
       .set('Authorization', 'Bearer ' + accessToken)
       .set('Content-Type', ContentType.FHIR_JSON)
       .send();
-    expect(res2.status).toBe(200);
+    expect(res2).toHaveStatus(200);
     expect(res2.body.entry).toBeUndefined();
   });
 
@@ -991,7 +1340,7 @@ describe('Batch and Transaction processing', () => {
         resourceType: 'Practitioner',
         identifier: [{ system: 'http://hl7.org.fhir/sid/us-npi', value: practitionerIdentifier }],
       });
-    expect(createdPractitioner.status).toStrictEqual(201);
+    expect(createdPractitioner).toHaveStatus(201);
     const practitionerReference = {
       reference: 'Practitioner?identifier=http://hl7.org.fhir/sid/us-npi|' + practitionerIdentifier,
     };
@@ -1018,7 +1367,7 @@ describe('Batch and Transaction processing', () => {
       .set('Authorization', 'Bearer ' + accessToken)
       .set('Content-Type', ContentType.FHIR_JSON)
       .send(transaction);
-    expect(res.status).toBe(200);
+    expect(res).toHaveStatus(200);
     expect(res.body.resourceType).toStrictEqual('Bundle');
 
     const patient = (res.body as Bundle).entry?.[0]?.resource as WithId<Patient>;
@@ -1048,10 +1397,32 @@ describe('Batch and Transaction processing', () => {
           },
         ],
       });
-    expect(res.status).toStrictEqual(200);
+    expect(res).toHaveStatus(200);
     const bundle = res.body as Bundle;
     expect(bundle.entry).toHaveLength(1);
     expect(bundle.entry?.[0]?.response?.status).toStrictEqual('400');
+  });
+
+  test('Batch create as update with client-assigned ID', async () => {
+    const { accessToken } = await createTestProject({ withAccessToken: true, membership: { admin: true } });
+    const id = randomUUID();
+
+    const res = await request(app)
+      .post(`/fhir/R4/`)
+      .set('Authorization', 'Bearer ' + accessToken)
+      .set('Content-Type', ContentType.FHIR_JSON)
+      .send({
+        resourceType: 'Bundle',
+        type: 'batch',
+        entry: [{ request: { method: 'PUT', url: 'Patient' }, resource: { resourceType: 'Patient', id } }],
+      });
+    expect(res).toHaveStatus(200);
+    expect((res.body as Bundle).entry?.[0]?.response?.status).toStrictEqual('400');
+
+    const read = await request(app)
+      .get(`/fhir/R4/Patient/${id}`)
+      .set('Authorization', 'Bearer ' + accessToken);
+    expect(read).toHaveStatus(404);
   });
 
   test('Repeated batch of related upserts', async () => {
@@ -1128,7 +1499,7 @@ describe('Batch and Transaction processing', () => {
       .set('Authorization', 'Bearer ' + accessToken)
       .set('Content-Type', ContentType.FHIR_JSON)
       .send(bundle);
-    expect(res.status).toStrictEqual(200);
+    expect(res).toHaveStatus(200);
     const result = res.body as Bundle;
     expect(result.entry).toHaveLength(3);
     expect(result.entry?.map((e) => e.response?.status)).toStrictEqual(['201', '201', '201']);
@@ -1138,7 +1509,7 @@ describe('Batch and Transaction processing', () => {
       .set('Authorization', 'Bearer ' + accessToken)
       .set('Content-Type', ContentType.FHIR_JSON)
       .send(bundle);
-    expect(res.status).toStrictEqual(200);
+    expect(res).toHaveStatus(200);
     const result2 = res2.body as Bundle;
     expect(result2.entry).toHaveLength(3);
     expect(result2.entry?.map((e) => e.response?.status)).toStrictEqual(['200', '200', '200']);
@@ -1165,30 +1536,30 @@ describe('Batch and Transaction processing', () => {
     };
 
     const res = await request(app)
-      .post(`/fhir/R4/`)
-      .set('Authorization', 'Bearer ' + accessToken)
+      .post(`/projects/${projectId}/fhir/R4/`)
+      .set('Authorization', 'Bearer ' + projectScopedAccessToken)
       .set('Content-Type', ContentType.FHIR_JSON)
       .set('Prefer', 'respond-async')
       .send(bundle);
-    expect(res.status).toStrictEqual(202);
+    expect(res).toHaveStatus(202);
     const outcome = res.body as OperationOutcome;
-    expect(outcome.issue[0].diagnostics).toMatch('http://');
+    expect(outcome.issue[0].diagnostics).toMatch(`${baseUrl}projects/${projectId}/fhir/R4/job/`);
 
-    // Manually push through BullMQ job
+    // Manually push through BullMQ job. The bundle travels via object storage, not the job data (#9124).
     expect(queue.add).toHaveBeenCalledWith(
       'BatchJobData',
-      expect.objectContaining<Partial<BatchJobData>>({
-        bundle,
-      })
+      expect.objectContaining<Partial<BatchJobData>>({ tracking: expect.anything() })
     );
+    const enqueued = queue.add.mock.calls[0][1] as BatchJobData & { bundle?: unknown };
+    expect(enqueued.bundle).toBeUndefined();
 
-    const job = { id: 1, data: queue.add.mock.calls[0][1] } as unknown as Job;
+    const job = mockBatchJob(enqueued);
     queue.add.mockClear();
 
     await expect(execBatchJob(job)).resolves.toBe(undefined);
 
     const jobUrl = outcome.issue[0].diagnostics as string;
-    const asyncJob = await waitForAsyncJob(jobUrl, app, accessToken);
+    const asyncJob = await waitForAsyncJob(jobUrl, app, projectScopedAccessToken);
     expect(asyncJob.output).toMatchObject<Parameters>({
       resourceType: 'Parameters',
       parameter: [{ name: 'results', valueReference: { reference: expect.stringMatching(/^Binary\//) } }],
@@ -1199,7 +1570,7 @@ describe('Batch and Transaction processing', () => {
       .get(`/fhir/R4/${resultsReference}`)
       .set('Authorization', 'Bearer ' + accessToken)
       .send();
-    expect(res2.status).toStrictEqual(200);
+    expect(res2).toHaveStatus(200);
     expect(res2.body).toMatchObject<Partial<Bundle>>({
       resourceType: 'Bundle',
       type: 'batch-response',
@@ -1221,22 +1592,28 @@ describe('Batch and Transaction processing', () => {
       .set('Content-Type', ContentType.FHIR_JSON)
       .set('Prefer', 'respond-async')
       .send(bundle);
-    expect(res.status).toStrictEqual(202);
+    expect(res).toHaveStatus(202);
     const outcome = res.body as OperationOutcome;
     expect(outcome.issue[0].diagnostics).toMatch('http://');
 
-    // Manually push through BullMQ job
+    // Manually push through BullMQ job. The bundle travels via object storage, not the job data (#9124).
     expect(queue.add).toHaveBeenCalledWith(
       'BatchJobData',
-      expect.objectContaining<Partial<BatchJobData>>({
-        bundle,
-      })
+      expect.objectContaining<Partial<BatchJobData>>({ tracking: expect.any(Object) })
     );
+    const enqueued = queue.add.mock.calls[0][1] as BatchJobData & { bundle?: unknown };
+    expect(enqueued.bundle).toBeUndefined();
 
-    const job = { id: 1, data: queue.add.mock.calls[0][1] } as unknown as Job;
+    const job = mockBatchJob(enqueued);
     queue.add.mockClear();
 
-    await expect(execBatchJob(job)).resolves.toBe(undefined);
+    const stdoutWriteSpy = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    try {
+      await expect(execBatchJob(job)).resolves.toBe(undefined);
+      expect(stdoutWriteSpy).toHaveBeenCalledWith(expect.stringContaining('Unrecognized bundle type: pergola'));
+    } finally {
+      stdoutWriteSpy.mockRestore();
+    }
 
     const jobUrl = outcome.issue[0].diagnostics as string;
     const asyncJob = await waitForAsyncJob(jobUrl, app, accessToken);
@@ -1259,6 +1636,143 @@ describe('Batch and Transaction processing', () => {
     });
 
     expect(queue.add).not.toHaveBeenCalled();
+  });
+
+  test('Async batch resumes after graceful shutdown', async () => {
+    const queue = getBatchQueue() as any;
+    queue.add.mockClear();
+
+    const bundle: Bundle = {
+      resourceType: 'Bundle',
+      type: 'batch',
+      entry: [1, 2, 3, 4].map(() => ({
+        request: { method: 'POST', url: 'Patient' },
+        resource: { resourceType: 'Patient' },
+      })),
+    };
+
+    const res = await request(app)
+      .post(`/fhir/R4/`)
+      .set('Authorization', 'Bearer ' + accessToken)
+      .set('Content-Type', ContentType.FHIR_JSON)
+      .set('Prefer', 'respond-async')
+      .send(bundle);
+    expect(res).toHaveStatus(202);
+    const outcome = res.body as OperationOutcome;
+
+    const job = mockBatchJob(queue.add.mock.calls[0][1] as BatchJobData);
+    queue.add.mockClear();
+
+    // Simulate the queue closing after the first two entries are processed. isClosing is checked
+    // at the top of each loop iteration, so returning false twice lets two entries process before
+    // the job detects shutdown and delays itself.
+    let checks = 0;
+    const closeAfterChecks = 2;
+    const isClosingSpy = vi.spyOn(queueRegistry, 'isClosing').mockImplementation(() => checks++ >= closeAfterChecks);
+
+    // The delayed job re-throws DelayedError so BullMQ can re-queue it.
+    await expect(execBatchJob(job)).rejects.toBeInstanceOf(DelayedError);
+    isClosingSpy.mockRestore();
+
+    // Progress was checkpointed into the job data so a future worker can resume.
+    expect(job.data.position).toStrictEqual(closeAfterChecks);
+
+    // The AsyncJob must still be in progress (not failed/completed) after being delayed.
+    // The status endpoint returns 202 while a job is not in a final state.
+    const jobUrl = outcome.issue[0].diagnostics as string;
+    const inProgress = await request(app)
+      .get(new URL(jobUrl).pathname)
+      .set('Authorization', 'Bearer ' + accessToken)
+      .set('X-Medplum', 'extended')
+      .send();
+    expect(inProgress).toHaveStatus(202);
+
+    // Resume on a fresh worker: it rehydrates from durable state and finishes the batch.
+    const resumeJob = mockBatchJob(job.data);
+    await expect(execBatchJob(resumeJob)).resolves.toBe(undefined);
+
+    const asyncJob = await waitForAsyncJob(jobUrl, app, accessToken);
+    const resultsReference = asyncJob.output?.parameter?.find((p) => p.name === 'results')?.valueReference?.reference;
+    expect(resultsReference).toMatch(/^Binary\//);
+
+    const res2 = await request(app)
+      .get(`/fhir/R4/${resultsReference}`)
+      .set('Authorization', 'Bearer ' + accessToken)
+      .send();
+    expect(res2).toHaveStatus(200);
+    const results = res2.body as Bundle;
+    expect(results.type).toStrictEqual('batch-response');
+    // All four entries are present exactly once, across the pre- and post-resume runs.
+    expect(results.entry).toHaveLength(4);
+    expect(results.entry?.map((e) => e.response?.status)).toStrictEqual(['201', '201', '201', '201']);
+  });
+
+  test('Async batch makes partial results available when cancelled', async () => {
+    const queue = getBatchQueue() as any;
+    queue.add.mockClear();
+
+    const bundle: Bundle = {
+      resourceType: 'Bundle',
+      type: 'batch',
+      entry: [1, 2, 3, 4].map(() => ({
+        request: { method: 'POST', url: 'Patient' },
+        resource: { resourceType: 'Patient' },
+      })),
+    };
+
+    const res = await request(app)
+      .post(`/fhir/R4/`)
+      .set('Authorization', 'Bearer ' + accessToken)
+      .set('Content-Type', ContentType.FHIR_JSON)
+      .set('Prefer', 'respond-async')
+      .send(bundle);
+    expect(res).toHaveStatus(202);
+    const outcome = res.body as OperationOutcome;
+    const jobUrl = outcome.issue[0].diagnostics as string;
+    const asyncJobId = new URL(jobUrl).pathname.split('/').at(-2) as string;
+
+    const job = mockBatchJob(queue.add.mock.calls[0][1] as BatchJobData);
+    queue.add.mockClear();
+
+    // Process two entries, then delay (simulating a shutdown) to leave durable partial state.
+    let checks = 0;
+    const isClosingSpy = vi.spyOn(queueRegistry, 'isClosing').mockImplementation(() => checks++ >= 2);
+    await expect(execBatchJob(job)).rejects.toBeInstanceOf(DelayedError);
+    isClosingSpy.mockRestore();
+    const processedBeforeCancel = job.data.position as number;
+    expect(processedBeforeCancel).toBeGreaterThan(0);
+
+    // Cancel the AsyncJob out of band.
+    const cancelRes = await request(app)
+      .post(`/fhir/R4/AsyncJob/${asyncJobId}/$cancel`)
+      .set('Authorization', 'Bearer ' + accessToken)
+      .send();
+    expect(cancelRes).toHaveStatus(200);
+
+    // Resuming a cancelled job must not process further entries; it publishes partial results.
+    const resumeJob = mockBatchJob(job.data);
+    await expect(execBatchJob(resumeJob)).resolves.toBe(undefined);
+
+    const cancelled = await request(app)
+      .get(new URL(jobUrl).pathname)
+      .set('Authorization', 'Bearer ' + accessToken)
+      .set('X-Medplum', 'extended')
+      .send();
+    expect(cancelled).toHaveStatus(200);
+    expect(cancelled.body.status).toStrictEqual('cancelled');
+    const partialRef = cancelled.body.output?.parameter?.find((p: any) => p.name === 'partialResults')?.valueReference
+      ?.reference;
+    expect(partialRef).toMatch(/^Binary\//);
+
+    const res2 = await request(app)
+      .get(`/fhir/R4/${partialRef}`)
+      .set('Authorization', 'Bearer ' + accessToken)
+      .send();
+    expect(res2).toHaveStatus(200);
+    const partial = res2.body as Bundle;
+    expect(partial.type).toStrictEqual('batch-response');
+    // Only the entries processed before cancellation have results; the rest are absent.
+    expect(partial.entry?.filter(Boolean)).toHaveLength(processedBeforeCancel);
   });
 
   test('Transaction bundle account propagation', async () => {
@@ -1301,7 +1815,7 @@ describe('Batch and Transaction processing', () => {
       .set('Content-Type', ContentType.FHIR_JSON)
       .set('X-Medplum', 'extended')
       .send(transaction);
-    expect(res.status).toBe(200);
+    expect(res).toHaveStatus(200);
     expect(res.body.resourceType).toStrictEqual('Bundle');
 
     const response = res.body as Bundle;
@@ -1351,7 +1865,7 @@ describe('Batch and Transaction processing', () => {
       .set('Content-Type', ContentType.FHIR_JSON)
       .set('X-Medplum', 'extended')
       .send(batch);
-    expect(res.status).toBe(200);
+    expect(res).toHaveStatus(200);
     expect(res.body.resourceType).toStrictEqual('Bundle');
 
     const response = res.body as Bundle;
@@ -1405,7 +1919,7 @@ describe('Batch and Transaction processing', () => {
       .set('Authorization', 'Bearer ' + accessToken)
       .set('Content-Type', ContentType.FHIR_JSON)
       .send(transaction);
-    expect(res.status).toBe(200);
+    expect(res).toHaveStatus(200);
     expect(res.body.resourceType).toStrictEqual('Bundle');
 
     const results = res.body as Bundle;
@@ -1418,20 +1932,146 @@ describe('Batch and Transaction processing', () => {
       .set('Content-Type', ContentType.FHIR_JSON)
       .send();
 
-    expect(query.status).toBe(200);
+    expect(query).toHaveStatus(200);
     expect(query.body.entry).toHaveLength(1);
   });
 
-  test('Rate limited during batch execution', async () => {
+  test('Charges FHIR quota once for the whole batch', async () => {
+    const { accessToken, membership } = await createTestProject({ withAccessToken: true, withClient: true });
+    const consumeSpy = vi.spyOn(RateLimiterRedis.prototype, 'consume');
+
+    const batch: Bundle = {
+      resourceType: 'Bundle',
+      type: 'batch',
+      entry: [
+        { request: { method: 'POST', url: 'Patient' }, resource: { resourceType: 'Patient' } },
+        {
+          request: { method: 'PUT', url: 'Patient?identifier=http://example.com/uuid|' + randomUUID() },
+          resource: { resourceType: 'Patient' },
+        },
+        { request: { method: 'GET', url: 'Patient/' + randomUUID() } },
+        { request: { method: 'GET', url: 'Patient?name=test' } },
+        {
+          request: {
+            method: 'POST',
+            url: 'Patient',
+            ifNoneExist: 'identifier=http://example.com/uuid|' + randomUUID(),
+          },
+          resource: { resourceType: 'Patient' },
+        },
+        { request: { method: 'DELETE', url: 'Patient?identifier=http://example.com/uuid|' + randomUUID() } },
+      ],
+    };
+
+    const res = await request(app)
+      .post(`/fhir/R4/`)
+      .set('Authorization', 'Bearer ' + accessToken)
+      .set('Content-Type', ContentType.FHIR_JSON)
+      .send(batch);
+    expect(res).toHaveStatus(200);
+    expect((res.body as Bundle).entry?.map((e) => Number.parseInt(e.response?.status ?? '', 10))).toStrictEqual([
+      201, 201, 404, 200, 201, 200,
+    ]);
+
+    // Create (100) + conditional update (100 + 2 × 20) + read (1) + search (20)
+    // + conditional create (100 + 2 × 20) + conditional delete (100 + 2 × 20); unmatched conditional
+    // entries search twice, and the up-front charge covers both, so nothing is charged as entries run
+    expect(consumeSpy.mock.calls.filter(([key]) => key === membership.id)).toStrictEqual([[membership.id, 541]]);
+    consumeSpy.mockRestore();
+  });
+
+  test('Charges batch operation work beyond its up-front cost', async () => {
+    const { accessToken, membership } = await createTestProject({ withAccessToken: true, withClient: true });
+    const consumeSpy = vi.spyOn(RateLimiterRedis.prototype, 'consume');
+
+    // Six searches (6 × 20) exceed the operation's up-front charge of 100
+    const query = `{ ${[1, 2, 3, 4, 5, 6].map((i) => `p${i}: PatientList(name: "${randomUUID()}") { id }`).join(' ')} }`;
+    const batch: Bundle = {
+      resourceType: 'Bundle',
+      type: 'batch',
+      // A GraphQL entry's body is the GraphQL request, not a FHIR resource
+      entry: [{ request: { method: 'POST', url: '$graphql' }, resource: { query } as unknown as Parameters }],
+    };
+
+    const res = await request(app)
+      .post(`/fhir/R4/`)
+      .set('Authorization', 'Bearer ' + accessToken)
+      .set('Content-Type', ContentType.FHIR_JSON)
+      .send(batch);
+    expect(res).toHaveStatus(200);
+    expect((res.body as Bundle).entry?.[0]?.response?.status).toBe('200');
+
+    expect(consumeSpy.mock.calls.filter(([key]) => key === membership.id)).toStrictEqual([
+      [membership.id, 100],
+      [membership.id, 20],
+    ]);
+    consumeSpy.mockRestore();
+  });
+
+  test('Does not charge FHIR quota up front for non-batch Bundle types', async () => {
+    const { accessToken, membership } = await createTestProject({ withAccessToken: true, withClient: true });
+    const consumeSpy = vi.spyOn(RateLimiterRedis.prototype, 'consume');
+
+    const res = await request(app)
+      .post(`/fhir/R4/`)
+      .set('Authorization', 'Bearer ' + accessToken)
+      .set('Content-Type', ContentType.FHIR_JSON)
+      .send({
+        resourceType: 'Bundle',
+        type: 'collection',
+        entry: [{ request: { method: 'POST', url: 'Patient' }, resource: { resourceType: 'Patient' } }],
+      } satisfies Bundle);
+    expect(res).toHaveStatus(400);
+    expect(consumeSpy.mock.calls.filter(([key]) => key === membership.id)).toStrictEqual([]);
+    consumeSpy.mockRestore();
+  });
+
+  test.each([
+    ['non-array', { entry: {} }],
+    ['null', { entry: [null] }],
+  ])('Rejects batch with %s entry', async (_name, body) => {
+    const res = await request(app)
+      .post(`/fhir/R4/`)
+      .set('Authorization', 'Bearer ' + accessToken)
+      .set('Content-Type', ContentType.FHIR_JSON)
+      .send({ resourceType: 'Bundle', type: 'batch', ...body });
+    expect(res).toHaveStatus(400);
+  });
+
+  test('Rejects nested batch with non-array entry', async () => {
+    const res = await request(app)
+      .post(`/fhir/R4/`)
+      .set('Authorization', 'Bearer ' + accessToken)
+      .set('Content-Type', ContentType.FHIR_JSON)
+      .send({
+        resourceType: 'Bundle',
+        type: 'batch',
+        entry: [
+          { request: { method: 'POST', url: '/' }, resource: { resourceType: 'Bundle', type: 'batch', entry: {} } },
+        ],
+      });
+    expect(res).toHaveStatus(200);
+    expect((res.body as Bundle).entry?.[0]?.response?.status).toStrictEqual('400');
+  });
+
+  test('Rejects batch over remaining FHIR quota before processing entries', async () => {
     const { accessToken } = await createTestProject({
       withAccessToken: true,
       project: {
         systemSetting: [
-          { name: 'userFhirQuota', valueInteger: 100 },
+          { name: 'userFhirQuota', valueInteger: 250 },
           { name: 'enableFhirQuota', valueBoolean: true },
         ],
       },
     });
+
+    // Leaves 150 points, less than the batch's 200 but within the limit
+    const first = await request(app)
+      .post(`/fhir/R4/Patient`)
+      .set('Authorization', 'Bearer ' + accessToken)
+      .set('Content-Type', ContentType.FHIR_JSON)
+      .send({ resourceType: 'Patient' });
+    expect(first).toHaveStatus(201);
 
     const batch: Bundle = {
       resourceType: 'Bundle',
@@ -1445,31 +2085,18 @@ describe('Batch and Transaction processing', () => {
           request: { method: 'POST', url: 'Patient' },
           resource: { resourceType: 'Patient' },
         },
-        {
-          request: { method: 'POST', url: 'Patient' },
-          resource: { resourceType: 'Patient' },
-        },
-        {
-          request: { method: 'POST', url: 'Patient' },
-          resource: { resourceType: 'Patient' },
-        },
       ],
     };
 
+    const createSpy = vi.spyOn(Repository.prototype, 'createResource');
     const res = await request(app)
       .post(`/fhir/R4/`)
       .set('Authorization', 'Bearer ' + accessToken)
       .set('Content-Type', ContentType.FHIR_JSON)
       .send(batch);
-    expect(res.status).toBe(200);
-    expect(res.body.resourceType).toStrictEqual('Bundle');
-
-    const results = res.body as Bundle;
-    expect(results.entry).toHaveLength(4);
-    expect(results.type).toStrictEqual('batch-response');
-    expect(results.entry?.map((e) => Number.parseInt(e.response?.status ?? '', 10))).toStrictEqual([
-      201, 429, 429, 429,
-    ]);
+    expect(res).toHaveStatus(429);
+    expect(createSpy).not.toHaveBeenCalled();
+    createSpy.mockRestore();
   });
 
   test('Async batch sleeps over rate limit', async () => {
@@ -1480,6 +2107,7 @@ describe('Batch and Transaction processing', () => {
       withAccessToken: true,
       withClient: true,
       project: {
+        features: ['async-batch'],
         systemSetting: [
           { name: 'userFhirQuota', valueInteger: 200 },
           { name: 'enableFhirQuota', valueBoolean: true },
@@ -1514,23 +2142,26 @@ describe('Batch and Transaction processing', () => {
       .post(`/fhir/R4/`)
       .set('Authorization', 'Bearer ' + accessToken)
       .set('Content-Type', ContentType.FHIR_JSON)
+      .set('X-Medplum', 'extended')
       .set('Prefer', 'respond-async')
       .send(batch);
-    expect(res.status).toBe(202);
+    expect(res).toHaveStatus(202);
     const outcome = res.body as OperationOutcome;
     expect(outcome.issue[0].diagnostics).toMatch('http://');
 
-    // Manually push through BullMQ job
+    // Manually push through BullMQ job. The bundle travels via object storage, not the job data (#9124).
     expect(queue.add).toHaveBeenCalledWith(
       'BatchJobData',
-      expect.objectContaining<Partial<BatchJobData>>({ bundle: batch })
+      expect.objectContaining<Partial<BatchJobData>>({ tracking: expect.anything() })
     );
+    const enqueued = queue.add.mock.calls[0][1] as BatchJobData & { bundle?: unknown };
+    expect(enqueued.bundle).toBeUndefined();
 
-    const job = { id: 1, data: queue.add.mock.calls[0][1] } as unknown as Job;
+    const job = mockBatchJob(enqueued);
     queue.add.mockClear();
 
     let count = 0;
-    const consumeMock = jest.spyOn(RateLimiterRedis.prototype, 'consume').mockImplementation(async (key, _points) => {
+    const consumeMock = vi.spyOn(RateLimiterRedis.prototype, 'consume').mockImplementation(async (key, _points) => {
       count = (count + 1) % 3;
       if (!key.toString().includes(membership.id)) {
         // allowed
@@ -1544,28 +2175,28 @@ describe('Batch and Transaction processing', () => {
 
       return {
         remainingPoints: 200 - count * 100, // Allow every third call
-        msBeforeNext: 20, // Wait for one fake timers tick before next retry
+        msBeforeNext: 20,
         consumedPoints: 100,
         isFirstInDuration: false,
       } as RateLimiterRes;
     });
 
-    const jobResult = runInAsyncContext(
+    const jobResult = runInAuthenticatedContext(
       { login, membership, project, userConfig: {} as unknown as UserConfiguration },
       undefined,
       undefined,
-      () => execBatchJob(job)
+      { async: true },
+      () => execBatchJobImpl(job)
     );
 
-    // Must wait here, but `RateLimiterRedis` uses TTL time from Redis `PTTL` command
-
     await expect(jobResult).resolves.toBe(undefined);
-    expect(consumeMock).toHaveBeenCalledTimes(10);
+    // In async context the rate limiter is bypassed entirely (the worker self-throttles via
+    // Repository.recordFhirQuota instead), so RateLimiterRedis.consume must never be called.
+    expect(consumeMock).toHaveBeenCalledTimes(0);
 
     const jobUrl = outcome.issue[0].diagnostics as string;
     const asyncJob = await waitForAsyncJob(jobUrl, app, accessToken);
-
-    await waitForAsyncJob(res.header['content-location'], app, accessToken);
+    expect(asyncJob.meta?.project).toStrictEqual(project.id);
 
     expect(asyncJob.output).toMatchObject<Parameters>({
       resourceType: 'Parameters',
@@ -1577,7 +2208,7 @@ describe('Batch and Transaction processing', () => {
       .get(`/fhir/R4/${resultsReference}`)
       .set('Authorization', 'Bearer ' + accessToken)
       .send();
-    expect(res2.status).toStrictEqual(200);
+    expect(res2).toHaveStatus(200);
     expect(res2.body).toMatchObject<Partial<Bundle>>({ resourceType: 'Bundle', type: 'batch-response' });
 
     const results = res2.body as Bundle;
@@ -1586,5 +2217,137 @@ describe('Batch and Transaction processing', () => {
     expect(results.entry?.map((e) => Number.parseInt(e.response?.status ?? '', 10))).toStrictEqual([
       201, 201, 201, 201,
     ]);
+  });
+});
+
+describe('Transaction bundle SERIALIZABLE retry', () => {
+  const app = express();
+  let shardId: string;
+  let accessToken: string;
+
+  beforeAll(async () => {
+    const config = await loadTestConfig();
+    await initApp(app, config);
+    ({ accessToken } = await createTestProject({
+      project: { features: ['transaction-bundles'] },
+      withAccessToken: true,
+    }));
+    shardId = normalizeShardId(TODO_SHARD_ID); // get via the project returned from createTestProject
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  afterAll(async () => {
+    await shutdownApp();
+  });
+
+  test('does not silently drop writes on serialization failure', async () => {
+    // Mock a one-time serialization failure on the batch's SERIALIZABLE transaction.
+    // We wrap the writer pool so that the FIRST COMMIT on a connection that opened a SERIALIZABLE
+    // transaction throws 40001 (leaving the real transaction open so withTransaction's rollback
+    // path discards the attempt's writes, exactly as a real 40001 at COMMIT would).
+    const writerPool = getDatabasePool(DatabaseMode.WRITER, shardId);
+    const originalConnect = writerPool.connect.bind(writerPool);
+
+    let serializableBegins = 0;
+    let commitFailuresInjected = 0;
+
+    vi.spyOn(writerPool, 'connect').mockImplementation(async (...args: any[]) => {
+      const client = (await (originalConnect as any)(...args)) as PoolClient;
+      const originalQuery = client.query.bind(client);
+      let clientOpenedSerializableTx = false;
+
+      vi.spyOn(client, 'query').mockImplementation((text, values, callback) => {
+        if (typeof text === 'string') {
+          if (text.startsWith('BEGIN ISOLATION LEVEL SERIALIZABLE')) {
+            clientOpenedSerializableTx = true;
+            serializableBegins++;
+          } else if (text === 'COMMIT' && clientOpenedSerializableTx && commitFailuresInjected === 0) {
+            commitFailuresInjected++;
+            // Surface the serialization failure to the retry loop WITHOUT actually committing.
+            // The real transaction stays open; withTransaction's catch will ROLLBACK it.
+            return Promise.reject(
+              Object.assign(new Error('could not serialize access due to read/write dependencies among transactions'), {
+                code: PostgresError.SerializationFailure,
+              })
+            );
+          }
+        }
+        return (originalQuery as any)(text, values, callback);
+      });
+
+      return client;
+    });
+
+    const identifier = randomUUID();
+    const patientUrn = 'urn:uuid:' + randomUUID();
+    const transaction: Bundle = {
+      resourceType: 'Bundle',
+      type: 'transaction',
+      entry: [
+        {
+          // Conditional update requires SERIALIZABLE transaction
+          fullUrl: patientUrn,
+          request: { method: 'PUT', url: `Patient?identifier=http://example.com/mrn|${identifier}` },
+          resource: {
+            resourceType: 'Patient',
+            identifier: [{ system: 'http://example.com/mrn', value: identifier }],
+          } satisfies Patient,
+        },
+        {
+          request: { method: 'POST', url: 'Coverage' },
+          resource: {
+            resourceType: 'Coverage',
+            status: 'active',
+            beneficiary: { reference: patientUrn },
+            payor: [{ display: 'Test Payor A' }],
+          } satisfies Coverage,
+        },
+        {
+          request: { method: 'POST', url: 'Coverage' },
+          resource: {
+            resourceType: 'Coverage',
+            status: 'active',
+            beneficiary: { reference: patientUrn },
+            payor: [{ display: 'Test Payor B' }],
+          } satisfies Coverage,
+        },
+      ],
+    };
+
+    const res = await request(app)
+      .post('/fhir/R4/')
+      .set('Authorization', 'Bearer ' + accessToken)
+      .set('Content-Type', ContentType.FHIR_JSON)
+      .send(transaction);
+
+    // The failure was injected exactly once, and the transaction was retried (second BEGIN)
+    expect(serializableBegins).toBe(2);
+    expect(commitFailuresInjected).toBe(1);
+
+    // The server reports success to the client...
+    expect(res).toHaveStatus(200);
+    const responseBundle = res.body as Bundle;
+    expect(responseBundle.type).toBe('transaction-response');
+    expect(responseBundle.entry?.map((e) => e.response?.status)).toStrictEqual(['201', '201', '201']);
+
+    const createdPatientRef = responseBundle.entry?.[0]?.response?.location as string;
+    expect(createdPatientRef).toBeDefined();
+
+    // ...so those resources MUST actually exist. Otherwise, the transaction retry committed
+    // an empty transaction and these reads come back empty — silent data loss
+    const patientSearch = await request(app)
+      .get(`/fhir/R4/Patient?identifier=http://example.com/mrn|${identifier}`)
+      .set('Authorization', 'Bearer ' + accessToken);
+    expect(patientSearch).toHaveStatus(200);
+    expect((patientSearch.body as Bundle).entry).toHaveLength(1);
+
+    const coverageSearch = await request(app)
+      .get(`/fhir/R4/Coverage?beneficiary=${createdPatientRef}`)
+      .set('Authorization', 'Bearer ' + accessToken);
+    expect(coverageSearch).toHaveStatus(200);
+    expect((coverageSearch.body as Bundle).entry).toHaveLength(2);
   });
 });

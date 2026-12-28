@@ -65,9 +65,9 @@ export async function capturePreauthorizationHandler(req: FhirRequest): Promise<
   // Resolve Coverage.
   let coverage: Coverage & { id: string };
   if (req.params.id) {
-    coverage = await ctx.repo.readResource<Coverage>('Coverage', req.params.id) as Coverage & { id: string };
+    coverage = await ctx.repo.readResource<Coverage>('Coverage', req.params.id);
   } else if (params.coverage?.reference) {
-    coverage = await ctx.repo.readReference<Coverage>(params.coverage) as Coverage & { id: string };
+    coverage = await ctx.repo.readReference<Coverage>(params.coverage);
   } else {
     throw new OperationOutcomeError(badRequest('Must call this operation on a Coverage instance or include a coverage reference.'));
   }

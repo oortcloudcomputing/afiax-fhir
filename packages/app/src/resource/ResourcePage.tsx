@@ -3,28 +3,9 @@
 import { Button, Paper, ScrollArea, Title } from '@mantine/core';
 import { showNotification } from '@mantine/notifications';
 import { getReferenceString, isGone, normalizeErrorString } from '@medplum/core';
-import type {
-  Claim,
-  Condition,
-  Coverage,
-  Encounter,
-  OperationOutcome,
-  Organization,
-  Patient,
-  Practitioner,
-  Resource,
-  ResourceType,
-  ServiceRequest,
-} from '@medplum/fhirtypes';
-import {
-  ClaimNationalSubmissionPanel,
-  ConditionIhrPanel,
-  CoverageEligibilityPanel,
-  NationalRecordPublicationPanel,
-  PatientClinicalSummaryPanel,
-  PatientIdentityPanel,
-} from '@medplum/kenya-react';
-import { Document, LinkTabs, OperationOutcomeAlert, PatientHeader, useMedplum, useResource } from '@medplum/react';
+import type { OperationOutcome, Resource, ResourceType, ServiceRequest } from '@medplum/fhirtypes';
+import { Document, InfoBarSkeleton, LinkTabs, OperationOutcomeAlert, PatientHeader, useMedplum, useResource } from '@medplum/react';
+import { ClaimNationalSubmissionPanel, ConditionIhrPanel, CoverageEligibilityPanel, NationalRecordPublicationPanel, PatientClinicalSummaryPanel, PatientIdentityPanel } from '@medplum/kenya-react';
 import type { JSX } from 'react';
 import { useState } from 'react';
 import { Outlet, useParams } from 'react-router';
@@ -39,7 +20,9 @@ import { OrganizationFacilityVerificationPanel } from './OrganizationFacilityVer
 import { PractitionerAuthorityVerificationPanel } from './PractitionerAuthorityVerificationPanel';
 import { cleanResource } from './utils';
 
-function getTabs(resourceType: string): string[] {
+const MEMBERSHIP_PROFILE_TYPES = ['Bot', 'ClientApplication', 'Patient', 'Practitioner', 'RelatedPerson'];
+
+function getTabs(resourceType: string, options: { isAdmin: boolean }): string[] {
   const result = ['Timeline'];
 
   if (resourceType === 'Bot') {
@@ -74,10 +57,24 @@ function getTabs(resourceType: string): string[] {
     result.push('Tools');
   }
 
-  result.push('Details', 'Edit', 'Event', 'History', 'Blame', 'JSON', 'Apps', 'Profiles');
+  if (resourceType === 'User') {
+    result.push('Email');
+  }
+
+  if (resourceType === 'Communication') {
+    result.push('Payload');
+  }
+
+  result.push('Details');
+
+  if (options.isAdmin && MEMBERSHIP_PROFILE_TYPES.includes(resourceType)) {
+    result.push('Membership');
+  }
+
+  result.push('Edit', 'Event', 'History', 'Blame', 'JSON', 'Apps', 'Profiles');
 
   if (resourceType === 'Patient') {
-    result.push('Export');
+    result.push('Accounts', 'Export');
   }
 
   return result;
@@ -89,7 +86,8 @@ export function ResourcePage(): JSX.Element | null {
   const reference = { reference: resourceType + '/' + id };
   const [outcome, setOutcome] = useState<OperationOutcome | undefined>();
   const value = useResource(reference, setOutcome);
-  const tabs = getTabs(resourceType);
+  const isAdmin = medplum.isProjectAdmin() || medplum.isSuperAdmin();
+  const tabs = getTabs(resourceType, { isAdmin });
 
   async function restoreResource(): Promise<void> {
     const historyBundle = await medplum.readHistory(resourceType, id);
@@ -155,30 +153,29 @@ export function ResourcePage(): JSX.Element | null {
         />
       )}
       {value && <QuickServiceRequests value={value} />}
-      {value?.resourceType === 'Claim' && <ClaimNationalSubmissionPanel claim={value as Claim} />}
-      {value?.resourceType === 'Claim' && <ClaimBillingPanel claim={value as Claim} />}
-      {value?.resourceType === 'Coverage' && <CoverageEligibilityPanel coverage={value as Coverage} />}
-      {value?.resourceType === 'Condition' && <ConditionIhrPanel condition={value as Condition} />}
+      {value?.resourceType === 'Claim' && <ClaimNationalSubmissionPanel claim={value} />}
+      {value?.resourceType === 'Claim' && <ClaimBillingPanel claim={value} />}
+      {value?.resourceType === 'Coverage' && <CoverageEligibilityPanel coverage={value} />}
+      {value?.resourceType === 'Condition' && <ConditionIhrPanel condition={value} />}
       {value?.resourceType === 'Organization' && (
-        <OrganizationFacilityVerificationPanel organization={value as Organization} />
+        <OrganizationFacilityVerificationPanel organization={value} />
       )}
       {value?.resourceType === 'Practitioner' && (
-        <PractitionerAuthorityVerificationPanel practitioner={value as Practitioner} />
+        <PractitionerAuthorityVerificationPanel practitioner={value} />
       )}
-      {value?.resourceType === 'Patient' && <PatientIdentityPanel patient={value as Patient} />}
-      {value?.resourceType === 'Patient' && <NationalRecordPublicationPanel patient={value as Patient} />}
-      {value?.resourceType === 'Patient' && <PatientClinicalSummaryPanel patient={value as Patient} />}
-      {value?.resourceType === 'Encounter' && <EncounterOrdersPanel encounter={value as Encounter} />}
-      {value && (
-        <Paper>
-          {patient && <PatientHeader patient={patient} />}
-          {specimen && <SpecimenHeader specimen={specimen} />}
-          {resourceType !== 'Patient' && <ResourceHeader resource={reference} />}
-          <ScrollArea>
-            <LinkTabs baseUrl={`/${resourceType}/${id}`} tabs={tabs} />
-          </ScrollArea>
-        </Paper>
-      )}
+      {value?.resourceType === 'Patient' && <PatientIdentityPanel patient={value} />}
+      {value?.resourceType === 'Patient' && <NationalRecordPublicationPanel patient={value} />}
+      {value?.resourceType === 'Patient' && <PatientClinicalSummaryPanel patient={value} />}
+      {value?.resourceType === 'Encounter' && <EncounterOrdersPanel encounter={value} />}
+      <Paper>
+        {!value && <InfoBarSkeleton withAvatar={resourceType === 'Patient'} />}
+        {patient && <PatientHeader patient={patient} />}
+        {specimen && <SpecimenHeader specimen={specimen} />}
+        {value && resourceType !== 'Patient' && <ResourceHeader resource={reference} />}
+        <ScrollArea>
+          <LinkTabs baseUrl={`/${resourceType}/${id}`} tabs={tabs} />
+        </ScrollArea>
+      </Paper>
       <Outlet />
     </>
   );

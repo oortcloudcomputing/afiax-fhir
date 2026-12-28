@@ -9,12 +9,14 @@ import {
   parseKenyaHieCallback,
   registerKenyaHieCallbacks,
 } from './hie-callbacks';
+import type { Mock } from 'vitest';
+import { vi } from 'vitest';
 
-jest.mock('node-fetch');
+vi.mock('node-fetch');
 
 const Base = 'https://hie.example/api/v1';
 const credentials: KenyaAfyaLinkCredentials = { baseUrl: Base, clientId: 'tenant-code-1', clientSecret: 'secret' };
-const mockFetch = fetch as unknown as jest.Mock;
+const mockFetch = fetch as unknown as Mock;
 
 function jsonResponse(status: number, body: unknown): Record<string, unknown> {
   return { ok: status >= 200 && status < 300, status, text: async () => JSON.stringify(body) };

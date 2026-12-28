@@ -1,0 +1,32 @@
+{
+  "name": "medplum-token-exchange-demo",
+  "version": "5.3.1",
+  "description": "Medplum Token Exchange Demo",
+  "license": "Apache-2.0",
+  "author": "Medplum <hello@medplum.com>",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "exchange-for-medplum-token": "tsx src/exchange-for-medplum-token.ts",
+    "get-external-token": "tsx src/get-external-token.ts",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "prettier": "prettier --write ."
+  },
+  "prettier": {
+    "printWidth": 120,
+    "singleQuote": true,
+    "trailingComma": "es5"
+  },
+  "devDependencies": {
+    "@medplum/core": "5.3.1",
+    "@medplum/eslint-config": "5.3.1",
+    "@types/node": "22.20.8",
+    "tsx": "4.23.15",
+    "typescript": "6.0.3"
+  },
+  "packageManager": "npm@11.21.3",
+  "engines": {
+    "node": "^22.18.0 || >=24.2.0"
+  }
+}

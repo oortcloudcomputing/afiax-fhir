@@ -1,48 +1,52 @@
 // SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
 // SPDX-License-Identifier: Apache-2.0
-import { allOk } from '@medplum/core';
+import { allOk, notFound } from '@medplum/core';
 import type { Bot } from '@medplum/fhirtypes';
 import { MockClient } from '@medplum/mock';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
+import type { Mock, MockInstance } from 'vitest';
 import * as cli from '.';
 import { createMedplumClient } from './util/client';
 
 const { main } = cli;
 
-jest.mock('./util/client');
-jest.mock('node:fs', () => ({
-  existsSync: jest.fn(),
-  readFileSync: jest.fn(),
-  writeFileSync: jest.fn(),
-  constants: {
-    O_CREAT: 0,
-  },
-  promises: {
-    readFile: jest.fn(async () => '{}'),
-  },
-}));
+vi.mock('./util/client');
+vi.mock('node:fs', () => {
+  const mock = {
+    existsSync: vi.fn(),
+    readFileSync: vi.fn(),
+    writeFileSync: vi.fn(),
+    constants: {
+      O_CREAT: 0,
+    },
+    promises: {
+      readFile: vi.fn(async () => '{}'),
+    },
+  };
+  return { default: mock, ...mock };
+});
 
 describe('CLI Bots', () => {
   const env = process.env;
   let medplum: MockClient;
-  let processError: jest.SpyInstance;
+  let processError: MockInstance;
 
   beforeAll(() => {
-    process.exit = jest.fn<never, any>().mockImplementation(function exit(exitCode: number) {
+    process.exit = vi.fn<(exitCode?: number) => never>().mockImplementation(function exit(exitCode?: number) {
       throw new Error(`Process exited with exit code ${exitCode}`);
-    }) as unknown as typeof process.exit;
-    processError = jest.spyOn(process.stderr, 'write').mockImplementation(jest.fn());
+    });
+    processError = vi.spyOn(process.stderr, 'write').mockImplementation(vi.fn());
   });
 
   beforeEach(() => {
-    jest.resetModules();
-    jest.clearAllMocks();
+    vi.resetModules();
+    vi.clearAllMocks();
     process.env = { ...env };
     medplum = new MockClient();
-    console.log = jest.fn();
+    console.log = vi.fn();
 
-    (createMedplumClient as unknown as jest.Mock).mockImplementation(async () => medplum);
+    (createMedplumClient as unknown as Mock).mockImplementation(async () => medplum);
   });
 
   afterEach(() => {
@@ -61,8 +65,8 @@ describe('CLI Bots', () => {
     const id = randomUUID();
 
     // Setup bot config
-    (fs.existsSync as unknown as jest.Mock).mockReturnValue(true);
-    (fs.readFileSync as unknown as jest.Mock).mockReturnValue(
+    (fs.existsSync as unknown as Mock).mockReturnValue(true);
+    (fs.readFileSync as unknown as Mock).mockReturnValue(
       JSON.stringify({
         bots: [
           {
@@ -84,8 +88,8 @@ describe('CLI Bots', () => {
     const id = randomUUID();
 
     // Setup bot config
-    (fs.existsSync as unknown as jest.Mock).mockReturnValue(true);
-    (fs.readFileSync as unknown as jest.Mock).mockReturnValue(
+    (fs.existsSync as unknown as Mock).mockReturnValue(true);
+    (fs.readFileSync as unknown as Mock).mockReturnValue(
       JSON.stringify({
         bots: [
           {
@@ -112,8 +116,8 @@ describe('CLI Bots', () => {
     expect(bot.code).toBeUndefined();
 
     // Setup bot config
-    (fs.existsSync as unknown as jest.Mock).mockReturnValue(true);
-    (fs.readFileSync as unknown as jest.Mock).mockReturnValue(
+    (fs.existsSync as unknown as Mock).mockReturnValue(true);
+    (fs.readFileSync as unknown as Mock).mockReturnValue(
       JSON.stringify({
         bots: [
           {
@@ -141,8 +145,8 @@ describe('CLI Bots', () => {
     expect(bot.code).toBeUndefined();
 
     // Setup bot config
-    (fs.existsSync as unknown as jest.Mock).mockReturnValue(true);
-    (fs.readFileSync as unknown as jest.Mock).mockReturnValue(
+    (fs.existsSync as unknown as Mock).mockReturnValue(true);
+    (fs.readFileSync as unknown as Mock).mockReturnValue(
       JSON.stringify({
         bots: [
           {
@@ -170,8 +174,8 @@ describe('CLI Bots', () => {
     expect(bot.code).toBeUndefined();
 
     // Setup bot config
-    (fs.existsSync as unknown as jest.Mock).mockReturnValue(true);
-    (fs.readFileSync as unknown as jest.Mock).mockReturnValue(
+    (fs.existsSync as unknown as Mock).mockReturnValue(true);
+    (fs.readFileSync as unknown as Mock).mockReturnValue(
       JSON.stringify({
         bots: [
           {
@@ -190,6 +194,34 @@ describe('CLI Bots', () => {
     expect(check.sourceCode).toBeDefined();
   });
 
+  test('Deploy bot fails when deploy operation returns an error outcome', async () => {
+    medplum.router.router.add('POST', 'Bot/:id/$deploy', async () => [notFound]);
+
+    const bot = await medplum.createResource<Bot>({ id: randomUUID(), resourceType: 'Bot' });
+
+    (fs.existsSync as unknown as Mock).mockReturnValue(true);
+    (fs.readFileSync as unknown as Mock).mockReturnValue(
+      JSON.stringify({
+        bots: [
+          {
+            name: 'hello-world',
+            id: bot.id,
+            source: 'src/hello-world.ts',
+            dist: 'dist/hello-world.js',
+          },
+        ],
+      })
+    );
+
+    await expect(main(['node', 'index.js', 'bot', 'deploy', 'hello-world'])).rejects.toThrow(
+      'Process exited with exit code 1'
+    );
+    expect(console.log).toHaveBeenCalledWith(expect.stringMatching(/Number of bots deployed: 0/));
+    expect(processError).toHaveBeenCalledWith(
+      expect.stringContaining('Error: 1 bot(s) had failures. Bots with failures:')
+    );
+  });
+
   test('Deploy bot for multiple bot with wildcards ', async () => {
     medplum.router.router.add('POST', 'Bot/:id/$deploy', async () => [allOk]);
 
@@ -198,8 +230,8 @@ describe('CLI Bots', () => {
     const bot2 = await medplum.createResource<Bot>({ resourceType: 'Bot' });
 
     // Setup bot config
-    (fs.existsSync as unknown as jest.Mock).mockReturnValue(true);
-    (fs.readFileSync as unknown as jest.Mock).mockReturnValue(
+    (fs.existsSync as unknown as Mock).mockReturnValue(true);
+    (fs.readFileSync as unknown as Mock).mockReturnValue(
       JSON.stringify({
         bots: [
           {
@@ -229,8 +261,8 @@ describe('CLI Bots', () => {
     const bot2 = await medplum.createResource<Bot>({ resourceType: 'Bot' });
 
     // Setup bot config
-    (fs.existsSync as unknown as jest.Mock).mockReturnValue(true);
-    (fs.readFileSync as unknown as jest.Mock).mockReturnValue(
+    (fs.existsSync as unknown as Mock).mockReturnValue(true);
+    (fs.readFileSync as unknown as Mock).mockReturnValue(
       JSON.stringify({
         bots: [
           {
@@ -255,8 +287,8 @@ describe('CLI Bots', () => {
 
   test('Deploy bot multiple bot ending with bot name with no config', async () => {
     // Setup bot config
-    (fs.existsSync as unknown as jest.Mock).mockReturnValue(false);
-    (fs.readFileSync as unknown as jest.Mock).mockReturnValue(undefined);
+    (fs.existsSync as unknown as Mock).mockReturnValue(false);
+    (fs.readFileSync as unknown as Mock).mockReturnValue(undefined);
 
     await main(['node', 'index.js', 'bot', 'deploy', '*-staging']);
     expect(console.log).toHaveBeenCalledWith(expect.stringMatching(/Number of bots deployed: 0/));
@@ -266,8 +298,8 @@ describe('CLI Bots', () => {
     medplum.router.router.add('POST', 'Bot/:id/$deploy', async () => [allOk]);
 
     // Setup bot config
-    (fs.existsSync as unknown as jest.Mock).mockReturnValue(true);
-    (fs.readFileSync as unknown as jest.Mock).mockReturnValue(
+    (fs.existsSync as unknown as Mock).mockReturnValue(true);
+    (fs.readFileSync as unknown as Mock).mockReturnValue(
       JSON.stringify({
         bots: [],
       })
@@ -281,8 +313,8 @@ describe('CLI Bots', () => {
 
   test('Create bot command success without existing config file', async () => {
     // No bot config
-    (fs.existsSync as unknown as jest.Mock).mockReturnValue(false);
-    (fs.readFileSync as unknown as jest.Mock).mockReturnValue('');
+    (fs.existsSync as unknown as Mock).mockReturnValue(false);
+    (fs.readFileSync as unknown as Mock).mockReturnValue('');
 
     await main(['node', 'index.js', 'bot', 'create', 'test-bot', '1', 'src/hello-world.ts', 'dist/src/hello-world.ts']);
     expect(console.log).toHaveBeenCalledWith(expect.stringMatching('Success! Bot created:'));
@@ -292,8 +324,8 @@ describe('CLI Bots', () => {
 
   test('Create bot command with auth options', async () => {
     // No bot config
-    (fs.existsSync as unknown as jest.Mock).mockReturnValue(false);
-    (fs.readFileSync as unknown as jest.Mock).mockReturnValue('');
+    (fs.existsSync as unknown as Mock).mockReturnValue(false);
+    (fs.readFileSync as unknown as Mock).mockReturnValue('');
 
     await main([
       'node',
@@ -325,9 +357,9 @@ describe('CLI Bots', () => {
 
   test('Create bot do not write to config', async () => {
     // No bot config
-    (fs.existsSync as unknown as jest.Mock).mockReturnValue(false);
-    (fs.readFileSync as unknown as jest.Mock).mockReturnValue('');
-    (fs.writeFileSync as unknown as jest.Mock).mockImplementation(() => {});
+    (fs.existsSync as unknown as Mock).mockReturnValue(false);
+    (fs.readFileSync as unknown as Mock).mockReturnValue('');
+    (fs.writeFileSync as unknown as Mock).mockImplementation(() => {});
 
     await main([
       'node',
@@ -356,8 +388,8 @@ describe('CLI Bots', () => {
     const id = randomUUID();
 
     // Setup bot config
-    (fs.existsSync as unknown as jest.Mock).mockReturnValue(true);
-    (fs.readFileSync as unknown as jest.Mock).mockReturnValue(
+    (fs.existsSync as unknown as Mock).mockReturnValue(true);
+    (fs.readFileSync as unknown as Mock).mockReturnValue(
       JSON.stringify({
         bots: [
           {
@@ -378,8 +410,8 @@ describe('CLI Bots', () => {
     const id = randomUUID();
 
     // Setup bot config
-    (fs.existsSync as unknown as jest.Mock).mockReturnValue(true);
-    (fs.readFileSync as unknown as jest.Mock).mockReturnValue(
+    (fs.existsSync as unknown as Mock).mockReturnValue(true);
+    (fs.readFileSync as unknown as Mock).mockReturnValue(
       JSON.stringify({
         bots: [
           {
@@ -405,8 +437,8 @@ describe('CLI Bots', () => {
     expect(bot.code).toBeUndefined();
 
     // Setup bot config
-    (fs.existsSync as unknown as jest.Mock).mockReturnValue(true);
-    (fs.readFileSync as unknown as jest.Mock).mockReturnValue(
+    (fs.existsSync as unknown as Mock).mockReturnValue(true);
+    (fs.readFileSync as unknown as Mock).mockReturnValue(
       JSON.stringify({
         bots: [
           {
@@ -434,8 +466,8 @@ describe('CLI Bots', () => {
     expect(bot.code).toBeUndefined();
 
     // Setup bot config
-    (fs.existsSync as unknown as jest.Mock).mockReturnValue(true);
-    (fs.readFileSync as unknown as jest.Mock).mockReturnValue(
+    (fs.existsSync as unknown as Mock).mockReturnValue(true);
+    (fs.readFileSync as unknown as Mock).mockReturnValue(
       JSON.stringify({
         bots: [
           {
@@ -463,8 +495,8 @@ describe('CLI Bots', () => {
     const bot2 = await medplum.createResource<Bot>({ resourceType: 'Bot' });
 
     // Setup bot config
-    (fs.existsSync as unknown as jest.Mock).mockReturnValue(true);
-    (fs.readFileSync as unknown as jest.Mock).mockReturnValue(
+    (fs.existsSync as unknown as Mock).mockReturnValue(true);
+    (fs.readFileSync as unknown as Mock).mockReturnValue(
       JSON.stringify({
         bots: [
           {
@@ -494,8 +526,8 @@ describe('CLI Bots', () => {
     const bot2 = await medplum.createResource<Bot>({ resourceType: 'Bot' });
 
     // Setup bot config
-    (fs.existsSync as unknown as jest.Mock).mockReturnValue(true);
-    (fs.readFileSync as unknown as jest.Mock).mockReturnValue(
+    (fs.existsSync as unknown as Mock).mockReturnValue(true);
+    (fs.readFileSync as unknown as Mock).mockReturnValue(
       JSON.stringify({
         bots: [
           {
@@ -521,8 +553,8 @@ describe('CLI Bots', () => {
 
   test('Deprecate Deploy bot multiple bot ending with bot name with no config', async () => {
     // Setup bot config
-    (fs.existsSync as unknown as jest.Mock).mockReturnValue(false);
-    (fs.readFileSync as unknown as jest.Mock).mockReturnValue(undefined);
+    (fs.existsSync as unknown as Mock).mockReturnValue(false);
+    (fs.readFileSync as unknown as Mock).mockReturnValue(undefined);
 
     await main(['node', 'index.js', 'deploy-bot', '*-staging']);
     expect(console.log).not.toHaveBeenCalledWith(expect.stringMatching(/Success/));

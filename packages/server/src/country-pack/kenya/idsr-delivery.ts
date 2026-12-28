@@ -22,7 +22,6 @@ import type { Annotation, AuditEvent, Condition, Organization, Patient, Project,
 import { sendEmail } from '../../email/email';
 import { formatEmailDate, formatEmailTime, getSupportEmail } from '../../email/helpers';
 import { renderEmail } from '../../email/templates';
-import type { Repository } from '../../fhir/repo';
 import { getLogger } from '../../logger';
 import {
   AuditEventOutcome,
@@ -266,7 +265,7 @@ async function emailCountyContacts(
       reference: `Condition/${condition.id}`,
       supportEmail: getSupportEmail(),
     });
-    await sendEmail(ctx.systemRepo as unknown as Repository, { to, subject, html, text });
+    await sendEmail(ctx.systemRepo, { to, subject, html, text });
     return to;
   } catch (err) {
     getLogger().error('IDSR notification email failed', { condition: condition.id, err });
@@ -284,7 +283,7 @@ async function createDeliveryAuditEvent(
   const auditEvent = createAuditEvent(
     RestfulOperationType,
     OperationInteraction,
-    ctx.project.id,
+    ctx.project,
     ctx.profile,
     undefined,
     delivered ? AuditEventOutcome.Success : AuditEventOutcome.MajorFailure,

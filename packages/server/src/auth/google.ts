@@ -1,19 +1,21 @@
 // SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
 // SPDX-License-Identifier: Apache-2.0
+import type { WithId } from '@medplum/core';
 import { badRequest, isString, isUUID, OAuthSigningAlgorithm, Operator } from '@medplum/core';
 import type { Project, ResourceType, User } from '@medplum/fhirtypes';
 import type { Request, Response } from 'express';
-import { body } from 'express-validator';
 import type { JWTVerifyOptions } from 'jose';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { randomUUID } from 'node:crypto';
 import { getConfig } from '../config/loader';
 import { sendOutcome } from '../fhir/outcomes';
 import { getGlobalSystemRepo } from '../fhir/repo';
+import { getLogger } from '../logger';
 import type { GoogleCredentialClaims } from '../oauth/utils';
 import { getUserByEmail, tryLogin } from '../oauth/utils';
-import { makeValidationMiddleware } from '../util/validator';
+import { makeValidationMiddleware, optionalStringFields, stringField } from '../util/validator';
 import { isExternalAuth } from './method';
+import { sendVerificationEmail } from './newuser';
 import { isSelfRegistrationOpen } from './selfregistration';
 import { getProjectIdByClientId, sendLoginResult } from './utils';
 
@@ -34,8 +36,19 @@ const JWKS = createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/ce
  * These values are obtained from the Google Sign-in button.
  */
 export const googleValidator = makeValidationMiddleware([
-  body('googleClientId').notEmpty().withMessage('Missing googleClientId'),
-  body('googleCredential').notEmpty().withMessage('Missing googleCredential'),
+  stringField('googleClientId', 'Missing googleClientId').notEmpty(),
+  stringField('googleCredential', 'Missing googleCredential').notEmpty(),
+  ...optionalStringFields([
+    'projectId',
+    'redirectUri',
+    'clientId',
+    'scope',
+    'nonce',
+    'codeChallenge',
+    'codeChallengeMethod',
+    'launch',
+    'resourceType',
+  ]),
 ]);
 
 /**
@@ -72,6 +85,11 @@ export async function googleHandler(req: Request, res: Response): Promise<void> 
 
     if (projects.length === 1) {
       projectId = projects[0].id;
+    } else {
+      getLogger().warn('Google client ID matches multiple projects', {
+        googleClientId,
+        projectIds: projects.map((p) => p.id),
+      });
     }
   }
 
@@ -92,15 +110,16 @@ export async function googleHandler(req: Request, res: Response): Promise<void> 
   }
 
   const claims = result.payload as GoogleCredentialClaims;
+  const email = claims.email.toLowerCase();
 
-  const externalAuth = await isExternalAuth(claims.email);
+  const externalAuth = await isExternalAuth(email);
   if (externalAuth) {
     res.status(200).json(externalAuth);
     return;
   }
 
-  const existingUser = await getUserByEmail(claims.email, projectId);
-  if (!existingUser) {
+  let user = await getUserByEmail(email, projectId);
+  if (!user) {
     if (!req.body.createUser) {
       sendOutcome(res, badRequest('User not found'));
       return;
@@ -108,6 +127,10 @@ export async function googleHandler(req: Request, res: Response): Promise<void> 
     if (getConfig().registerEnabled === false && (!projectId || projectId === 'new')) {
       // Explicitly check for "false" because the config value may be undefined
       sendOutcome(res, badRequest('Registration is disabled'));
+      return;
+    }
+    if (getConfig().newProjectRegistrationEnabled === false && (!projectId || projectId === 'new')) {
+      sendOutcome(res, badRequest('New project registration is disabled'));
       return;
     }
     const systemRepo = getGlobalSystemRepo();
@@ -120,32 +143,57 @@ export async function googleHandler(req: Request, res: Response): Promise<void> 
       sendOutcome(res, badRequest('Sign up in the My Afiax app'));
       return;
     }
-    await systemRepo.createResource<User>({
+    user = await systemRepo.createResource<User>({
       resourceType: 'User',
       firstName: claims.given_name,
       lastName: claims.family_name,
-      email: claims.email,
+      email,
+      // Google has already established that the user owns this address, so accept its
+      // assertion rather than asking for a second proof. Anything but a verified claim
+      // is falsy here and falls through to the email verification below.
+      emailVerified: claims.email_verified,
       project: projectId && projectId !== 'new' ? { reference: 'Project/' + projectId } : undefined,
+      meta: projectId && projectId !== 'new' ? { project: projectId } : undefined,
     });
+  } else if (claims.email_verified && !user.emailVerified) {
+    // Accept Google's assertion for accounts that predate it too, so a user invited or
+    // provisioned before this is not left permanently unverified. Only ever upgrades: a
+    // user who verified with Medplum is never downgraded by a false or missing claim.
+    user = await getGlobalSystemRepo().patchResource<User>('User', user.id, [
+      { op: 'add', path: '/emailVerified', value: true },
+    ]);
   }
 
   const login = await tryLogin({
     authMethod: 'google',
-    email: claims.email,
+    email,
     googleCredentials: claims,
     projectId,
     clientId,
     resourceType,
-    scope: req.body.scope || 'openid offline',
+    scope: req.body.scope ?? 'openid offline_access',
     nonce: req.body.nonce || randomUUID(),
     launchId: req.body.launch,
     codeChallenge: req.body.codeChallenge,
     codeChallengeMethod: req.body.codeChallengeMethod,
+    redirectUri: req.body.redirectUri,
     remoteAddress: req.ip,
     userAgent: req.get('User-Agent'),
     allowNoMembership: req.body.createUser || projectId === 'new',
     pictureUrl: claims.picture,
   });
+
+  if (
+    getConfig().requireVerifiedEmailForProjectCreation &&
+    req.body.createUser &&
+    projectId === 'new' &&
+    !user.emailVerified
+  ) {
+    await sendVerificationEmail(user, login);
+    res.status(200).json({ login: login.id, emailVerificationRequired: true });
+    return;
+  }
+
   await sendLoginResult(res, login);
 }
 
@@ -153,7 +201,10 @@ function validateProjectId(inputProjectId: unknown): string | undefined {
   return isString(inputProjectId) && (isUUID(inputProjectId) || inputProjectId === 'new') ? inputProjectId : undefined;
 }
 
-function getProjectsByGoogleClientId(googleClientId: string, projectId: string | undefined): Promise<Project[]> {
+function getProjectsByGoogleClientId(
+  googleClientId: string,
+  projectId: string | undefined
+): Promise<WithId<Project>[]> {
   const filters = [
     {
       code: 'google-client-id',

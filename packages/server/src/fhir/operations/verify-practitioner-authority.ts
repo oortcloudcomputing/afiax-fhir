@@ -190,7 +190,7 @@ async function createVerificationAuditEvent(
   const auditEvent = createAuditEvent(
     RestfulOperationType,
     OperationInteraction,
-    ctx.project.id,
+    ctx.project,
     ctx.profile,
     undefined,
     outcome,

@@ -5,8 +5,10 @@ import fetch from 'node-fetch';
 import type { ShaPreAuthItem } from './request-sha-preauthorization';
 import * as knhts from './knhts';
 import { requestKenyaShaPreauthorization } from './request-sha-preauthorization';
+import type { Mock } from 'vitest';
+import { vi } from 'vitest';
 
-jest.mock('node-fetch');
+vi.mock('node-fetch');
 
 const patient: Patient = {
   resourceType: 'Patient',
@@ -64,26 +66,26 @@ const projectWithCredentials: Project = {
 
 function makeSystemRepo(
   overrides: Partial<{
-    createResource: jest.Mock;
-    readResource: jest.Mock;
-    updateResource: jest.Mock;
+    createResource: Mock;
+    readResource: Mock;
+    updateResource: Mock;
   }> = {}
-): Record<'createResource' | 'readResource' | 'updateResource', jest.Mock> {
+): Record<'createResource' | 'readResource' | 'updateResource', Mock> {
   let idSeq = 0;
   return {
-    createResource: jest.fn(async (resource: { resourceType: string }) => ({
+    createResource: vi.fn(async (resource: { resourceType: string }) => ({
       ...resource,
       id: `${resource.resourceType}-${++idSeq}`,
     })),
-    readResource: jest.fn(async (resourceType: string, id: string) => ({ resourceType, id })),
-    updateResource: jest.fn(async (resource: object) => resource),
+    readResource: vi.fn(async (resourceType: string, id: string) => ({ resourceType, id })),
+    updateResource: vi.fn(async (resource: object) => resource),
     ...overrides,
   };
 }
 
 describe('requestKenyaShaPreauthorization', () => {
   beforeEach(() => {
-    (fetch as unknown as jest.Mock).mockReset();
+    (fetch as unknown as Mock).mockReset();
   });
 
   test('builds pre-auth bundle with Claim.use === preauthorization and correct item structure', async () => {
@@ -163,10 +165,10 @@ describe('requestKenyaShaPreauthorization', () => {
   test('submits to /v1/shr-med/bundle when SHA credentials are configured', async () => {
     const systemRepo = makeSystemRepo();
 
-    (fetch as unknown as jest.Mock).mockResolvedValueOnce({
+    (fetch as unknown as Mock).mockResolvedValueOnce({
       ok: true,
       status: 202,
-      text: jest.fn(async () => JSON.stringify({ status: 'accepted', preAuthId: 'sha-preauth-remote-001' })),
+      text: vi.fn(async () => JSON.stringify({ status: 'accepted', preAuthId: 'sha-preauth-remote-001' })),
     });
 
     const result = await requestKenyaShaPreauthorization({
@@ -219,15 +221,15 @@ describe('requestKenyaShaPreauthorization', () => {
     };
 
     const systemRepo = makeSystemRepo({
-      createResource: jest.fn(async () => claimWithId),
-      readResource: jest.fn(async () => ({ ...claimWithId, identifier: [] })),
-      updateResource: jest.fn(async (resource: object) => resource),
+      createResource: vi.fn(async () => claimWithId),
+      readResource: vi.fn(async () => ({ ...claimWithId, identifier: [] })),
+      updateResource: vi.fn(async (resource: object) => resource),
     });
 
-    (fetch as unknown as jest.Mock).mockResolvedValueOnce({
+    (fetch as unknown as Mock).mockResolvedValueOnce({
       ok: true,
       status: 202,
-      text: jest.fn(async () => '{"status":"accepted"}'),
+      text: vi.fn(async () => '{"status":"accepted"}'),
     });
 
     const result = await requestKenyaShaPreauthorization({
@@ -259,10 +261,10 @@ describe('requestKenyaShaPreauthorization', () => {
   test('returns status error when SHA submission fails', async () => {
     const systemRepo = makeSystemRepo();
 
-    (fetch as unknown as jest.Mock).mockResolvedValueOnce({
+    (fetch as unknown as Mock).mockResolvedValueOnce({
       ok: false,
       status: 500,
-      text: jest.fn(async () => 'Internal Server Error'),
+      text: vi.fn(async () => 'Internal Server Error'),
     });
 
     const result = await requestKenyaShaPreauthorization({
@@ -286,8 +288,8 @@ describe('requestKenyaShaPreauthorization', () => {
   });
 
   test('rejects intervention codes that KNHTS does not know, before contacting SHA', async () => {
-    jest.spyOn(knhts, 'isKnhtsValidationEnabled').mockReturnValue(true);
-    const lookup = jest
+    vi.spyOn(knhts, 'isKnhtsValidationEnabled').mockReturnValue(true);
+    const lookup = vi
       .spyOn(knhts, 'lookupKnhtsConcept')
       .mockImplementation(async (_source, code) =>
         code === 'SHA-KE-001' ? { status: 'found', display: 'Knee Arthroscopy', retired: false } : { status: 'not-found' }
@@ -312,7 +314,7 @@ describe('requestKenyaShaPreauthorization', () => {
       expect(lookup).toHaveBeenCalledWith(knhts.KnhtsSources.shaInterventions, 'SHA-KE-001');
       expect(fetch).not.toHaveBeenCalled();
     } finally {
-      jest.restoreAllMocks();
+      vi.restoreAllMocks();
     }
   });
 

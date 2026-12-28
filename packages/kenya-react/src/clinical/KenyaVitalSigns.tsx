@@ -48,7 +48,7 @@ export function KenyaVitalSignsForm(props: KenyaVitalSignsFormProps): JSX.Elemen
     const observations = buildKenyaVitalSignObservations(
       readings,
       {
-        subject: encounter.subject as Reference<Patient>,
+        subject: encounter.subject,
         encounter: { reference: `Encounter/${encounter.id}` },
         effectiveDateTime: new Date().toISOString(),
         performer: medplum.getProfile()

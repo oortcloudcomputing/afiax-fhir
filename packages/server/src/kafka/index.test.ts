@@ -3,6 +3,7 @@
 import type { AuditEvent } from '@medplum/fhirtypes';
 import type { KafkaProducer } from './index';
 import { _setProducerForTesting, publishAuditEvent, shutdownKafkaProducer } from './index';
+import { vi } from 'vitest';
 
 function makeAuditEvent(overrides: Partial<AuditEvent> = {}): AuditEvent {
   return {
@@ -22,7 +23,7 @@ describe('Kafka audit publisher', () => {
   afterEach(() => {
     // Reset module state between tests
     _setProducerForTesting(undefined);
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   test('publishAuditEvent is a no-op when producer is not initialised', () => {
@@ -31,10 +32,10 @@ describe('Kafka audit publisher', () => {
   });
 
   test('publishAuditEvent sends message with project ID as key', () => {
-    const send = jest.fn().mockResolvedValue(undefined);
+    const send = vi.fn().mockResolvedValue(undefined);
     const producer: KafkaProducer = {
-      connect: jest.fn().mockResolvedValue(undefined),
-      disconnect: jest.fn().mockResolvedValue(undefined),
+      connect: vi.fn().mockResolvedValue(undefined),
+      disconnect: vi.fn().mockResolvedValue(undefined),
       send,
     };
     _setProducerForTesting(producer, 'audit.events');
@@ -58,10 +59,10 @@ describe('Kafka audit publisher', () => {
   });
 
   test('publishAuditEvent uses "unknown" key when AuditEvent has no meta.project', () => {
-    const send = jest.fn().mockResolvedValue(undefined);
+    const send = vi.fn().mockResolvedValue(undefined);
     const producer: KafkaProducer = {
-      connect: jest.fn().mockResolvedValue(undefined),
-      disconnect: jest.fn().mockResolvedValue(undefined),
+      connect: vi.fn().mockResolvedValue(undefined),
+      disconnect: vi.fn().mockResolvedValue(undefined),
       send,
     };
     _setProducerForTesting(producer);
@@ -76,10 +77,10 @@ describe('Kafka audit publisher', () => {
   });
 
   test('publishAuditEvent swallows send errors without throwing', async () => {
-    const send = jest.fn().mockRejectedValue(new Error('broker down'));
+    const send = vi.fn().mockRejectedValue(new Error('broker down'));
     const producer: KafkaProducer = {
-      connect: jest.fn().mockResolvedValue(undefined),
-      disconnect: jest.fn().mockResolvedValue(undefined),
+      connect: vi.fn().mockResolvedValue(undefined),
+      disconnect: vi.fn().mockResolvedValue(undefined),
       send,
     };
     _setProducerForTesting(producer);
@@ -95,10 +96,10 @@ describe('Kafka audit publisher', () => {
   });
 
   test('publishAuditEvent serialises full AuditEvent JSON in message value', () => {
-    const send = jest.fn().mockResolvedValue(undefined);
+    const send = vi.fn().mockResolvedValue(undefined);
     const producer: KafkaProducer = {
-      connect: jest.fn().mockResolvedValue(undefined),
-      disconnect: jest.fn().mockResolvedValue(undefined),
+      connect: vi.fn().mockResolvedValue(undefined),
+      disconnect: vi.fn().mockResolvedValue(undefined),
       send,
     };
     _setProducerForTesting(producer);
@@ -114,11 +115,11 @@ describe('Kafka audit publisher', () => {
   });
 
   test('shutdownKafkaProducer disconnects and clears the producer', async () => {
-    const disconnect = jest.fn().mockResolvedValue(undefined);
+    const disconnect = vi.fn().mockResolvedValue(undefined);
     const producer: KafkaProducer = {
-      connect: jest.fn().mockResolvedValue(undefined),
+      connect: vi.fn().mockResolvedValue(undefined),
       disconnect,
-      send: jest.fn().mockResolvedValue(undefined),
+      send: vi.fn().mockResolvedValue(undefined),
     };
     _setProducerForTesting(producer);
 
@@ -126,7 +127,7 @@ describe('Kafka audit publisher', () => {
 
     expect(disconnect).toHaveBeenCalled();
     // After shutdown, publish should be a no-op (producer cleared)
-    const send2 = jest.fn();
+    const send2 = vi.fn();
     expect(() => publishAuditEvent(makeAuditEvent())).not.toThrow();
     expect(send2).not.toHaveBeenCalled();
   });

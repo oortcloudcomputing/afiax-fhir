@@ -6,6 +6,292 @@
   },
   "type" : "collection",
   "entry" : [{
+    "fullUrl": "https://medplum.com/fhir/StructureDefinition/Enterprise",
+    "resource": {
+      "resourceType": "StructureDefinition",
+      "id": "Enterprise",
+      "name": "Enterprise",
+      "url": "https://medplum.com/fhir/StructureDefinition/Enterprise",
+      "status": "active",
+      "description": "A group of Medplum projects managed as a single enterprise.",
+      "kind": "resource",
+      "abstract": false,
+      "type": "Enterprise",
+      "baseDefinition": "http://hl7.org/fhir/StructureDefinition/DomainResource",
+      "snapshot": {
+        "element": [
+          {
+            "id": "Enterprise",
+            "path": "Enterprise",
+            "short": "A group of Medplum projects managed as a single enterprise.",
+            "definition": "A group of Medplum projects managed as a single enterprise.",
+            "min": 0,
+            "max": "*",
+            "base": {
+              "path": "Enterprise",
+              "min": 0,
+              "max": "*"
+            }
+          },
+          {
+            "id": "Enterprise.id",
+            "path": "Enterprise.id",
+            "short": "Logical id of this artifact",
+            "definition": "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never changes.",
+            "min": 0,
+            "max": "1",
+            "base": {
+              "path": "Resource.id",
+              "min": 0,
+              "max": "1"
+            },
+            "type": [{
+              "code": "string"
+            }]
+          },
+          {
+            "id": "Enterprise.meta",
+            "path": "Enterprise.meta",
+            "definition": "The metadata about the resource. This is content that is maintained by the infrastructure.",
+            "min": 0,
+            "max": "1",
+            "base": {
+              "path": "Resource.meta",
+              "min": 0,
+              "max": "1"
+            },
+            "type": [{
+              "code": "Meta"
+            }]
+          },
+          {
+            "id": "Enterprise.implicitRules",
+            "path": "Enterprise.implicitRules",
+            "definition": "A reference to a set of rules that were followed when the resource was constructed.",
+            "min": 0,
+            "max": "1",
+            "base": {
+              "path": "Resource.implicitRules",
+              "min": 0,
+              "max": "1"
+            },
+            "type": [{
+              "code": "uri"
+            }]
+          },
+          {
+            "id": "Enterprise.language",
+            "path": "Enterprise.language",
+            "definition": "The base language in which the resource is written.",
+            "min": 0,
+            "max": "1",
+            "base": {
+              "path": "Resource.language",
+              "min": 0,
+              "max": "1"
+            },
+            "type": [{
+              "code": "code"
+            }]
+          },
+          {
+            "id": "Enterprise.text",
+            "path": "Enterprise.text",
+            "short": "Text summary of the resource, for human interpretation",
+            "definition": "A human-readable narrative that contains a summary of the resource.",
+            "min": 0,
+            "max": "1",
+            "base": {
+              "path": "DomainResource.text",
+              "min": 0,
+              "max": "1"
+            },
+            "type": [{
+              "code": "Narrative"
+            }]
+          },
+          {
+            "id": "Enterprise.contained",
+            "path": "Enterprise.contained",
+            "short": "Contained, inline Resources",
+            "definition": "Resources that do not have an independent existence apart from the resource that contains them.",
+            "min": 0,
+            "max": "*",
+            "base": {
+              "path": "DomainResource.contained",
+              "min": 0,
+              "max": "*"
+            },
+            "type": [{
+              "code": "Resource"
+            }]
+          },
+          {
+            "id": "Enterprise.extension",
+            "path": "Enterprise.extension",
+            "short": "Additional content defined by implementations",
+            "definition": "Additional content defined by implementations.",
+            "min": 0,
+            "max": "*",
+            "base": {
+              "path": "DomainResource.extension",
+              "min": 0,
+              "max": "*"
+            },
+            "type": [{
+              "code": "Extension"
+            }]
+          },
+          {
+            "id": "Enterprise.modifierExtension",
+            "path": "Enterprise.modifierExtension",
+            "short": "Extensions that cannot be ignored",
+            "definition": "Extensions that cannot be ignored.",
+            "min": 0,
+            "max": "*",
+            "base": {
+              "path": "DomainResource.modifierExtension",
+              "min": 0,
+              "max": "*"
+            },
+            "type": [{
+              "code": "Extension"
+            }]
+          },
+          {
+            "id": "Enterprise.identifier",
+            "path": "Enterprise.identifier",
+            "definition": "Identifiers for the enterprise.",
+            "min": 0,
+            "max": "*",
+            "type": [{
+              "code": "Identifier"
+            }],
+            "base": {
+              "path": "Enterprise.identifier",
+              "min": 0,
+              "max": "*"
+            }
+          },
+          {
+            "id": "Enterprise.name",
+            "path": "Enterprise.name",
+            "definition": "The name of the enterprise.",
+            "min": 1,
+            "max": "1",
+            "type": [{
+              "code": "string"
+            }],
+            "base": {
+              "path": "Enterprise.name",
+              "min": 1,
+              "max": "1"
+            }
+          },
+          {
+            "id": "Enterprise.status",
+            "path": "Enterprise.status",
+            "definition": "Whether the enterprise is active or inactive.",
+            "min": 1,
+            "max": "1",
+            "type": [{
+              "code": "code"
+            }],
+            "base": {
+              "path": "Enterprise.status",
+              "min": 1,
+              "max": "1"
+            },
+            "binding": {
+              "strength": "required",
+              "valueSet": "https://medplum.com/fhir/ValueSet/enterprise-status"
+            }
+          },
+          {
+            "id": "Enterprise.organization",
+            "path": "Enterprise.organization",
+            "definition": "The organization represented by the enterprise.",
+            "min": 0,
+            "max": "1",
+            "type": [{
+              "code": "Reference",
+              "targetProfile": ["http://hl7.org/fhir/StructureDefinition/Organization"]
+            }],
+            "base": {
+              "path": "Enterprise.organization",
+              "min": 0,
+              "max": "1"
+            }
+          },
+          {
+            "id": "Enterprise.code",
+            "path": "Enterprise.code",
+            "definition": "Codes used to classify the enterprise.",
+            "min": 0,
+            "max": "*",
+            "type": [{
+              "code": "CodeableConcept"
+            }],
+            "base": {
+              "path": "Enterprise.code",
+              "min": 0,
+              "max": "*"
+            }
+          },
+          {
+            "id": "Enterprise.project",
+            "path": "Enterprise.project",
+            "definition": "Projects belonging to the enterprise and their deployment environments.",
+            "min": 0,
+            "max": "*",
+            "type": [{
+              "code": "BackboneElement"
+            }],
+            "base": {
+              "path": "Enterprise.project",
+              "min": 0,
+              "max": "*"
+            }
+          },
+          {
+            "id": "Enterprise.project.project",
+            "path": "Enterprise.project.project",
+            "definition": "A project belonging to the enterprise.",
+            "min": 1,
+            "max": "1",
+            "type": [{
+              "code": "Reference",
+              "targetProfile": ["https://medplum.com/fhir/StructureDefinition/Project"]
+            }],
+            "base": {
+              "path": "Enterprise.project.project",
+              "min": 1,
+              "max": "1"
+            }
+          },
+          {
+            "id": "Enterprise.project.code",
+            "path": "Enterprise.project.code",
+            "definition": "Whether the project is a production or non-production environment.",
+            "min": 1,
+            "max": "1",
+            "type": [{
+              "code": "code"
+            }],
+            "base": {
+              "path": "Enterprise.project.code",
+              "min": 1,
+              "max": "1"
+            },
+            "binding": {
+              "strength": "required",
+              "valueSet": "https://medplum.com/fhir/ValueSet/enterprise-project-code"
+            }
+          }
+        ]
+      }
+    }
+  }, {
     "fullUrl" : "https://medplum.com/fhir/StructureDefinition/Project",
     "resource" : {
       "resourceType" : "StructureDefinition",
@@ -175,6 +461,23 @@
             }
           },
           {
+            "id" : "Project.active",
+            "path" : "Project.active",
+            "short" : "Whether this project is in active use",
+            "definition" : "Whether this project is in active use. When a project is inactive, no one can log in to the project, existing sessions in the project stop working, and its subscriptions, cron bots, and async jobs do not run. Can only be set by a super admin.",
+            "min" : 0,
+            "max" : "1",
+            "base" : {
+              "path" : "Project.active",
+              "min" : 0,
+              "max" : "1"
+            },
+            "type" : [{
+              "code" : "boolean"
+            }],
+            "meaningWhenMissing" : "This resource is generally assumed to be active if no value is provided for the active element"
+          },
+          {
             "id" : "Project.name",
             "path" : "Project.name",
             "definition" : "A name associated with the Project.",
@@ -290,7 +593,7 @@
           {
             "id" : "Project.defaultPatientAccessPolicy",
             "path" : "Project.defaultPatientAccessPolicy",
-            "definition" : "The default access policy for patients using open registration.",
+            "definition" : "@deprecated Use defaultAccessPolicies instead. The default access policy for patients using open registration.",
             "min" : 0,
             "max" : "1",
             "type" : [{
@@ -574,6 +877,52 @@
             }
           },
           {
+            "id": "Project.defaultAccessPolicies",
+            "path": "Project.defaultAccessPolicies",
+            "definition": "Default access policies to apply to project members by role when no explicit policy is provided.",
+            "min": 0,
+            "max": "*",
+            "type": [{"code": "BackboneElement"}],
+            "base": {
+              "path": "Project.defaultAccessPolicies",
+              "min": 0,
+              "max": "*"
+            }
+          },
+          {
+            "id": "Project.defaultAccessPolicies.profileType",
+            "path": "Project.defaultAccessPolicies.profileType",
+            "definition": "The member role this policy applies to.",
+            "min": 1,
+            "max": "1",
+            "type": [{"code": "code"}],
+            "base": {
+              "path": "Project.defaultAccessPolicies.profileType",
+              "min": 1,
+              "max": "1"
+            },
+            "binding": {
+              "strength": "required",
+              "valueSet": "https://medplum.com/fhir/ValueSet/project-membership-profile-type"
+            }
+          },
+          {
+            "id": "Project.defaultAccessPolicies.accessPolicy",
+            "path": "Project.defaultAccessPolicies.accessPolicy",
+            "definition": "The access policy to apply to members of this role.",
+            "min": 1,
+            "max": "1",
+            "type": [{
+              "code": "Reference",
+              "targetProfile": ["https://medplum.com/fhir/StructureDefinition/AccessPolicy"]
+            }],
+            "base": {
+              "path": "Project.defaultAccessPolicies.accessPolicy",
+              "min": 1,
+              "max": "1"
+            }
+          },
+          {
             "id": "Project.exportedResourceType",
             "path": "Project.exportedResourceType",
             "definition": "The resource types exported by the project when linked",
@@ -764,7 +1113,7 @@
             }],
             "binding" : {
               "strength" : "required",
-              "valueSet" : "https://medplum.com/fhir/CodeSystem/client-application-status"
+              "valueSet" : "https://medplum.com/fhir/ValueSet/client-application-status"
             }
           },
           {
@@ -843,6 +1192,21 @@
             }
           },
           {
+            "id" : "ClientApplication.signInForm.showScopeSelection",
+            "path" : "ClientApplication.signInForm.showScopeSelection",
+            "definition" : "Whether the Log In Form prompts the user to select OAuth and SMART scopes. When set, this value is authoritative. When unset, the scope selection screen is shown if the authorization request asks for any scope other than \"openid\". Setting this to false suppresses the prompt and grants the client the full scope that it requested. Note that granular scope selection is required for patient-facing apps under ONC 170.315(g)(10), so this should only be disabled for provider-facing or trusted first-party clients.",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "boolean"
+            }],
+            "base": {
+              "path" : "ClientApplication.signInForm.showScopeSelection",
+              "min" : 0,
+              "max" : "1"
+            }
+          },
+          {
             "id" : "ClientApplication.secret",
             "path" : "ClientApplication.secret",
             "definition" : "Client secret string used to verify the identity of a client.",
@@ -888,21 +1252,6 @@
             }
           },
           {
-            "id" : "ClientApplication.redirectUri",
-            "path" : "ClientApplication.redirectUri",
-            "definition" : "@deprecated This field is deprecated. Use redirectUris instead.",
-            "min" : 0,
-            "max" : "1",
-            "type" : [{
-              "code" : "uri"
-            }],
-            "base": {
-              "path" : "ClientApplication.redirectUri",
-              "min" : 0,
-              "max" : "1"
-            }
-          },
-          {
             "id" : "ClientApplication.redirectUris",
             "path" : "ClientApplication.redirectUris",
             "definition" : "Optional redirect URI array used when redirecting a client back to the client application.",
@@ -925,6 +1274,12 @@
             "max" : "1",
             "type" : [{
               "code" : "uri"
+            }],
+            "constraint" : [{
+              "key" : "clapp-2",
+              "severity" : "error",
+              "human" : "Launch URI must use the http: or https: scheme",
+              "expression" : "$this.lower().matches('^https?://')"
             }],
             "base": {
               "path" : "ClientApplication.launchUri",
@@ -1065,6 +1420,36 @@
             }
           },
           {
+            "id" : "ClientApplication.grantType",
+            "path" : "ClientApplication.grantType",
+            "definition" : "Optional OAuth grant type for the client application. This specifies the allowed grant types for the client application.",
+            "min" : 0,
+            "max" : "*",
+            "type" : [{
+              "code" : "string"
+            }],
+            "base": {
+              "path" : "ClientApplication.grantType",
+              "min" : 0,
+              "max" : "*"
+            }
+          },
+          {
+            "id" : "ClientApplication.responseType",
+            "path" : "ClientApplication.responseType",
+            "definition" : "Optional OAuth response type for the client application. This specifies the allowed response types for the client application.",
+            "min" : 0,
+            "max" : "*",
+            "type" : [{
+              "code" : "string"
+            }],
+            "base": {
+              "path" : "ClientApplication.responseType",
+              "min" : 0,
+              "max" : "*"
+            }
+          },
+          {
             "id" : "ClientApplication.defaultScope",
             "path" : "ClientApplication.defaultScope",
             "definition" : "Optional default OAuth scope for the client application. This scope is used when the client application does not specify a scope in the authorization request.",
@@ -1077,6 +1462,36 @@
               "path" : "ClientApplication.defaultScope",
               "min" : 0,
               "max" : "*"
+            }
+          },
+          {
+            "id" : "ClientApplication.certificateTrustStore",
+            "path" : "ClientApplication.certificateTrustStore",
+            "definition" : "Optional PEM-formatted client certificates that are allowed to authenticate to this service via mutual TLS. The presented certificate must exactly match one of these certificates. Certificates issued by a CA in this list are not accepted. Multiple certificates can be included.",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "string"
+            }],
+            "base": {
+              "path" : "ClientApplication.certificateTrustStore",
+              "min" : 0,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "ClientApplication.redirectUri",
+            "path" : "ClientApplication.redirectUri",
+            "definition" : "@deprecated This field is deprecated. Use redirectUris instead.",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "uri"
+            }],
+            "base": {
+              "path" : "ClientApplication.redirectUri",
+              "min" : 0,
+              "max" : "1"
             }
           }
         ]
@@ -1300,11 +1715,17 @@
           {
             "id" : "User.email",
             "path" : "User.email",
-            "definition" : "The email address that uniquely identifies the user.",
+            "definition" : "The email address that uniquely identifies the user. Must be all lowercase.",
             "min" : 0,
             "max" : "1",
             "type" : [{
               "code" : "string"
+            }],
+            "constraint" : [{
+              "key" : "user-1",
+              "severity" : "error",
+              "human" : "Email must be all lowercase",
+              "expression" : "$this = $this.lower()"
             }],
             "base": {
               "path" : "User.email",
@@ -1401,6 +1822,25 @@
               "path" : "User.mfaEnrolled",
               "min" : 0,
               "max" : "1"
+            }
+          },
+          {
+            "id" : "User.mfaMethod",
+            "path" : "User.mfaMethod",
+            "definition" : "The MFA methods the user has enrolled in. 'totp' uses an authenticator application; 'email' sends a magic link to the user's email address on login.",
+            "min" : 0,
+            "max" : "*",
+            "type" : [{
+              "code" : "code"
+            }],
+            "base": {
+              "path" : "User.mfaMethod",
+              "min" : 0,
+              "max" : "*"
+            },
+            "binding" : {
+              "strength" : "required",
+              "valueSet" : "https://medplum.com/fhir/ValueSet/user-mfa-method|4.0.1"
             }
           },
           {
@@ -1633,7 +2073,9 @@
             "max" : "1",
             "type" : [{
               "code" : "Reference",
-              "targetProfile" : ["https://medplum.com/fhir/StructureDefinition/User"]
+              "targetProfile" : ["https://medplum.com/fhir/StructureDefinition/Bot",
+                "https://medplum.com/fhir/StructureDefinition/ClientApplication",
+                "https://medplum.com/fhir/StructureDefinition/User"]
             }],
             "base": {
               "path" : "ProjectMembership.invitedBy",
@@ -1712,7 +2154,7 @@
           {
             "id" : "ProjectMembership.accessPolicy",
             "path" : "ProjectMembership.accessPolicy",
-            "definition" : "The access policy for the user within the project memebership.",
+            "definition" : "The access policy for the user within the project membership.",
             "min" : 0,
             "max" : "1",
             "type" : [{
@@ -1811,7 +2253,7 @@
           {
             "id" : "ProjectMembership.userConfiguration",
             "path" : "ProjectMembership.userConfiguration",
-            "definition" : "The user configuration for the user within the project memebership such as menu links, saved searches, and features.",
+            "definition" : "The user configuration for the user within the project membership such as menu links, saved searches, and features.",
             "min" : 0,
             "max" : "1",
             "type" : [{
@@ -2095,10 +2537,14 @@
           {
             "id": "Bot.cron[x]",
             "path": "Bot.cron[x]",
-            "definition": "A schedule for the bot to be executed.",
+            "definition": "A schedule for the bot to be executed. A string schedule is a five-field cron expression; bots run at most once a minute, so a seconds field is not supported. The Timing schedule, cronTiming, is deprecated and will be removed in v6; use cronString instead.",
             "min": 0,
             "max": "1",
             "type": [{
+              "extension": [{
+                "url": "http://hl7.org/fhir/StructureDefinition/structuredefinition-standards-status",
+                "valueCode": "deprecated"
+              }],
               "code": "Timing"
             }, {
               "code": "string"
@@ -2107,7 +2553,13 @@
               "path": "Bot.cron[x]",
               "min": 0,
               "max": "1"
-            }
+            },
+            "constraint": [{
+              "key": "bot-1",
+              "severity": "error",
+              "human": "cronString must be a valid five-field cron expression; seconds are not supported",
+              "expression": "ofType(string).all(isValidCron())"
+            }]
           },
           {
             "id" : "Bot.category",
@@ -2167,6 +2619,21 @@
             }],
             "base" : {
               "path" : "Bot.publicWebhook",
+              "min" : 0,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "Bot.rawBody",
+            "path" : "Bot.rawBody",
+            "definition" : "Whether public webhooks, $execute, and custom operations provide the original UTF-8 JSON text in BotEvent.input instead of parsed JSON. Defaults to false. Set to true for webhook signature verification.",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "boolean"
+            }],
+            "base" : {
+              "path" : "Bot.rawBody",
               "min" : 0,
               "max" : "1"
             }
@@ -2666,6 +3133,21 @@
             }
           },
           {
+            "id" : "Login.preAuthorizedCodeHash",
+            "path" : "Login.preAuthorizedCodeHash",
+            "definition" : "The hash of the pre-authorized code used to obtain OAuth Pre-Authorized Code Grant.",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "code"
+            }],
+            "base" : {
+              "path" : "Login.preAuthorizedCodeHash",
+              "min" : 0,
+              "max" : "1"
+            }
+          },
+          {
             "id" : "Login.authTime",
             "path" : "Login.authTime",
             "definition" : "Time when the End-User authentication occurred.",
@@ -2790,6 +3272,66 @@
             }
           },
           {
+            "id" : "Login.emailMfa",
+            "path" : "Login.emailMfa",
+            "definition" : "Single-use 6-digit code for email-based MFA. Set when a code is issued for this login and cleared on verification.",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "BackboneElement"
+            }],
+            "base" : {
+              "path" : "Login.emailMfa",
+              "min" : 0,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "Login.emailMfa.codeHash",
+            "path" : "Login.emailMfa.codeHash",
+            "definition" : "Hashed single-use 6-digit code that was emailed to the user.",
+            "min" : 1,
+            "max" : "1",
+            "type" : [{
+              "code" : "string"
+            }],
+            "base" : {
+              "path" : "Login.emailMfa.codeHash",
+              "min" : 1,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "Login.emailMfa.expiresAt",
+            "path" : "Login.emailMfa.expiresAt",
+            "definition" : "The time at which the emailed code expires and can no longer be used to verify the login.",
+            "min" : 1,
+            "max" : "1",
+            "type" : [{
+              "code" : "instant"
+            }],
+            "base" : {
+              "path" : "Login.emailMfa.expiresAt",
+              "min" : 1,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "Login.expiresAt",
+            "path" : "Login.expiresAt",
+            "definition" : "The time at which a token will expire for this login.",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "instant"
+            }],
+            "base" : {
+              "path" : "Login.expiresAt",
+              "min" : 0,
+              "max" : "1"
+            }
+          },
+          {
             "id" : "Login.granted",
             "path" : "Login.granted",
             "definition" : "Whether a token has been granted for this login.",
@@ -2906,6 +3448,52 @@
             }],
             "base" : {
               "path" : "Login.pictureUrl",
+              "min" : 0,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "Login.basedOn",
+            "path" : "Login.basedOn",
+            "definition" : "The existing login that this login was created from, when an authorization request reused an existing session.",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "Reference",
+              "targetProfile" : ["https://medplum.com/fhir/StructureDefinition/Login"]
+            }],
+            "base" : {
+              "path" : "Login.basedOn",
+              "min" : 0,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "Login.previousRefreshSecret",
+            "path" : "Login.previousRefreshSecret",
+            "definition" : "The refresh secret that was most recently replaced by refresh token rotation.",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "string"
+            }],
+            "base" : {
+              "path" : "Login.previousRefreshSecret",
+              "min" : 0,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "Login.refreshSecretRotatedAt",
+            "path" : "Login.refreshSecretRotatedAt",
+            "definition" : "The time at which the refresh secret was most recently rotated.",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "instant"
+            }],
+            "base" : {
+              "path" : "Login.refreshSecretRotatedAt",
               "min" : 0,
               "max" : "1"
             }
@@ -3133,6 +3721,21 @@
             }
           },
           {
+            "id" : "UserSecurityRequest.expiresAt",
+            "path" : "UserSecurityRequest.expiresAt",
+            "definition" : "The time at which this request expires, and is therefore no longer valid.",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "instant"
+            }],
+            "base" : {
+              "path" : "UserSecurityRequest.expiresAt",
+              "min" : 0,
+              "max" : "1"
+            }
+          },
+          {
             "id" : "UserSecurityRequest.redirectUri",
             "path" : "UserSecurityRequest.redirectUri",
             "definition" : "Redirect URI used when redirecting a client back to the client application.",
@@ -3342,7 +3945,7 @@
             "id": "JsonWebKey.kty",
             "path": "JsonWebKey.kty",
             "definition": "The family of cryptographic algorithms used with the key.",
-            "min": 1,
+            "min": 0,
             "max": "1",
             "type": [
               {
@@ -3351,7 +3954,7 @@
             ],
             "base": {
               "path": "JsonWebKey.kty",
-              "min": 1,
+              "min": 0,
               "max": "1"
             }
           },
@@ -4977,6 +5580,372 @@
               "min" : 0,
               "max" : "1"
             }
+          },
+          {
+            "id" : "SmartAppLaunch.fhirContext",
+            "path" : "SmartAppLaunch.fhirContext",
+            "definition" : "Optional FHIR context indicating the resources that were included when the app was launched.",
+            "min" : 0,
+            "max" : "*",
+            "type" : [{
+              "code" : "Reference"
+            }],
+            "base" : {
+              "path" : "SmartAppLaunch.fhirContext",
+              "min" : 0,
+              "max" : "*"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "fullUrl" : "https://medplum.com/fhir/StructureDefinition/SmartHealthLink",
+    "resource" : {
+      "resourceType" : "StructureDefinition",
+      "id" : "SmartHealthLink",
+      "name" : "SmartHealthLink",
+      "url" : "https://medplum.com/fhir/StructureDefinition/SmartHealthLink",
+      "status" : "active",
+      "kind" : "resource",
+      "abstract" : false,
+      "type" : "SmartHealthLink",
+      "baseDefinition" : "http://hl7.org/fhir/StructureDefinition/DomainResource",
+      "description" : "A SMART Health Link generated by Medplum.",
+      "snapshot" : {
+        "element" : [
+          {
+            "id" : "SmartHealthLink",
+            "path" : "SmartHealthLink",
+            "short" : "A SMART Health Link generated by Medplum.",
+            "definition" : "A SMART Health Link generated by Medplum.",
+            "min" : 0,
+            "max" : "*",
+            "base": {
+              "path" : "SmartHealthLink",
+              "min" : 0,
+              "max" : "*"
+            }
+          },
+          {
+            "id" : "SmartHealthLink.id",
+            "path" : "SmartHealthLink.id",
+            "short" : "Logical id of this artifact",
+            "definition" : "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never changes.",
+            "min" : 0,
+            "max" : "1",
+            "base" : {
+              "path" : "Resource.id",
+              "min" : 0,
+              "max" : "1"
+            },
+            "type" : [{
+              "code" : "string"
+            }]
+          },
+          {
+            "id" : "SmartHealthLink.meta",
+            "path" : "SmartHealthLink.meta",
+            "definition" : "The metadata about the resource. This is content that is maintained by the infrastructure. Changes to the content might not always be associated with version changes to the resource.",
+            "min" : 0,
+            "max" : "1",
+            "base" : {
+              "path" : "Resource.meta",
+              "min" : 0,
+              "max" : "1"
+            },
+            "type" : [{
+              "code" : "Meta"
+            }]
+          },
+          {
+            "id" : "SmartHealthLink.implicitRules",
+            "path" : "SmartHealthLink.implicitRules",
+            "definition" : "A reference to a set of rules that were followed when the resource was constructed, and which must be understood when processing the content. Often, this is a reference to an implementation guide that defines the special rules along with other profiles etc.",
+            "min" : 0,
+            "max" : "1",
+            "base" : {
+              "path" : "Resource.implicitRules",
+              "min" : 0,
+              "max" : "1"
+            },
+            "type" : [{
+              "code" : "uri"
+            }]
+          },
+          {
+            "id" : "SmartHealthLink.language",
+            "path" : "SmartHealthLink.language",
+            "definition" : "The base language in which the resource is written.",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "code"
+            }],
+            "base" : {
+              "path" : "Resource.language",
+              "min" : 0,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "SmartHealthLink.text",
+            "path" : "SmartHealthLink.text",
+            "short" : "Text summary of the resource, for human interpretation",
+            "definition" : "A human-readable narrative that contains a summary of the resource and can be used to represent the content of the resource to a human. The narrative need not encode all the structured data, but is required to contain sufficient detail to make it \"clinically safe\" for a human to just read the narrative. Resource definitions may define what content should be represented in the narrative to ensure clinical safety.",
+            "min" : 0,
+            "max" : "1",
+            "base" : {
+              "path" : "DomainResource.text",
+              "min" : 0,
+              "max" : "1"
+            },
+            "type" : [{
+              "code" : "Narrative"
+            }]
+          },
+          {
+            "id" : "SmartHealthLink.contained",
+            "path" : "SmartHealthLink.contained",
+            "short" : "Contained, inline Resources",
+            "definition" : "These resources do not have an independent existence apart from the resource that contains them - they cannot be identified independently, and nor can they have their own independent transaction scope.",
+            "min" : 0,
+            "max" : "*",
+            "base" : {
+              "path" : "DomainResource.contained",
+              "min" : 0,
+              "max" : "*"
+            },
+            "type" : [{
+              "code" : "Resource"
+            }]
+          },
+          {
+            "id" : "SmartHealthLink.extension",
+            "path" : "SmartHealthLink.extension",
+            "short" : "Additional content defined by implementations",
+            "definition" : "May be used to represent additional information that is not part of the basic definition of the resource. To make the use of extensions safe and manageable, there is a strict set of governance  applied to the definition and use of extensions. Though any implementer can define an extension, there is a set of requirements that SHALL be met as part of the definition and use of extensions.",
+            "min" : 0,
+            "max" : "*",
+            "base" : {
+              "path" : "DomainResource.extension",
+              "min" : 0,
+              "max" : "*"
+            },
+            "type" : [{
+              "code" : "Extension"
+            }]
+          },
+          {
+            "id" : "SmartHealthLink.modifierExtension",
+            "path" : "SmartHealthLink.modifierExtension",
+            "short" : "Extensions that cannot be ignored",
+            "definition" : "May be used to represent additional information that is not part of the basic definition of the resource and that modifies the understanding of the element that contains it and/or the understanding of the containing element's descendants. Usually modifier elements provide negation or qualification. To make the use of extensions safe and manageable, there is a strict set of governance applied to the definition and use of extensions. Though any implementer is allowed to define an extension, there is a set of requirements that SHALL be met as part of the definition of the extension. Applications processing a resource are required to check for modifier extensions.\n\nModifier extensions SHALL NOT change the meaning of any elements on Resource or DomainResource (including cannot change the meaning of modifierExtension itself).",
+            "min" : 0,
+            "max" : "*",
+            "base" : {
+              "path" : "DomainResource.modifierExtension",
+              "min" : 0,
+              "max" : "*"
+            },
+            "type" : [{
+              "code" : "Extension"
+            }]
+          },
+          {
+            "id" : "SmartHealthLink.status",
+            "path" : "SmartHealthLink.status",
+            "short" : "active | revoked",
+            "definition" : "The status of the SMART Health Link.",
+            "min" : 1,
+            "max" : "1",
+            "type" : [{
+              "code" : "code"
+            }],
+            "base" : {
+              "path" : "SmartHealthLink.status",
+              "min" : 1,
+              "max" : "1"
+            },
+            "binding" : {
+              "strength" : "required",
+              "valueSet" : "https://medplum.com/fhir/ValueSet/smart-health-link-status"
+            }
+          },
+          {
+            "id" : "SmartHealthLink.mode",
+            "path" : "SmartHealthLink.mode",
+            "short" : "manifest | direct",
+            "definition" : "The SMART Health Link delivery mode.",
+            "min" : 1,
+            "max" : "1",
+            "type" : [{
+              "code" : "code"
+            }],
+            "base" : {
+              "path" : "SmartHealthLink.mode",
+              "min" : 1,
+              "max" : "1"
+            },
+            "binding" : {
+              "strength" : "required",
+              "valueSet" : "https://medplum.com/fhir/ValueSet/smart-health-link-mode"
+            }
+          },
+          {
+            "id" : "SmartHealthLink.subject",
+            "path" : "SmartHealthLink.subject",
+            "definition" : "The subject whose records are shared by the SMART Health Link.",
+            "min" : 1,
+            "max" : "1",
+            "type" : [{
+              "code" : "Reference",
+              "targetProfile" : [
+                "http://hl7.org/fhir/StructureDefinition/Patient",
+                "http://hl7.org/fhir/StructureDefinition/Group"
+              ]
+            }],
+            "base" : {
+              "path" : "SmartHealthLink.subject",
+              "min" : 1,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "SmartHealthLink.url",
+            "path" : "SmartHealthLink.url",
+            "definition" : "The public SMART Health Link manifest or payload URL.",
+            "min" : 1,
+            "max" : "1",
+            "type" : [{
+              "code" : "url"
+            }],
+            "base" : {
+              "path" : "SmartHealthLink.url",
+              "min" : 1,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "SmartHealthLink.label",
+            "path" : "SmartHealthLink.label",
+            "definition" : "Optional human-readable label for the SMART Health Link.",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "string"
+            }],
+            "base" : {
+              "path" : "SmartHealthLink.label",
+              "min" : 0,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "SmartHealthLink.flag",
+            "path" : "SmartHealthLink.flag",
+            "definition" : "Optional SMART Health Link flags.",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "string"
+            }],
+            "base" : {
+              "path" : "SmartHealthLink.flag",
+              "min" : 0,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "SmartHealthLink.expiresAt",
+            "path" : "SmartHealthLink.expiresAt",
+            "definition" : "Optional time when the SMART Health Link expires.",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "instant"
+            }],
+            "base" : {
+              "path" : "SmartHealthLink.expiresAt",
+              "min" : 0,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "SmartHealthLink.passcodeHash",
+            "path" : "SmartHealthLink.passcodeHash",
+            "definition" : "Optional hash of the SMART Health Link passcode.",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "string"
+            }],
+            "base" : {
+              "path" : "SmartHealthLink.passcodeHash",
+              "min" : 0,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "SmartHealthLink.passcodeFailures",
+            "path" : "SmartHealthLink.passcodeFailures",
+            "definition" : "Number of incorrect passcodes submitted for the SMART Health Link.",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "integer"
+            }],
+            "base" : {
+              "path" : "SmartHealthLink.passcodeFailures",
+              "min" : 0,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "SmartHealthLink.file",
+            "path" : "SmartHealthLink.file",
+            "definition" : "Encrypted file available from the SMART Health Link.",
+            "min" : 1,
+            "max" : "*",
+            "type" : [{
+              "code" : "BackboneElement"
+            }],
+            "base" : {
+              "path" : "SmartHealthLink.file",
+              "min" : 1,
+              "max" : "*"
+            }
+          },
+          {
+            "id" : "SmartHealthLink.file.contentType",
+            "path" : "SmartHealthLink.file.contentType",
+            "definition" : "The MIME type of the plaintext file content.",
+            "min" : 1,
+            "max" : "1",
+            "type" : [{
+              "code" : "code"
+            }],
+            "base" : {
+              "path" : "SmartHealthLink.file.contentType",
+              "min" : 1,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "SmartHealthLink.file.attachment",
+            "path" : "SmartHealthLink.file.attachment",
+            "definition" : "Attachment containing or referencing the encrypted SMART Health Link file.",
+            "min" : 1,
+            "max" : "1",
+            "type" : [{
+              "code" : "Attachment"
+            }],
+            "base" : {
+              "path" : "SmartHealthLink.file.attachment",
+              "min" : 1,
+              "max" : "1"
+            }
           }
         ]
       }
@@ -5164,6 +6133,21 @@
               "min" : 0,
               "max" : "1"
             }
+          },
+          {
+            "id" : "DomainConfiguration.allowedPostLoginRedirectUrls",
+            "path" : "DomainConfiguration.allowedPostLoginRedirectUrls",
+            "definition" : "List of allowed post-login redirect URLs for this domain configuration.",
+            "min" : 0,
+            "max" : "*",
+            "type" : [{
+              "code" : "uri"
+            }],
+            "base" : {
+              "path" : "DomainConfiguration.allowedPostLoginRedirectUrls",
+              "min" : 0,
+              "max" : "*"
+            }
           }
         ]
       }
@@ -5198,17 +6182,62 @@
             }
           },
           {
+            "id" : "IdentityProvider.issuer",
+            "path" : "IdentityProvider.issuer",
+            "definition" : "Issuer URL for the external Identity Provider.",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "string"
+            }],
+            "base" : {
+              "path" : "IdentityProvider.issuer",
+              "min" : 0,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "IdentityProvider.audience",
+            "path" : "IdentityProvider.audience",
+            "definition" : "Expected audience for tokens issued by the external Identity Provider.",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "string"
+            }],
+            "base" : {
+              "path" : "IdentityProvider.audience",
+              "min" : 0,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "IdentityProvider.jwksUrl",
+            "path" : "IdentityProvider.jwksUrl",
+            "definition" : "Remote URL for the external Identity Provider JWKS endpoint.",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "string"
+            }],
+            "base" : {
+              "path" : "IdentityProvider.jwksUrl",
+              "min" : 0,
+              "max" : "1"
+            }
+          },
+          {
             "id" : "IdentityProvider.authorizeUrl",
             "path" : "IdentityProvider.authorizeUrl",
             "definition" : "Remote URL for the external Identity Provider authorize endpoint.",
-            "min" : 1,
+            "min" : 0,
             "max" : "1",
             "type" : [{
               "code" : "string"
             }],
             "base" : {
               "path" : "IdentityProvider.authorizeUrl",
-              "min" : 1,
+              "min" : 0,
               "max" : "1"
             }
           },
@@ -5216,14 +6245,14 @@
             "id" : "IdentityProvider.tokenUrl",
             "path" : "IdentityProvider.tokenUrl",
             "definition" : "Remote URL for the external Identity Provider token endpoint.",
-            "min" : 1,
+            "min" : 0,
             "max" : "1",
             "type" : [{
               "code" : "string"
             }],
             "base" : {
               "path" : "IdentityProvider.tokenUrl",
-              "min" : 1,
+              "min" : 0,
               "max" : "1"
             }
           },
@@ -5250,14 +6279,50 @@
             "id" : "IdentityProvider.userInfoUrl",
             "path" : "IdentityProvider.userInfoUrl",
             "definition" : "Remote URL for the external Identity Provider userinfo endpoint.",
-            "min" : 1,
+            "min" : 0,
             "max" : "1",
             "type" : [{
               "code" : "string"
             }],
             "base" : {
               "path" : "IdentityProvider.userInfoUrl",
-              "min" : 1,
+              "min" : 0,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "IdentityProvider.userInfoMode",
+            "path" : "IdentityProvider.userInfoMode",
+            "short" : "Optional userinfo mode. Defaults to standard OIDC userinfo semantics.",
+            "definition" : "Optional userinfo mode. Defaults to standard OIDC userinfo semantics.",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "code"
+            }],
+            "binding" : {
+              "strength" : "required",
+              "valueSet" : "https://medplum.com/fhir/ValueSet/identity-provider-user-info-mode|4.0.1"
+            },
+            "base" : {
+              "path" : "IdentityProvider.userInfoMode",
+              "min" : 0,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "IdentityProvider.userInfoApiKey",
+            "path" : "IdentityProvider.userInfoApiKey",
+            "short" : "Optional API key used by custom userinfo modes such as Google Cloud Identity Platform.",
+            "definition" : "Optional API key used by custom userinfo modes such as Google Cloud Identity Platform.",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "string"
+            }],
+            "base" : {
+              "path" : "IdentityProvider.userInfoApiKey",
+              "min" : 0,
               "max" : "1"
             }
           },
@@ -5265,14 +6330,14 @@
             "id" : "IdentityProvider.clientId",
             "path" : "IdentityProvider.clientId",
             "definition" : "External Identity Provider client ID.",
-            "min" : 1,
+            "min" : 0,
             "max" : "1",
             "type" : [{
               "code" : "string"
             }],
             "base" : {
               "path" : "IdentityProvider.clientId",
-              "min" : 1,
+              "min" : 0,
               "max" : "1"
             }
           },
@@ -5280,14 +6345,14 @@
             "id" : "IdentityProvider.clientSecret",
             "path" : "IdentityProvider.clientSecret",
             "definition" : "External Identity Provider client secret.",
-            "min" : 1,
+            "min" : 0,
             "max" : "1",
             "type" : [{
               "code" : "string"
             }],
             "base" : {
               "path" : "IdentityProvider.clientSecret",
-              "min" : 1,
+              "min" : 0,
               "max" : "1"
             }
           },
@@ -5321,6 +6386,46 @@
               "path" : "IdentityProvider.useSubject",
               "min" : 0,
               "max" : "1"
+            }
+          },
+          {
+            "id" : "IdentityProvider.identitySource",
+            "path" : "IdentityProvider.identitySource",
+            "short" : "External credential field used to identify the user.",
+            "definition" : "External credential field used to identify the user.",
+            "min" : 0,
+            "max" : "1",
+            "base" : {
+              "path" : "IdentityProvider.identitySource",
+              "min" : 0,
+              "max" : "1"
+            },
+            "type" : [{
+              "code" : "code"
+            }],
+            "binding" : {
+              "strength" : "required",
+              "valueSet" : "https://medplum.com/fhir/ValueSet/identity-provider-identity-source|4.0.1"
+            }
+          },
+          {
+            "id" : "IdentityProvider.identityMappingMode",
+            "path" : "IdentityProvider.identityMappingMode",
+            "short" : "Medplum identity mapping target.",
+            "definition" : "Medplum identity mapping target.",
+            "min" : 0,
+            "max" : "1",
+            "base" : {
+              "path" : "IdentityProvider.identityMappingMode",
+              "min" : 0,
+              "max" : "1"
+            },
+            "type" : [{
+              "code" : "code"
+            }],
+            "binding" : {
+              "strength" : "required",
+              "valueSet" : "https://medplum.com/fhir/ValueSet/identity-provider-identity-mapping-mode|4.0.1"
             }
           }
         ]
@@ -5550,6 +6655,26 @@
             "base" : {
               "path" : "AsyncJob.request",
               "min" : 1,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "AsyncJob.requester",
+            "path" : "AsyncJob.requester",
+            "definition" : "The user or client application that started the job. Assigned by the server when the job is created.",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "Reference",
+              "targetProfile" : ["https://medplum.com/fhir/StructureDefinition/Bot",
+                "https://medplum.com/fhir/StructureDefinition/ClientApplication",
+                "http://hl7.org/fhir/StructureDefinition/Patient",
+                "http://hl7.org/fhir/StructureDefinition/Practitioner",
+                "http://hl7.org/fhir/StructureDefinition/RelatedPerson"]
+            }],
+            "base" : {
+              "path" : "AsyncJob.requester",
+              "min" : 0,
               "max" : "1"
             }
           },
@@ -7749,6 +8874,2551 @@
             "code" : "string"
           }]
         }]
+      }
+    }
+  },
+  {
+    "fullUrl" : "https://medplum.com/fhir/StructureDefinition/Package",
+    "resource" : {
+      "resourceType" : "StructureDefinition",
+      "id" : "Package",
+      "name" : "Package",
+      "url" : "https://medplum.com/fhir/StructureDefinition/Package",
+      "status" : "active",
+      "kind" : "resource",
+      "abstract" : false,
+      "type" : "Package",
+      "baseDefinition" : "http://hl7.org/fhir/StructureDefinition/DomainResource",
+      "description" : "Definition of a marketplace package, which represents a set of automated actions that can be taken by a system, such as a subscription or a workflow.",
+      "snapshot" : {
+        "element" : [
+          {
+            "id" : "Package",
+            "path" : "Package",
+            "short" : "Definition of a marketplace package.",
+            "definition" : "Definition of a marketplace package, which represents a set of automated actions that can be taken by a system, such as a subscription or a workflow.",
+            "min" : 0,
+            "max" : "*",
+            "base" : {
+              "path" : "Package",
+              "min" : 0,
+              "max" : "*"
+            }
+          },
+          {
+            "id" : "Package.id",
+            "path" : "Package.id",
+            "short" : "Logical id of this artifact",
+            "definition" : "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never changes.",
+            "min" : 0,
+            "max" : "1",
+            "base" : {
+              "path" : "Resource.id",
+              "min" : 0,
+              "max" : "1"
+            },
+            "type" : [{
+              "code" : "string"
+            }]
+          },
+          {
+            "id" : "Package.meta",
+            "path" : "Package.meta",
+            "definition" : "The metadata about the resource. This is content that is maintained by the infrastructure. Changes to the content might not always be associated with version changes to the resource.",
+            "min" : 0,
+            "max" : "1",
+            "base" : {
+              "path" : "Resource.meta",
+              "min" : 0,
+              "max" : "1"
+            },
+            "type" : [{
+              "code" : "Meta"
+            }]
+          },
+          {
+            "id" : "Package.implicitRules",
+            "path" : "Package.implicitRules",
+            "definition" : "A reference to a set of rules that were followed when the resource was constructed, and which must be understood when processing the content. Often, this is a reference to an implementation guide that defines the special rules along with other profiles etc.",
+            "min" : 0,
+            "max" : "1",
+            "base" : {
+              "path" : "Resource.implicitRules",
+              "min" : 0,
+              "max" : "1"
+            },
+            "type" : [{
+              "code" : "uri"
+            }]
+          },
+          {
+            "id" : "Package.language",
+            "path" : "Package.language",
+            "definition" : "The base language in which the resource is written.",
+            "min" : 0,
+            "max" : "1",
+            "base" : {
+              "path" : "Resource.language",
+              "min" : 0,
+              "max" : "1"
+            },
+            "type" : [{
+              "code" : "code"
+            }]
+          },
+          {
+            "id" : "Package.text",
+            "path" : "Package.text",
+            "short" : "Text summary of the resource, for human interpretation",
+            "definition" : "A human-readable narrative that contains a summary of the resource and can be used to represent the content of the resource to a human. The narrative need not encode all the structured data, but is required to contain sufficient detail to make it \"clinically safe\" for a human to just read the narrative. Resource definitions may define what content should be represented in the narrative to ensure clinical safety.",
+            "min" : 0,
+            "max" : "1",
+            "base" : {
+              "path" : "DomainResource.text",
+              "min" : 0,
+              "max" : "1"
+            },
+            "type" : [{
+              "code" : "Narrative"
+            }]
+          },
+          {
+            "id" : "Package.contained",
+            "path" : "Package.contained",
+            "short" : "Contained, inline Resources",
+            "definition" : "These resources do not have an independent existence apart from the resource that contains them - they cannot be identified independently, and nor can they have their own independent transaction scope.",
+            "min" : 0,
+            "max" : "*",
+            "base" : {
+              "path" : "DomainResource.contained",
+              "min" : 0,
+              "max" : "*"
+            },
+            "type" : [{
+              "code" : "Resource"
+            }]
+          },
+          {
+            "id" : "Package.extension",
+            "path" : "Package.extension",
+            "short" : "Additional content defined by implementations",
+            "definition" : "May be used to represent additional information that is not part of the basic definition of the resource. To make the use of extensions safe and manageable, there is a strict set of governance  applied to the definition and use of extensions. Though any implementer can define an extension, there is a set of requirements that SHALL be met as part of the definition of the extension.",
+            "min" : 0,
+            "max" : "*",
+            "base" : {
+              "path" : "DomainResource.extension",
+              "min" : 0,
+              "max" : "*"
+            },
+            "type" : [{
+              "code" : "Extension"
+            }]
+          },
+          {
+            "id" : "Package.modifierExtension",
+            "path" : "Package.modifierExtension",
+            "short" : "Extensions that cannot be ignored",
+            "definition" : "May be used to represent additional information that is not part of the basic definition of the resource and that modifies the understanding of the element that contains it and/or the understanding of the containing element's descendants. Usually modifier elements provide negation or qualification. To make the use of extensions safe and manageable, there is a strict set of governance applied to the definition and use of extensions. Though any implementer is allowed to define an extension, there is a set of requirements that SHALL be met as part of the definition of the extension. Applications processing a resource are required to check for modifier extensions.\n\nModifier extensions SHALL NOT change the meaning of any elements on Resource or DomainResource (including cannot change the meaning of modifierExtension itself).",
+            "min" : 0,
+            "max" : "*",
+            "base" : {
+              "path" : "DomainResource.modifierExtension",
+              "min" : 0,
+              "max" : "*"
+            },
+            "type" : [{
+              "code" : "Extension"
+            }]
+          },
+          {
+            "id" : "Package.identifier",
+            "path" : "Package.identifier",
+            "short" : "An identifier for this package",
+            "definition" : "An identifier for this package.",
+            "min" : 0,
+            "max" : "*",
+            "type" : [{
+              "code" : "Identifier"
+            }],
+            "base" : {
+              "path" : "Package.identifier",
+              "min" : 0,
+              "max" : "*"
+            }
+          },
+          {
+            "id" : "Package.status",
+            "path" : "Package.status",
+            "definition" : "The status of the package.",
+            "min" : 1,
+            "max" : "1",
+            "type" : [{
+              "code" : "code"
+            }],
+            "base" : {
+              "path" : "Package.status",
+              "min" : 1,
+              "max" : "1"
+            },
+            "binding" : {
+              "strength" : "required",
+              "valueSet" : "https://medplum.com/fhir/ValueSet/package-status|4.0.1"
+            }
+          },
+          {
+            "id" : "Package.name",
+            "path" : "Package.name",
+            "definition" : "A name associated with the Package.",
+            "min" : 1,
+            "max" : "1",
+            "type" : [{
+              "code" : "string"
+            }],
+            "base" : {
+              "path" : "Package.name",
+              "min" : 1,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "Package.description",
+            "path" : "Package.description",
+            "definition" : "A summary, characterization or explanation of the Package.",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "markdown"
+            }],
+            "base" : {
+              "path" : "Package.description",
+              "min" : 0,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "Package.category",
+            "path" : "Package.category",
+            "short" : "Classification of service",
+            "definition" : "A code that classifies the service for searching, sorting and display purposes (e.g. \"Surgical Procedure\").",
+            "comment" : "There may be multiple axis of categorization depending on the context or use case for retrieving or displaying the resource.  The level of granularity is defined by the category concepts in the value set.",
+            "min" : 0,
+            "max" : "*",
+            "type" : [{
+              "code" : "CodeableConcept"
+            }],
+            "base" : {
+              "path" : "Package.category",
+              "min" : 0,
+              "max" : "*"
+            }
+          },
+          {
+            "id" : "Package.author",
+            "path" : "Package.author",
+            "definition" : "Reference to the resource that represents the author of the package.",
+            "min" : 1,
+            "max" : "1",
+            "type" : [{
+              "code" : "Reference",
+              "targetProfile" : [
+                "http://hl7.org/fhir/StructureDefinition/Organization",
+                "http://hl7.org/fhir/StructureDefinition/Practitioner"]
+            }],
+            "base": {
+              "path" : "Package.author",
+              "min" : 1,
+              "max" : "1"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "fullUrl" : "https://medplum.com/fhir/StructureDefinition/PackageRelease",
+    "resource" : {
+      "resourceType" : "StructureDefinition",
+      "id" : "PackageRelease",
+      "name" : "PackageRelease",
+      "url" : "https://medplum.com/fhir/StructureDefinition/PackageRelease",
+      "status" : "active",
+      "kind" : "resource",
+      "abstract" : false,
+      "type" : "PackageRelease",
+      "baseDefinition" : "http://hl7.org/fhir/StructureDefinition/DomainResource",
+      "description" : "Definition of a marketplace package release, which represents a specific release of a package that can be installed and used by a system.",
+      "snapshot" : {
+        "element" : [
+          {
+            "id" : "PackageRelease",
+            "path" : "PackageRelease",
+            "short" : "Definition of a marketplace package release.",
+            "definition" : "Definition of a marketplace package release, which represents a specific release of a package that can be installed and used by a system.",
+            "min" : 0,
+            "max" : "*",
+            "base" : {
+              "path" : "PackageRelease",
+              "min" : 0,
+              "max" : "*"
+            }
+          },
+          {
+            "id" : "PackageRelease.id",
+            "path" : "PackageRelease.id",
+            "short" : "Logical id of this artifact",
+            "definition" : "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never changes.",
+            "min" : 0,
+            "max" : "1",
+            "base" : {
+              "path" : "Resource.id",
+              "min" : 0,
+              "max" : "1"
+            },
+            "type" : [{
+              "code" : "string"
+            }]
+          },
+          {
+            "id" : "PackageRelease.meta",
+            "path" : "PackageRelease.meta",
+            "definition" : "The metadata about the resource. This is content that is maintained by the infrastructure. Changes to the content might not always be associated with version changes to the resource.",
+            "min" : 0,
+            "max" : "1",
+            "base" : {
+              "path" : "Resource.meta",
+              "min" : 0,
+              "max" : "1"
+            },
+            "type" : [{
+              "code" : "Meta"
+            }]
+          },
+          {
+            "id" : "PackageRelease.implicitRules",
+            "path" : "PackageRelease.implicitRules",
+            "definition" : "A reference to a set of rules that were followed when the resource was constructed, and which must be understood when processing the content. Often, this is a reference to an implementation guide that defines the special rules along with other profiles etc.",
+            "min" : 0,
+            "max" : "1",
+            "base" : {
+              "path" : "Resource.implicitRules",
+              "min" : 0,
+              "max" : "1"
+            },
+            "type" : [{
+              "code" : "uri"
+            }]
+          },
+          {
+            "id" : "PackageRelease.language",
+            "path" : "PackageRelease.language",
+            "definition" : "The base language in which the resource is written.",
+            "min" : 0,
+            "max" : "1",
+            "base" : {
+              "path" : "Resource.language",
+              "min" : 0,
+              "max" : "1"
+            },
+            "type" : [{
+              "code" : "code"
+            }]
+          },
+          {
+            "id" : "PackageRelease.text",
+            "path" : "PackageRelease.text",
+            "short" : "Text summary of the resource, for human interpretation",
+            "definition" : "A human-readable narrative that contains a summary of the resource and can be used to represent the content of the resource to a human. The narrative need not encode all the structured data, but is required to contain sufficient detail to make it \"clinically safe\" for a human to just read the narrative. Resource definitions may define what content should be represented in the narrative to ensure clinical safety.",
+            "min" : 0,
+            "max" : "1",
+            "base" : {
+              "path" : "DomainResource.text",
+              "min" : 0,
+              "max" : "1"
+            },
+            "type" : [{
+              "code" : "Narrative"
+            }]
+          },
+          {
+            "id" : "PackageRelease.contained",
+            "path" : "PackageRelease.contained",
+            "short" : "Contained, inline Resources",
+            "definition" : "These resources do not have an independent existence apart from the resource that contains them - they cannot be identified independently, and nor can they have their own independent transaction scope.",
+            "min" : 0,
+            "max" : "*",
+            "base" : {
+              "path" : "DomainResource.contained",
+              "min" : 0,
+              "max" : "*"
+            },
+            "type" : [{
+              "code" : "Resource"
+            }]
+          },
+          {
+            "id" : "PackageRelease.extension",
+            "path" : "PackageRelease.extension",
+            "short" : "Additional content defined by implementations",
+            "definition" : "May be used to represent additional information that is not part of the basic definition of the resource. To make the use of extensions safe and manageable, there is a strict set of governance  applied to the definition and use of extensions. Though any implementer can define an extension, there is a set of requirements that SHALL be met as part of the definition of the extension.",
+            "min" : 0,
+            "max" : "*",
+            "base" : {
+              "path" : "DomainResource.extension",
+              "min" : 0,
+              "max" : "*"
+            },
+            "type" : [{
+              "code" : "Extension"
+            }]
+          },
+          {
+            "id" : "PackageRelease.modifierExtension",
+            "path" : "PackageRelease.modifierExtension",
+            "short" : "Extensions that cannot be ignored",
+            "definition" : "May be used to represent additional information that is not part of the basic definition of the resource and that modifies the understanding of the element that contains it and/or the understanding of the containing element's descendants. Usually modifier elements provide negation or qualification. To make the use of extensions safe and manageable, there is a strict set of governance applied to the definition and use of extensions. Though any implementer is allowed to define an extension, there is a set of requirements that SHALL be met as part of the definition of the extension. Applications processing a resource are required to check for modifier extensions.\n\nModifier extensions SHALL NOT change the meaning of any elements on Resource or DomainResource (including cannot change the meaning of modifierExtension itself).",
+            "min" : 0,
+            "max" : "*",
+            "base" : {
+              "path" : "DomainResource.modifierExtension",
+              "min" : 0,
+              "max" : "*"
+            },
+            "type" : [{
+              "code" : "Extension"
+            }]
+          },
+          {
+            "id" : "PackageRelease.identifier",
+            "path" : "PackageRelease.identifier",
+            "short" : "An identifier for this package release",
+            "definition" : "An identifier for this package release.",
+            "min" : 0,
+            "max" : "*",
+            "type" : [{
+              "code" : "Identifier"
+            }],
+            "base" : {
+              "path" : "PackageRelease.identifier",
+              "min" : 0,
+              "max" : "*"
+            }
+          },
+          {
+            "id" : "PackageRelease.package",
+            "path" : "PackageRelease.package",
+            "definition" : "The Package of this release.",
+            "min" : 1,
+            "max" : "1",
+            "type" : [{
+              "code" : "Reference",
+              "targetProfile" : ["https://medplum.com/fhir/StructureDefinition/Package"]
+            }],
+            "base" : {
+              "path" : "PackageRelease.package",
+              "min" : 1,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "PackageRelease.version",
+            "path" : "PackageRelease.version",
+            "definition" : "The version of the PackageRelease.",
+            "min" : 1,
+            "max" : "1",
+            "type" : [{
+              "code" : "string"
+            }],
+            "base" : {
+              "path" : "PackageRelease.version",
+              "min" : 1,
+              "max" : "1"
+            },
+            "constraint" : [{
+              "key": "package-release-version-semver",
+              "severity": "error",
+              "human": "Version must be in semantic versioning format (x.y.z)",
+              "expression": "matches('^(0|[1-9]\\\\d*)\\\\.(0|[1-9]\\\\d*)\\\\.(0|[1-9]\\\\d*)(-[0-9A-Za-z-]+(\\\\.[0-9A-Za-z-]+)*)?(\\\\+[0-9A-Za-z-]+(\\\\.[0-9A-Za-z-]+)*)?$')"
+            }]
+          },
+          {
+            "id" : "PackageRelease.description",
+            "path" : "PackageRelease.description",
+            "definition" : "A summary, characterization or explanation of the PackageRelease.",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "markdown"
+            }],
+            "base" : {
+              "path" : "PackageRelease.description",
+              "min" : 0,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "PackageRelease.content",
+            "path" : "PackageRelease.content",
+            "definition" : "The actual content of the package release.",
+            "min" : 1,
+            "max" : "1",
+            "base" : {
+              "path" : "PackageRelease.content",
+              "min" : 1,
+              "max" : "1"
+            },
+            "type" : [{
+              "code" : "Attachment"
+            }]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "fullUrl" : "https://medplum.com/fhir/StructureDefinition/PackageInstallation",
+    "resource" : {
+      "resourceType" : "StructureDefinition",
+      "id" : "PackageInstallation",
+      "name" : "PackageInstallation",
+      "url" : "https://medplum.com/fhir/StructureDefinition/PackageInstallation",
+      "status" : "active",
+      "kind" : "resource",
+      "abstract" : false,
+      "type" : "PackageInstallation",
+      "baseDefinition" : "http://hl7.org/fhir/StructureDefinition/DomainResource",
+      "description" : "Definition of a marketplace package installation, which represents the installation of a specific package release in a system.",
+      "snapshot" : {
+        "element" : [
+          {
+            "id" : "PackageInstallation",
+            "path" : "PackageInstallation",
+            "short" : "Definition of a marketplace package installation.",
+            "definition" : "Definition of a marketplace package installation, which represents the installation of a specific package release in a system.",
+            "min" : 0,
+            "max" : "*",
+            "base" : {
+              "path" : "PackageInstallation",
+              "min" : 0,
+              "max" : "*"
+            }
+          },
+          {
+            "id" : "PackageInstallation.id",
+            "path" : "PackageInstallation.id",
+            "short" : "Logical id of this artifact",
+            "definition" : "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never changes.",
+            "min" : 0,
+            "max" : "1",
+            "base" : {
+              "path" : "Resource.id",
+              "min" : 0,
+              "max" : "1"
+            },
+            "type" : [{
+              "code" : "string"
+            }]
+          },
+          {
+            "id" : "PackageInstallation.meta",
+            "path" : "PackageInstallation.meta",
+            "definition" : "The metadata about the resource. This is content that is maintained by the infrastructure. Changes to the content might not always be associated with version changes to the resource.",
+            "min" : 0,
+            "max" : "1",
+            "base" : {
+              "path" : "Resource.meta",
+              "min" : 0,
+              "max" : "1"
+            },
+            "type" : [{
+              "code" : "Meta"
+            }]
+          },
+          {
+            "id" : "PackageInstallation.implicitRules",
+            "path" : "PackageInstallation.implicitRules",
+            "definition" : "A reference to a set of rules that were followed when the resource was constructed, and which must be understood when processing the content. Often, this is a reference to an implementation guide that defines the special rules along with other profiles etc.",
+            "min" : 0,
+            "max" : "1",
+            "base" : {
+              "path" : "Resource.implicitRules",
+              "min" : 0,
+              "max" : "1"
+            },
+            "type" : [{
+              "code" : "uri"
+            }]
+          },
+          {
+            "id" : "PackageInstallation.language",
+            "path" : "PackageInstallation.language",
+            "definition" : "The base language in which the resource is written.",
+            "min" : 0,
+            "max" : "1",
+            "base" : {
+              "path" : "Resource.language",
+              "min" : 0,
+              "max" : "1"
+            },
+            "type" : [{
+              "code" : "code"
+            }]
+          },
+          {
+            "id" : "PackageInstallation.text",
+            "path" : "PackageInstallation.text",
+            "short" : "Text summary of the resource, for human interpretation",
+            "definition" : "A human-readable narrative that contains a summary of the resource and can be used to represent the content of the resource to a human. The narrative need not encode all the structured data, but is required to contain sufficient detail to make it \"clinically safe\" for a human to just read the narrative. Resource definitions may define what content should be represented in the narrative to ensure clinical safety.",
+            "min" : 0,
+            "max" : "1",
+            "base" : {
+              "path" : "DomainResource.text",
+              "min" : 0,
+              "max" : "1"
+            },
+            "type" : [{
+              "code" : "Narrative"
+            }]
+          },
+          {
+            "id" : "PackageInstallation.contained",
+            "path" : "PackageInstallation.contained",
+            "short" : "Contained, inline Resources",
+            "definition" : "These resources do not have an independent existence apart from the resource that contains them - they cannot be identified independently, and nor can they have their own independent transaction scope.",
+            "min" : 0,
+            "max" : "*",
+            "base" : {
+              "path" : "DomainResource.contained",
+              "min" : 0,
+              "max" : "*"
+            },
+            "type" : [{
+              "code" : "Resource"
+            }]
+          },
+          {
+            "id" : "PackageInstallation.extension",
+            "path" : "PackageInstallation.extension",
+            "short" : "Additional content defined by implementations",
+            "definition" : "May be used to represent additional information that is not part of the basic definition of the resource. To make the use of extensions safe and manageable, there is a strict set of governance  applied to the definition and use of extensions. Though any implementer can define an extension, there is a set of requirements that SHALL be met as part of the definition of the extension.",
+            "min" : 0,
+            "max" : "*",
+            "base" : {
+              "path" : "DomainResource.extension",
+              "min" : 0,
+              "max" : "*"
+            },
+            "type" : [{
+              "code" : "Extension"
+            }]
+          },
+          {
+            "id" : "PackageInstallation.modifierExtension",
+            "path" : "PackageInstallation.modifierExtension",
+            "short" : "Extensions that cannot be ignored",
+            "definition" : "May be used to represent additional information that is not part of the basic definition of the resource and that modifies the understanding of the element that contains it and/or the understanding of the containing element's descendants. Usually modifier elements provide negation or qualification. To make the use of extensions safe and manageable, there is a strict set of governance applied to the definition and use of extensions. Though any implementer is allowed to define an extension, there is a set of requirements that SHALL be met as part of the definition of the extension. Applications processing a resource are required to check for modifier extensions.\n\nModifier extensions SHALL NOT change the meaning of any elements on Resource or DomainResource (including cannot change the meaning of modifierExtension itself).",
+            "min" : 0,
+            "max" : "*",
+            "base" : {
+              "path" : "DomainResource.modifierExtension",
+              "min" : 0,
+              "max" : "*"
+            },
+            "type" : [{
+              "code" : "Extension"
+            }]
+          },
+          {
+            "id" : "PackageInstallation.identifier",
+            "path" : "PackageInstallation.identifier",
+            "short" : "An identifier for this package installation",
+            "definition" : "An identifier for this package installation.",
+            "min" : 0,
+            "max" : "*",
+            "type" : [{
+              "code" : "Identifier"
+            }],
+            "base" : {
+              "path" : "PackageInstallation.identifier",
+              "min" : 0,
+              "max" : "*"
+            }
+          },
+          {
+            "id" : "PackageInstallation.package",
+            "path" : "PackageInstallation.package",
+            "definition" : "The Package of this installation.",
+            "min" : 1,
+            "max" : "1",
+            "type" : [{
+              "code" : "Reference",
+              "targetProfile" : ["https://medplum.com/fhir/StructureDefinition/Package"]
+            }],
+            "base" : {
+              "path" : "PackageInstallation.package",
+              "min" : 1,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "PackageInstallation.packageRelease",
+            "path" : "PackageInstallation.packageRelease",
+            "definition" : "The PackageRelease of this installation.",
+            "min" : 1,
+            "max" : "1",
+            "type" : [{
+              "code" : "Reference",
+              "targetProfile" : ["https://medplum.com/fhir/StructureDefinition/PackageRelease"]
+            }],
+            "base" : {
+              "path" : "PackageInstallation.packageRelease",
+              "min" : 1,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "PackageInstallation.version",
+            "path" : "PackageInstallation.version",
+            "definition" : "The version of the PackageInstallation.",
+            "min" : 1,
+            "max" : "1",
+            "type" : [{
+              "code" : "string"
+            }],
+            "base" : {
+              "path" : "PackageInstallation.version",
+              "min" : 1,
+              "max" : "1"
+            },
+            "constraint" : [{
+              "key": "package-installation-version-semver",
+              "severity": "error",
+              "human": "Version must be in semantic versioning format (x.y.z)",
+              "expression": "matches('^(0|[1-9]\\\\d*)\\\\.(0|[1-9]\\\\d*)\\\\.(0|[1-9]\\\\d*)(-[0-9A-Za-z-]+(\\\\.[0-9A-Za-z-]+)*)?(\\\\+[0-9A-Za-z-]+(\\\\.[0-9A-Za-z-]+)*)?$')"
+            }]
+          },
+          {
+            "id" : "PackageInstallation.status",
+            "path" : "PackageInstallation.status",
+            "definition" : "The status of the package installation.",
+            "min" : 1,
+            "max" : "1",
+            "type" : [{
+              "code" : "code"
+            }],
+            "base" : {
+              "path" : "PackageInstallation.status",
+              "min" : 1,
+              "max" : "1"
+            },
+            "binding" : {
+              "strength" : "required",
+              "valueSet" : "https://medplum.com/fhir/ValueSet/package-installation-status|4.0.1"
+            }
+          },
+          {
+            "id" : "PackageInstallation.installedBy",
+            "path" : "PackageInstallation.installedBy",
+            "definition" : "Reference to the resource that represents the installer of the package.",
+            "min" : 1,
+            "max" : "1",
+            "type" : [{
+              "code" : "Reference",
+              "targetProfile" : ["https://medplum.com/fhir/StructureDefinition/Bot",
+                "https://medplum.com/fhir/StructureDefinition/ClientApplication",
+                "http://hl7.org/fhir/StructureDefinition/Patient",
+                "http://hl7.org/fhir/StructureDefinition/Practitioner",
+                "http://hl7.org/fhir/StructureDefinition/RelatedPerson"]
+            }],
+            "base": {
+              "path" : "PackageInstallation.installedBy",
+              "min" : 1,
+              "max" : "1"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "fullUrl": "https://medplum.com/fhir/OperationDefinition/rebuild-base-definitions",
+    "resource": {
+      "resourceType": "OperationDefinition",
+      "url": "https://medplum.com/fhir/OperationDefinition/rebuild-base-definitions",
+      "name": "rebuild-base-definitions",
+      "title": "Rebuild Base Definitions",
+      "status": "active",
+      "kind": "operation",
+      "code": "rebuild-base-definitions",
+      "system": true,
+      "type": false,
+      "instance": false,
+      "parameter": [
+        {
+          "use": "in",
+          "name": "resourceType",
+          "documentation": "StructureDefinition | SearchParameter | ValueSet | CodeSystem | OperationDefinition",
+          "min": 0,
+          "max": "*",
+          "type": "code",
+          "binding": {
+            "strength": "required",
+            "valueSet": "https://medplum.com/fhir/ValueSet/base-definition-types"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "fullUrl": "https://medplum.com/fhir/OperationDefinition/ConceptMap-translate",
+    "resource": {
+      "resourceType": "OperationDefinition",
+      "url": "http://hl7.org/fhir/OperationDefinition/ConceptMap-translate",
+      "version": "4.0.1 / 5.0.0",
+      "name": "Translate",
+      "title": "Concept Translation",
+      "status": "draft",
+      "kind": "operation",
+      "experimental": false,
+      "description": "Translate a code from one value set to another, based on the specified ConceptMap resource. If no ConceptMap resource is specified, then other additional knowledge available to the server may be used. \\r\\n\\r\\n One (and only one) of the in parameters (sourceCode, sourceCoding, sourceCodeableConcept, targetCode, targetCoding, or targetCodeableConcept) SHALL be provided, to identify the code that is to be translated.  \\r\\n\\r\\n The operation returns a set of parameters including a 'result' for whether there is an acceptable match, and a list of possible matches. Note that the list of matches may include notes of codes for which mapping is specifically excluded (i.e. 'not-related-to'), so implementers have to check the target.relationship for each match. If a source* parameter is provided, the $translate operation will return all matches whereby the provided source concept is the source of a mapping relationship (in a specified ConceptMap or otherwise known to the server). If a target* parameter is provided, the $translate operation will return all matches whereby the provided target concept is the target of a mapping relationship (in a specified ConceptMap or otherwise known to the server). Note: The source value set is an optional parameter because in some cases, the client cannot know what the source value set is. However, without a source value set, the server may be unable to safely identify an applicable concept map, and would return an error. For this reason, a source value set SHOULD always be provided. Note that servers may be able to identify an appropriate concept map without a source value set if there is a full mapping for the entire code system in the concept map, or by manual intervention.",
+      "code": "translate",
+      "resource": [ "ConceptMap" ],
+      "system": false,
+      "type": true,
+      "instance": true,
+      "parameter": [
+        {
+          "name": "url",
+          "use": "in",
+          "min": 0,
+          "max": "1",
+          "documentation": "A canonical URL for a concept map. The server must know the concept map (e.g. it is defined explicitly in the server's concept maps, or it is defined implicitly by some code system known to the server.",
+          "type": "uri"
+        },
+        {
+          "name": "source",
+          "use": "in",
+          "min": 0,
+          "max": "1",
+          "documentation": "Identifies the value set used when the concept (system/code pair) was chosen. May be a logical id, or an absolute or relative location. The source value set is an optional parameter because in some cases, the client cannot know what the source value set is. However, without a source value set, the server may be unable to safely identify an applicable concept map, and would return an error. For this reason, a source value set SHOULD always be provided. Note that servers may be able to identify an appropriate concept map without a source value set if there is a full mapping for the entire code system in the concept map, or by manual intervention",
+          "type": "uri"
+        },
+        {
+          "name": "conceptMap",
+          "use": "in",
+          "min": 0,
+          "max": "1",
+          "documentation": "The concept map is provided directly as part of the request. Servers may choose not to accept concept maps in this fashion.",
+          "type": "ConceptMap"
+        },
+        {
+          "name": "code",
+          "use": "in",
+          "min": 0,
+          "max": "1",
+          "documentation": "The code that is to be translated. If a code is provided, a system must be provided",
+          "type": "code"
+        },
+        {
+          "name": "system",
+          "use": "in",
+          "min": 0,
+          "max": "1",
+          "documentation": "The system for the code that is to be translated",
+          "type": "uri"
+        },
+        {
+          "name": "coding",
+          "use": "in",
+          "min": 0,
+          "max": "1",
+          "documentation": "A coding to translate",
+          "type": "Coding"
+        },
+        {
+          "name": "codeableConcept",
+          "use": "in",
+          "min": 0,
+          "max": "1",
+          "documentation": "A full codeableConcept to validate. The server can translate any of the coding values (e.g. existing translations) as it chooses",
+          "type": "CodeableConcept"
+        },
+        {
+          "name": "targetsystem",
+          "use": "in",
+          "min": 0,
+          "max": "1",
+          "documentation": "Identifies a target code system in which a mapping is sought. This parameter is an alternative to the targetScope parameter - only one is required. Searching for any translation to a target code system irrespective of the context (e.g. target valueset) may lead to unsafe results, and it is at the discretion of the server to decide when to support this operation",
+          "type": "uri"
+        },
+        {
+          "name": "result",
+          "use": "out",
+          "min": 1,
+          "max": "1",
+          "documentation": "True if the concept could be translated successfully. The value can only be true if at least one returned match has a relationship other than 'not-related-to'.",
+          "type": "boolean"
+        },
+        {
+          "name": "message",
+          "use": "out",
+          "min": 0,
+          "max": "1",
+          "documentation": "Error details, for display to a human. If this is provided when result = true, the message carries hints and warnings (e.g. a note that the matches could be improved by providing additional detail)",
+          "type": "string"
+        },
+        {
+          "name": "match",
+          "use": "out",
+          "min": 0,
+          "max": "*",
+          "documentation": "A concept in the target value set with a relationship. Note that there may be multiple matches of equal or differing relationships, and the matches may include the 'not-related-to' relationship value which means that there is no translation",
+          "part": [
+            {
+              "name": "equivalence",
+              "use": "out",
+              "min": 0,
+              "max": "1",
+              "documentation": "A code indicating the equivalence of the translation, using values from [ConceptMapEquivalence](valueset-concept-map-equivalence.html)",
+              "type": "code"
+            },
+            {
+              "name": "concept",
+              "use": "out",
+              "min": 0,
+              "max": "1",
+              "documentation": "The translation outcome. Note that this would never have userSelected = true, since the process of translations implies that the user is not selecting the code (and only the client could know differently)",
+              "type": "Coding"
+            },
+            {
+              "name": "property",
+              "use": "out",
+              "min": 0,
+              "max": "*",
+              "documentation": "A property of this mapping (may be used to supply for example, mapping priority, provenance, presentation hints, flag as experimental, and additional documentation)",
+              "part": [
+                {
+                  "name": "uri",
+                  "use": "out",
+                  "min": 1,
+                  "max": "1",
+                  "documentation": "The uri that identifies the property",
+                  "type": "uri"
+                },
+                {
+                  "extension": [
+                    {
+                      "url": "http://hl7.org/fhir/StructureDefinition/operationdefinition-allowed-type",
+                      "valueUri": "Coding"
+                    },
+                    {
+                      "url": "http://hl7.org/fhir/StructureDefinition/operationdefinition-allowed-type",
+                      "valueUri": "string"
+                    },
+                    {
+                      "url": "http://hl7.org/fhir/StructureDefinition/operationdefinition-allowed-type",
+                      "valueUri": "integer"
+                    },
+                    {
+                      "url": "http://hl7.org/fhir/StructureDefinition/operationdefinition-allowed-type",
+                      "valueUri": "boolean"
+                    },
+                    {
+                      "url": "http://hl7.org/fhir/StructureDefinition/operationdefinition-allowed-type",
+                      "valueUri": "dateTime"
+                    },
+                    {
+                      "url": "http://hl7.org/fhir/StructureDefinition/operationdefinition-allowed-type",
+                      "valueUri": "decimal"
+                    },
+                    {
+                      "url": "http://hl7.org/fhir/StructureDefinition/operationdefinition-allowed-type",
+                      "valueUri": "code"
+                    }
+                  ],
+                  "name": "value",
+                  "use": "out",
+                  "min": 1,
+                  "max": "1",
+                  "documentation": "The value of the property",
+                  "type": "Element"
+                }
+              ]
+            },
+            {
+              "name": "product",
+              "use": "out",
+              "min": 0,
+              "max": "*",
+              "documentation": "A data value to go in an attribute that is the product of this mapping",
+              "part": [
+                {
+                  "name": "attribute",
+                  "use": "out",
+                  "min": 1,
+                  "max": "1",
+                  "documentation": "The attribute for this product",
+                  "type": "uri"
+                },
+                {
+                  "extension": [
+                    {
+                      "url": "http://hl7.org/fhir/StructureDefinition/operationdefinition-allowed-type",
+                      "valueUri": "code"
+                    },
+                    {
+                      "url": "http://hl7.org/fhir/StructureDefinition/operationdefinition-allowed-type",
+                      "valueUri": "Coding"
+                    },
+                    {
+                      "url": "http://hl7.org/fhir/StructureDefinition/operationdefinition-allowed-type",
+                      "valueUri": "string"
+                    },
+                    {
+                      "url": "http://hl7.org/fhir/StructureDefinition/operationdefinition-allowed-type",
+                      "valueUri": "boolean"
+                    },
+                    {
+                      "url": "http://hl7.org/fhir/StructureDefinition/operationdefinition-allowed-type",
+                      "valueUri": "Quantity"
+                    }
+                  ],
+                  "name": "value",
+                  "use": "out",
+                  "min": 1,
+                  "max": "1",
+                  "documentation": "The value for this product",
+                  "type": "Element"
+                }
+              ]
+            },
+            {
+              "name": "dependsOn",
+              "use": "out",
+              "min": 0,
+              "max": "*",
+              "documentation": "An data value in an additional attribute that this mapping depends on",
+              "part": [
+                {
+                  "name": "attribute",
+                  "use": "out",
+                  "min": 1,
+                  "max": "1",
+                  "documentation": "The attribute for this product",
+                  "type": "uri"
+                },
+                {
+                  "extension": [
+                    {
+                      "url": "http://hl7.org/fhir/StructureDefinition/operationdefinition-allowed-type",
+                      "valueUri": "code"
+                    },
+                    {
+                      "url": "http://hl7.org/fhir/StructureDefinition/operationdefinition-allowed-type",
+                      "valueUri": "Coding"
+                    },
+                    {
+                      "url": "http://hl7.org/fhir/StructureDefinition/operationdefinition-allowed-type",
+                      "valueUri": "string"
+                    },
+                    {
+                      "url": "http://hl7.org/fhir/StructureDefinition/operationdefinition-allowed-type",
+                      "valueUri": "boolean"
+                    },
+                    {
+                      "url": "http://hl7.org/fhir/StructureDefinition/operationdefinition-allowed-type",
+                      "valueUri": "Quantity"
+                    }
+                  ],
+                  "name": "value",
+                  "use": "out",
+                  "min": 1,
+                  "max": "1",
+                  "documentation": "The value for this product",
+                  "type": "Element"
+                }
+              ]
+            },
+            {
+              "name": "originMap",
+              "use": "out",
+              "min": 0,
+              "max": "1",
+              "documentation": "The canonical reference to the concept map from which this mapping comes from",
+              "type": "uri"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "fullUrl" : "https://medplum.com/fhir/StructureDefinition/DicomStudy",
+    "resource" : {
+      "resourceType" : "StructureDefinition",
+      "id" : "DicomStudy",
+      "name" : "DicomStudy",
+      "url" : "https://medplum.com/fhir/StructureDefinition/DicomStudy",
+      "status" : "active",
+      "kind" : "resource",
+      "abstract" : false,
+      "type" : "DicomStudy",
+      "baseDefinition" : "http://hl7.org/fhir/StructureDefinition/DomainResource",
+      "description" : "Definition of a DICOM study, which represents a collection of DICOM images and related metadata.",
+      "snapshot" : {
+        "element" : [
+          {
+            "id" : "DicomStudy",
+            "path" : "DicomStudy",
+            "short" : "Definition of a DICOM series.",
+            "definition" : "Definition of a DICOM series, which represents a collection of DICOM images and related metadata that are part of a DICOM study.",
+            "min" : 0,
+            "max" : "*",
+            "base" : {
+              "path" : "DicomStudy",
+              "min" : 0,
+              "max" : "*"
+            }
+          },
+          {
+            "id" : "DicomStudy.id",
+            "path" : "DicomStudy.id",
+            "short" : "Logical id of this artifact",
+            "definition" : "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never changes.",
+            "min" : 0,
+            "max" : "1",
+            "base" : {
+              "path" : "Resource.id",
+              "min" : 0,
+              "max" : "1"
+            },
+            "type" : [{
+              "code" : "string"
+            }]
+          },
+          {
+            "id" : "DicomStudy.meta",
+            "path" : "DicomStudy.meta",
+            "definition" : "The metadata about the resource. This is content that is maintained by the infrastructure. Changes to the content might not always be associated with version changes to the resource.",
+            "min" : 0,
+            "max" : "1",
+            "base" : {
+              "path" : "Resource.meta",
+              "min" : 0,
+              "max" : "1"
+            },
+            "type" : [{
+              "code" : "Meta"
+            }]
+          },
+          {
+            "id" : "DicomStudy.implicitRules",
+            "path" : "DicomStudy.implicitRules",
+            "definition" : "A reference to a set of rules that were followed when the resource was constructed, and which must be understood when processing the content. Often, this is a reference to an implementation guide that defines the special rules along with other profiles etc.",
+            "min" : 0,
+            "max" : "1",
+            "base" : {
+              "path" : "Resource.implicitRules",
+              "min" : 0,
+              "max" : "1"
+            },
+            "type" : [{
+              "code" : "uri"
+            }]
+          },
+          {
+            "id" : "DicomStudy.language",
+            "path" : "DicomStudy.language",
+            "definition" : "The base language in which the resource is written.",
+            "min" : 0,
+            "max" : "1",
+            "base" : {
+              "path" : "Resource.language",
+              "min" : 0,
+              "max" : "1"
+            },
+            "type" : [{
+              "code" : "code"
+            }]
+          },
+          {
+            "id" : "DicomStudy.text",
+            "path" : "DicomStudy.text",
+            "short" : "Text summary of the resource, for human interpretation",
+            "definition" : "A human-readable narrative that contains a summary of the resource and can be used to represent the content of the resource to a human. The narrative need not encode all the structured data, but is required to contain sufficient detail to make it \"clinically safe\" for a human to just read the narrative. Resource definitions may define what content should be represented in the narrative to ensure clinical safety.",
+            "min" : 0,
+            "max" : "1",
+            "base" : {
+              "path" : "DomainResource.text",
+              "min" : 0,
+              "max" : "1"
+            },
+            "type" : [{
+              "code" : "Narrative"
+            }]
+          },
+          {
+            "id" : "DicomStudy.contained",
+            "path" : "DicomStudy.contained",
+            "short" : "Contained, inline Resources",
+            "definition" : "These resources do not have an independent existence apart from the resource that contains them - they cannot be identified independently, and nor can they have their own independent transaction scope.",
+            "min" : 0,
+            "max" : "*",
+            "base" : {
+              "path" : "DomainResource.contained",
+              "min" : 0,
+              "max" : "*"
+            },
+            "type" : [{
+              "code" : "Resource"
+            }]
+          },
+          {
+            "id" : "DicomStudy.extension",
+            "path" : "DicomStudy.extension",
+            "short" : "Additional content defined by implementations",
+            "definition" : "May be used to represent additional information that is not part of the basic definition of the resource. To make the use of extensions safe and manageable, there is a strict set of governance  applied to the definition and use of extensions. Though any implementer can define an extension, there is a set of requirements that SHALL be met as part of the definition of the extension.",
+            "min" : 0,
+            "max" : "*",
+            "base" : {
+              "path" : "DomainResource.extension",
+              "min" : 0,
+              "max" : "*"
+            },
+            "type" : [{
+              "code" : "Extension"
+            }]
+          },
+          {
+            "id" : "DicomStudy.modifierExtension",
+            "path" : "DicomStudy.modifierExtension",
+            "short" : "Extensions that cannot be ignored",
+            "definition" : "May be used to represent additional information that is not part of the basic definition of the resource and that modifies the understanding of the element that contains it and/or the understanding of the containing element's descendants. Usually modifier elements provide negation or qualification. To make the use of extensions safe and manageable, there is a strict set of governance applied to the definition and use of extensions. Though any implementer is allowed to define an extension, there is a set of requirements that SHALL be met as part of the definition of the extension. Applications processing a resource are required to check for modifier extensions.\n\nModifier extensions SHALL NOT change the meaning of any elements on Resource or DomainResource (including cannot change the meaning of modifierExtension itself).",
+            "min" : 0,
+            "max" : "*",
+            "base" : {
+              "path" : "DomainResource.modifierExtension",
+              "min" : 0,
+              "max" : "*"
+            },
+            "type" : [{
+              "code" : "Extension"
+            }]
+          },
+          {
+            "id" : "DicomStudy.studyInstanceUid",
+            "path" : "DicomStudy.studyInstanceUid",
+            "short" : "Study Instance UID",
+            "definition" : "Unique identifier for the study.",
+            "min" : 1,
+            "max" : "1",
+            "type" : [{
+              "code" : "id"
+            }],
+            "base" : {
+              "path" : "DicomStudy.studyInstanceUid",
+              "min" : 1,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "DicomStudy.studyId",
+            "path" : "DicomStudy.studyId",
+            "short" : "Study ID",
+            "definition" : "User-friendly identifier for the study.",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "string"
+            }],
+            "base" : {
+              "path" : "DicomStudy.studyId",
+              "min" : 0,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "DicomStudy.studyDate",
+            "path" : "DicomStudy.studyDate",
+            "short" : "Study Date",
+            "definition" : "Date the study started.",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "date"
+            }],
+            "base" : {
+              "path" : "DicomStudy.studyDate",
+              "min" : 0,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "DicomStudy.studyTime",
+            "path" : "DicomStudy.studyTime",
+            "short" : "Study Time",
+            "definition" : "Time the study started.",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "time"
+            }],
+            "base" : {
+              "path" : "DicomStudy.studyTime",
+              "min" : 0,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "DicomStudy.accessionNumber",
+            "path" : "DicomStudy.accessionNumber",
+            "short" : "Accession Number",
+            "definition" : "The accession number for the study.",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "string"
+            }],
+            "base" : {
+              "path" : "DicomStudy.accessionNumber",
+              "min" : 0,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "DicomStudy.instanceAvailability",
+            "path" : "DicomStudy.instanceAvailability",
+            "short" : "Instance Availability",
+            "definition" : "Availability of the study instances (e.g., ONLINE, OFFLINE).",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "code"
+            }],
+            "base" : {
+              "path" : "DicomStudy.instanceAvailability",
+              "min" : 0,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "DicomStudy.modalitiesInStudy",
+            "path" : "DicomStudy.modalitiesInStudy",
+            "short" : "Modalities in Study",
+            "definition" : "The modalities (e.g., CT, MR) that are present in the study.",
+            "min" : 0,
+            "max" : "*",
+            "type" : [{
+              "code" : "code"
+            }],
+            "base" : {
+              "path" : "DicomStudy.modalitiesInStudy",
+              "min" : 0,
+              "max" : "*"
+            }
+          },
+          {
+            "id" : "DicomStudy.referringPhysiciansName",
+            "path" : "DicomStudy.referringPhysiciansName",
+            "short" : "Referring Physician's Name",
+            "definition" : "The name of the referring physician.",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "string"
+            }],
+            "base" : {
+              "path" : "DicomStudy.referringPhysiciansName",
+              "min" : 0,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "DicomStudy.timezoneOffsetFromUtc",
+            "path" : "DicomStudy.timezoneOffsetFromUtc",
+            "short" : "Timezone Offset From UTC",
+            "definition" : "The timezone offset from UTC for the study (e.g., -0700).",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "string"
+            }],
+            "base" : {
+              "path" : "DicomStudy.timezoneOffsetFromUtc",
+              "min" : 0,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "DicomStudy.patientName",
+            "path" : "DicomStudy.patientName",
+            "short" : "Patient's Name",
+            "definition" : "The name of the patient.",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "string"
+            }],
+            "base" : {
+              "path" : "DicomStudy.patientName",
+              "min" : 0,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "DicomStudy.patientId",
+            "path" : "DicomStudy.patientId",
+            "short" : "Patient ID",
+            "definition" : "The ID of the patient.",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "string"
+            }],
+            "base" : {
+              "path" : "DicomStudy.patientId",
+              "min" : 0,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "DicomStudy.patientBirthDate",
+            "path" : "DicomStudy.patientBirthDate",
+            "short" : "Patient's Birth Date",
+            "definition" : "The birth date of the patient.",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "string"
+            }],
+            "base" : {
+              "path" : "DicomStudy.patientBirthDate",
+              "min" : 0,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "DicomStudy.patientSex",
+            "path" : "DicomStudy.patientSex",
+            "short" : "Patient's Sex",
+            "definition" : "The sex of the patient.",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "string"
+            }],
+            "base" : {
+              "path" : "DicomStudy.patientSex",
+              "min" : 0,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "DicomStudy.numberOfStudyRelatedSeries",
+            "path" : "DicomStudy.numberOfStudyRelatedSeries",
+            "short" : "Number of Study Related Series",
+            "definition" : "The number of series related to the study.",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "unsignedInt"
+            }],
+            "base" : {
+              "path" : "DicomStudy.numberOfStudyRelatedSeries",
+              "min" : 0,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "DicomStudy.numberOfStudyRelatedInstances",
+            "path" : "DicomStudy.numberOfStudyRelatedInstances",
+            "short" : "Number of Study Related Instances",
+            "definition" : "The number of instances related to the study.",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "unsignedInt"
+            }],
+            "base" : {
+              "path" : "DicomStudy.numberOfStudyRelatedInstances",
+              "min" : 0,
+              "max" : "1"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "fullUrl" : "https://medplum.com/fhir/StructureDefinition/DicomSeries",
+    "resource" : {
+      "resourceType" : "StructureDefinition",
+      "id" : "DicomSeries",
+      "name" : "DicomSeries",
+      "url" : "https://medplum.com/fhir/StructureDefinition/DicomSeries",
+      "status" : "active",
+      "kind" : "resource",
+      "abstract" : false,
+      "type" : "DicomSeries",
+      "baseDefinition" : "http://hl7.org/fhir/StructureDefinition/DomainResource",
+      "description" : "Definition of a DICOM series, which represents a collection of DICOM images and related metadata that are part of a DICOM study.",
+      "snapshot" : {
+        "element" : [
+          {
+            "id" : "DicomSeries",
+            "path" : "DicomSeries",
+            "short" : "Definition of a DICOM series.",
+            "definition" : "Definition of a DICOM series, which represents a collection of DICOM images and related metadata that are part of a DICOM study.",
+            "min" : 0,
+            "max" : "*",
+            "base" : {
+              "path" : "DicomSeries",
+              "min" : 0,
+              "max" : "*"
+            }
+          },
+          {
+            "id" : "DicomSeries.id",
+            "path" : "DicomSeries.id",
+            "short" : "Logical id of this artifact",
+            "definition" : "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never changes.",
+            "min" : 0,
+            "max" : "1",
+            "base" : {
+              "path" : "Resource.id",
+              "min" : 0,
+              "max" : "1"
+            },
+            "type" : [{
+              "code" : "string"
+            }]
+          },
+          {
+            "id" : "DicomSeries.meta",
+            "path" : "DicomSeries.meta",
+            "definition" : "The metadata about the resource. This is content that is maintained by the infrastructure. Changes to the content might not always be associated with version changes to the resource.",
+            "min" : 0,
+            "max" : "1",
+            "base" : {
+              "path" : "Resource.meta",
+              "min" : 0,
+              "max" : "1"
+            },
+            "type" : [{
+              "code" : "Meta"
+            }]
+          },
+          {
+            "id" : "DicomSeries.implicitRules",
+            "path" : "DicomSeries.implicitRules",
+            "definition" : "A reference to a set of rules that were followed when the resource was constructed, and which must be understood when processing the content. Often, this is a reference to an implementation guide that defines the special rules along with other profiles etc.",
+            "min" : 0,
+            "max" : "1",
+            "base" : {
+              "path" : "Resource.implicitRules",
+              "min" : 0,
+              "max" : "1"
+            },
+            "type" : [{
+              "code" : "uri"
+            }]
+          },
+          {
+            "id" : "DicomSeries.language",
+            "path" : "DicomSeries.language",
+            "definition" : "The base language in which the resource is written.",
+            "min" : 0,
+            "max" : "1",
+            "base" : {
+              "path" : "Resource.language",
+              "min" : 0,
+              "max" : "1"
+            },
+            "type" : [{
+              "code" : "code"
+            }]
+          },
+          {
+            "id" : "DicomSeries.text",
+            "path" : "DicomSeries.text",
+            "short" : "Text summary of the resource, for human interpretation",
+            "definition" : "A human-readable narrative that contains a summary of the resource and can be used to represent the content of the resource to a human. The narrative need not encode all the structured data, but is required to contain sufficient detail to make it \"clinically safe\" for a human to just read the narrative. Resource definitions may define what content should be represented in the narrative to ensure clinical safety.",
+            "min" : 0,
+            "max" : "1",
+            "base" : {
+              "path" : "DomainResource.text",
+              "min" : 0,
+              "max" : "1"
+            },
+            "type" : [{
+              "code" : "Narrative"
+            }]
+          },
+          {
+            "id" : "DicomSeries.contained",
+            "path" : "DicomSeries.contained",
+            "short" : "Contained, inline Resources",
+            "definition" : "These resources do not have an independent existence apart from the resource that contains them - they cannot be identified independently, and nor can they have their own independent transaction scope.",
+            "min" : 0,
+            "max" : "*",
+            "base" : {
+              "path" : "DomainResource.contained",
+              "min" : 0,
+              "max" : "*"
+            },
+            "type" : [{
+              "code" : "Resource"
+            }]
+          },
+          {
+            "id" : "DicomSeries.extension",
+            "path" : "DicomSeries.extension",
+            "short" : "Additional content defined by implementations",
+            "definition" : "May be used to represent additional information that is not part of the basic definition of the resource. To make the use of extensions safe and manageable, there is a strict set of governance  applied to the definition and use of extensions. Though any implementer can define an extension, there is a set of requirements that SHALL be met as part of the definition of the extension.",
+            "min" : 0,
+            "max" : "*",
+            "base" : {
+              "path" : "DomainResource.extension",
+              "min" : 0,
+              "max" : "*"
+            },
+            "type" : [{
+              "code" : "Extension"
+            }]
+          },
+          {
+            "id" : "DicomSeries.modifierExtension",
+            "path" : "DicomSeries.modifierExtension",
+            "short" : "Extensions that cannot be ignored",
+            "definition" : "May be used to represent additional information that is not part of the basic definition of the resource and that modifies the understanding of the element that contains it and/or the understanding of the containing element's descendants. Usually modifier elements provide negation or qualification. To make the use of extensions safe and manageable, there is a strict set of governance applied to the definition and use of extensions. Though any implementer is allowed to define an extension, there is a set of requirements that SHALL be met as part of the definition of the extension. Applications processing a resource are required to check for modifier extensions.\n\nModifier extensions SHALL NOT change the meaning of any elements on Resource or DomainResource (including cannot change the meaning of modifierExtension itself).",
+            "min" : 0,
+            "max" : "*",
+            "base" : {
+              "path" : "DomainResource.modifierExtension",
+              "min" : 0,
+              "max" : "*"
+            },
+            "type" : [{
+              "code" : "Extension"
+            }]
+          },
+          {
+            "id" : "DicomSeries.study",
+            "path" : "DicomSeries.study",
+            "definition" : "The study that this DICOM series belongs to.",
+            "min" : 1,
+            "max" : "1",
+            "type" : [{
+              "code" : "Reference",
+              "targetProfile" : ["https://medplum.com/fhir/StructureDefinition/DicomStudy"]
+            }],
+            "base" : {
+              "path" : "DicomSeries.study",
+              "min" : 1,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "DicomSeries.seriesInstanceUid",
+            "path" : "DicomSeries.seriesInstanceUid",
+            "short" : "Series Instance UID",
+            "definition" : "Unique identifier for the series.",
+            "min" : 1,
+            "max" : "1",
+            "type" : [{
+              "code" : "id"
+            }],
+            "base" : {
+              "path" : "DicomSeries.seriesInstanceUid",
+              "min" : 1,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "DicomSeries.seriesNumber",
+            "path" : "DicomSeries.seriesNumber",
+            "short" : "Series Number",
+            "definition" : "The number of this series within the study.",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "string"
+            }],
+            "base" : {
+              "path" : "DicomSeries.seriesNumber",
+              "min" : 0,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "DicomSeries.modality",
+            "path" : "DicomSeries.modality",
+            "short" : "Modality",
+            "definition" : "The modality of the series (e.g., CT, MR, US).",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "code"
+            }],
+            "base" : {
+              "path" : "DicomSeries.modality",
+              "min" : 0,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "DicomSeries.timezoneOffsetFromUtc",
+            "path" : "DicomSeries.timezoneOffsetFromUtc",
+            "short" : "Timezone Offset From UTC",
+            "definition" : "The timezone offset from UTC for the study (e.g., -0700).",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "string"
+            }],
+            "base" : {
+              "path" : "DicomSeries.timezoneOffsetFromUtc",
+              "min" : 0,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "DicomSeries.seriesDescription",
+            "path" : "DicomSeries.seriesDescription",
+            "short" : "Series Description",
+            "definition" : "A description of the series (e.g., 'CT Abdomen with contrast').",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "string"
+            }],
+            "base" : {
+              "path" : "DicomSeries.seriesDescription",
+              "min" : 0,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "DicomSeries.numberOfSeriesRelatedInstances",
+            "path" : "DicomSeries.numberOfSeriesRelatedInstances",
+            "short" : "Number of Series Related Instances",
+            "definition" : "The number of instances related to the series.",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "unsignedInt"
+            }],
+            "base" : {
+              "path" : "DicomSeries.numberOfSeriesRelatedInstances",
+              "min" : 0,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "DicomSeries.performedProcedureStepStartDate",
+            "path" : "DicomSeries.performedProcedureStepStartDate",
+            "short" : "Performed Procedure Step Start Date",
+            "definition" : "The start date of the performed procedure step (YYYYMMDD).",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "date"
+            }],
+            "base" : {
+              "path" : "DicomSeries.performedProcedureStepStartDate",
+              "min" : 0,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "DicomSeries.performedProcedureStepStartTime",
+            "path" : "DicomSeries.performedProcedureStepStartTime",
+            "short" : "Performed Procedure Step Start Time",
+            "definition" : "The start time of the performed procedure step (HHMMSS.frac).",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "time"
+            }],
+            "base" : {
+              "path" : "DicomSeries.performedProcedureStepStartTime",
+              "min" : 0,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "DicomSeries.scheduledProcedureStepId",
+            "path" : "DicomSeries.scheduledProcedureStepId",
+            "short" : "Scheduled Procedure Step ID",
+            "definition" : "The ID of the scheduled procedure step.",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "string"
+            }],
+            "base" : {
+              "path" : "DicomSeries.scheduledProcedureStepId",
+              "min" : 0,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "DicomSeries.requestedProcedureId",
+            "path" : "DicomSeries.requestedProcedureId",
+            "short" : "Requested Procedure ID",
+            "definition" : "The ID of the requested procedure.",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "string"
+            }],
+            "base" : {
+              "path" : "DicomSeries.requestedProcedureId",
+              "min" : 0,
+              "max" : "1"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "fullUrl" : "https://medplum.com/fhir/StructureDefinition/DicomInstance",
+    "resource" : {
+      "resourceType" : "StructureDefinition",
+      "id" : "DicomInstance",
+      "name" : "DicomInstance",
+      "url" : "https://medplum.com/fhir/StructureDefinition/DicomInstance",
+      "status" : "active",
+      "kind" : "resource",
+      "abstract" : false,
+      "type" : "DicomInstance",
+      "baseDefinition" : "http://hl7.org/fhir/StructureDefinition/DomainResource",
+      "description" : "Definition of a DICOM instance, which represents a single DICOM image and related metadata that are part of a DICOM series.",
+      "snapshot" : {
+        "element" : [
+          {
+            "id" : "DicomInstance",
+            "path" : "DicomInstance",
+            "short" : "Definition of a DICOM instance.",
+            "definition" : "Definition of a DICOM instance, which represents a single DICOM image and related metadata that are part of a DICOM series.",
+            "min" : 0,
+            "max" : "*",
+            "base" : {
+              "path" : "DicomInstance",
+              "min" : 0,
+              "max" : "*"
+            }
+          },
+          {
+            "id" : "DicomInstance.id",
+            "path" : "DicomInstance.id",
+            "short" : "Logical id of this artifact",
+            "definition" : "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never changes.",
+            "min" : 0,
+            "max" : "1",
+            "base" : {
+              "path" : "Resource.id",
+              "min" : 0,
+              "max" : "1"
+            },
+            "type" : [{
+              "code" : "string"
+            }]
+          },
+          {
+            "id" : "DicomInstance.meta",
+            "path" : "DicomInstance.meta",
+            "definition" : "The metadata about the resource. This is content that is maintained by the infrastructure. Changes to the content might not always be associated with version changes to the resource.",
+            "min" : 0,
+            "max" : "1",
+            "base" : {
+              "path" : "Resource.meta",
+              "min" : 0,
+              "max" : "1"
+            },
+            "type" : [{
+              "code" : "Meta"
+            }]
+          },
+          {
+            "id" : "DicomInstance.implicitRules",
+            "path" : "DicomInstance.implicitRules",
+            "definition" : "A reference to a set of rules that were followed when the resource was constructed, and which must be understood when processing the content. Often, this is a reference to an implementation guide that defines the special rules along with other profiles etc.",
+            "min" : 0,
+            "max" : "1",
+            "base" : {
+              "path" : "Resource.implicitRules",
+              "min" : 0,
+              "max" : "1"
+            },
+            "type" : [{
+              "code" : "uri"
+            }]
+          },
+          {
+            "id" : "DicomInstance.language",
+            "path" : "DicomInstance.language",
+            "definition" : "The base language in which the resource is written.",
+            "min" : 0,
+            "max" : "1",
+            "base" : {
+              "path" : "Resource.language",
+              "min" : 0,
+              "max" : "1"
+            },
+            "type" : [{
+              "code" : "code"
+            }]
+          },
+          {
+            "id" : "DicomInstance.text",
+            "path" : "DicomInstance.text",
+            "short" : "Text summary of the resource, for human interpretation",
+            "definition" : "A human-readable narrative that contains a summary of the resource and can be used to represent the content of the resource to a human. The narrative need not encode all the structured data, but is required to contain sufficient detail to make it \"clinically safe\" for a human to just read the narrative. Resource definitions may define what content should be represented in the narrative to ensure clinical safety.",
+            "min" : 0,
+            "max" : "1",
+            "base" : {
+              "path" : "DomainResource.text",
+              "min" : 0,
+              "max" : "1"
+            },
+            "type" : [{
+              "code" : "Narrative"
+            }]
+          },
+          {
+            "id" : "DicomInstance.contained",
+            "path" : "DicomInstance.contained",
+            "short" : "Contained, inline Resources",
+            "definition" : "These resources do not have an independent existence apart from the resource that contains them - they cannot be identified independently, and nor can they have their own independent transaction scope.",
+            "min" : 0,
+            "max" : "*",
+            "base" : {
+              "path" : "DomainResource.contained",
+              "min" : 0,
+              "max" : "*"
+            },
+            "type" : [{
+              "code" : "Resource"
+            }]
+          },
+          {
+            "id" : "DicomInstance.extension",
+            "path" : "DicomInstance.extension",
+            "short" : "Additional content defined by implementations",
+            "definition" : "May be used to represent additional information that is not part of the basic definition of the resource. To make the use of extensions safe and manageable, there is a strict set of governance  applied to the definition and use of extensions. Though any implementer can define an extension, there is a set of requirements that SHALL be met as part of the definition of the extension.",
+            "min" : 0,
+            "max" : "*",
+            "base" : {
+              "path" : "DomainResource.extension",
+              "min" : 0,
+              "max" : "*"
+            },
+            "type" : [{
+              "code" : "Extension"
+            }]
+          },
+          {
+            "id" : "DicomInstance.modifierExtension",
+            "path" : "DicomInstance.modifierExtension",
+            "short" : "Extensions that cannot be ignored",
+            "definition" : "May be used to represent additional information that is not part of the basic definition of the resource and that modifies the understanding of the element that contains it and/or the understanding of the containing element's descendants. Usually modifier elements provide negation or qualification. To make the use of extensions safe and manageable, there is a strict set of governance applied to the definition and use of extensions. Though any implementer is allowed to define an extension, there is a set of requirements that SHALL be met as part of the definition of the extension. Applications processing a resource are required to check for modifier extensions.\n\nModifier extensions SHALL NOT change the meaning of any elements on Resource or DomainResource (including cannot change the meaning of modifierExtension itself).",
+            "min" : 0,
+            "max" : "*",
+            "base" : {
+              "path" : "DomainResource.modifierExtension",
+              "min" : 0,
+              "max" : "*"
+            },
+            "type" : [{
+              "code" : "Extension"
+            }]
+          },
+          {
+            "id" : "DicomInstance.study",
+            "path" : "DicomInstance.study",
+            "definition" : "The study that this DICOM instance belongs to.",
+            "min" : 1,
+            "max" : "1",
+            "type" : [{
+              "code" : "Reference",
+              "targetProfile" : ["https://medplum.com/fhir/StructureDefinition/DicomStudy"]
+            }],
+            "base" : {
+              "path" : "DicomInstance.study",
+              "min" : 1,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "DicomInstance.series",
+            "path" : "DicomInstance.series",
+            "definition" : "The series that this DICOM instance belongs to.",
+            "min" : 1,
+            "max" : "1",
+            "type" : [{
+              "code" : "Reference",
+              "targetProfile" : ["https://medplum.com/fhir/StructureDefinition/DicomSeries"]
+            }],
+            "base" : {
+              "path" : "DicomInstance.series",
+              "min" : 1,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "DicomInstance.sopClassUid",
+            "path" : "DicomInstance.sopClassUid",
+            "short" : "SOP Class UID",
+            "definition" : "The SOP Class UID of the DICOM instance.",
+            "min" : 1,
+            "max" : "1",
+            "type" : [{
+              "code" : "id"
+            }],
+            "base" : {
+              "path" : "DicomInstance.sopClassUid",
+              "min" : 1,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "DicomInstance.sopInstanceUid",
+            "path" : "DicomInstance.sopInstanceUid",
+            "short" : "SOP Instance UID",
+            "definition" : "The SOP Instance UID of the DICOM instance.",
+            "min" : 1,
+            "max" : "1",
+            "type" : [{
+              "code" : "id"
+            }],
+            "base" : {
+              "path" : "DicomInstance.sopInstanceUid",
+              "min" : 1,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "DicomInstance.instanceAvailability",
+            "path" : "DicomInstance.instanceAvailability",
+            "short" : "Instance Availability",
+            "definition" : "The availability of the DICOM instance.",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "code"
+            }],
+            "base" : {
+              "path" : "DicomInstance.instanceAvailability",
+              "min" : 0,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "DicomInstance.timezoneOffsetFromUtc",
+            "path" : "DicomInstance.timezoneOffsetFromUtc",
+            "short" : "Timezone Offset From UTC",
+            "definition" : "The timezone offset from UTC for the study (e.g., -0700).",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "string"
+            }],
+            "base" : {
+              "path" : "DicomInstance.timezoneOffsetFromUtc",
+              "min" : 0,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "DicomInstance.instanceNumber",
+            "path" : "DicomInstance.instanceNumber",
+            "short" : "Instance Number",
+            "definition" : "The number of the instance in the study.",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "string"
+            }],
+            "base" : {
+              "path" : "DicomInstance.instanceNumber",
+              "min" : 0,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "DicomInstance.rows",
+            "path" : "DicomInstance.rows",
+            "short" : "Rows",
+            "definition" : "The number of rows in the image.",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "unsignedInt"
+            }],
+            "base" : {
+              "path" : "DicomInstance.rows",
+              "min" : 0,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "DicomInstance.columns",
+            "path" : "DicomInstance.columns",
+            "short" : "Columns",
+            "definition" : "The number of columns in the image.",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "unsignedInt"
+            }],
+            "base" : {
+              "path" : "DicomInstance.columns",
+              "min" : 0,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "DicomInstance.bitsAllocated",
+            "path" : "DicomInstance.bitsAllocated",
+            "short" : "Bits Allocated",
+            "definition" : "The number of bits allocated for each pixel.",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "unsignedInt"
+            }],
+            "base" : {
+              "path" : "DicomInstance.bitsAllocated",
+              "min" : 0,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "DicomInstance.numberOfFrames",
+            "path" : "DicomInstance.numberOfFrames",
+            "short" : "Number of Frames",
+            "definition" : "The number of frames in the image.",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "unsignedInt"
+            }],
+            "base" : {
+              "path" : "DicomInstance.numberOfFrames",
+              "min" : 0,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "DicomInstance.metadata",
+            "path" : "DicomInstance.metadata",
+            "definition" : "The DICOM metadata of the instance, typically stored as a JSON string containing the DICOM tags and their values.",
+            "min" : 1,
+            "max" : "1",
+            "type" : [{
+              "code" : "string"
+            }],
+            "base" : {
+              "path" : "DicomInstance.raw",
+              "min" : 1,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "DicomInstance.raw",
+            "path" : "DicomInstance.raw",
+            "definition" : "The raw binary data of the DICOM instance, typically stored as a reference to a Binary resource containing the DICOM file.",
+            "min" : 1,
+            "max" : "1",
+            "type" : [{
+              "code" : "Reference",
+              "targetProfile" : ["http://hl7.org/fhir/StructureDefinition/Binary"]
+            }],
+            "base" : {
+              "path" : "DicomInstance.raw",
+              "min" : 1,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "DicomInstance.pixelData",
+            "path" : "DicomInstance.pixelData",
+            "definition" : "The pixel data of the DICOM instance, typically stored as a reference to a Binary resource containing the pixel data. This is an alternative to rawData for cases where the pixel data is stored separately from the full DICOM file.",
+            "min" : 0,
+            "max" : "*",
+            "type" : [{
+              "code" : "Reference",
+              "targetProfile" : ["http://hl7.org/fhir/StructureDefinition/Binary"]
+            }],
+            "base" : {
+              "path" : "DicomInstance.pixelData",
+              "min" : 0,
+              "max" : "*"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "fullUrl" : "https://medplum.com/fhir/StructureDefinition/Cron",
+    "resource" : {
+      "resourceType" : "StructureDefinition",
+      "id" : "Cron",
+      "name" : "Cron",
+      "url" : "https://medplum.com/fhir/StructureDefinition/Cron",
+      "status" : "active",
+      "kind" : "resource",
+      "abstract" : false,
+      "type" : "Cron",
+      "baseDefinition" : "http://hl7.org/fhir/StructureDefinition/DomainResource",
+      "description" : "A scheduled job that executes a Bot on a recurring schedule.",
+      "snapshot" : {
+        "element" : [
+          {
+            "id" : "Cron",
+            "path" : "Cron",
+            "short" : "A scheduled job that executes a Bot on a recurring schedule.",
+            "definition" : "A scheduled job that executes a Bot on a recurring schedule.",
+            "min" : 0,
+            "max" : "*",
+            "base" : {
+              "path" : "Cron",
+              "min" : 0,
+              "max" : "*"
+            }
+          },
+          {
+            "id" : "Cron.id",
+            "path" : "Cron.id",
+            "short" : "Logical id of this artifact",
+            "definition" : "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never changes.",
+            "min" : 0,
+            "max" : "1",
+            "base" : {
+              "path" : "Resource.id",
+              "min" : 0,
+              "max" : "1"
+            },
+            "type" : [{
+              "code" : "string"
+            }]
+          },
+          {
+            "id" : "Cron.meta",
+            "path" : "Cron.meta",
+            "definition" : "The metadata about the resource. This is content that is maintained by the infrastructure. Changes to the content might not always be associated with version changes to the resource.",
+            "min" : 0,
+            "max" : "1",
+            "base" : {
+              "path" : "Resource.meta",
+              "min" : 0,
+              "max" : "1"
+            },
+            "type" : [{
+              "code" : "Meta"
+            }]
+          },
+          {
+            "id" : "Cron.implicitRules",
+            "path" : "Cron.implicitRules",
+            "definition" : "A reference to a set of rules that were followed when the resource was constructed, and which must be understood when processing the content. Often, this is a reference to an implementation guide that defines the special rules along with other profiles etc.",
+            "min" : 0,
+            "max" : "1",
+            "base" : {
+              "path" : "Resource.implicitRules",
+              "min" : 0,
+              "max" : "1"
+            },
+            "type" : [{
+              "code" : "uri"
+            }]
+          },
+          {
+            "id" : "Cron.language",
+            "path" : "Cron.language",
+            "definition" : "The base language in which the resource is written.",
+            "min" : 0,
+            "max" : "1",
+            "type" : [{
+              "code" : "code"
+            }],
+            "base" : {
+              "path" : "Resource.language",
+              "min" : 0,
+              "max" : "1"
+            }
+          },
+          {
+            "id" : "Cron.text",
+            "path" : "Cron.text",
+            "short" : "Text summary of the resource, for human interpretation",
+            "definition" : "A human-readable narrative that contains a summary of the resource and can be used to represent the content of the resource to a human. The narrative need not encode all the structured data, but is required to contain sufficient detail to make it \"clinically safe\" for a human to just read the narrative. Resource definitions may define what content should be represented in the narrative to ensure clinical safety.",
+            "min" : 0,
+            "max" : "1",
+            "base" : {
+              "path" : "DomainResource.text",
+              "min" : 0,
+              "max" : "1"
+            },
+            "type" : [{
+              "code" : "Narrative"
+            }]
+          },
+          {
+            "id" : "Cron.contained",
+            "path" : "Cron.contained",
+            "short" : "Contained, inline Resources",
+            "definition" : "These resources do not have an independent existence apart from the resource that contains them - they cannot be identified independently, and nor can they have their own independent transaction scope.",
+            "min" : 0,
+            "max" : "*",
+            "base" : {
+              "path" : "DomainResource.contained",
+              "min" : 0,
+              "max" : "*"
+            },
+            "type" : [{
+              "code" : "Resource"
+            }]
+          },
+          {
+            "id" : "Cron.extension",
+            "path" : "Cron.extension",
+            "short" : "Additional content defined by implementations",
+            "definition" : "May be used to represent additional information that is not part of the basic definition of the resource. To make the use of extensions safe and manageable, there is a strict set of governance  applied to the definition and use of extensions. Though any implementer can define an extension, there is a set of requirements that SHALL be met as part of the definition of the extension.",
+            "min" : 0,
+            "max" : "*",
+            "base" : {
+              "path" : "DomainResource.extension",
+              "min" : 0,
+              "max" : "*"
+            },
+            "type" : [{
+              "code" : "Extension"
+            }]
+          },
+          {
+            "id" : "Cron.modifierExtension",
+            "path" : "Cron.modifierExtension",
+            "short" : "Extensions that cannot be ignored",
+            "definition" : "May be used to represent additional information that is not part of the basic definition of the resource and that modifies the understanding of the element that contains it and/or the understanding of the containing element's descendants. Usually modifier elements provide negation or qualification. To make the use of extensions safe and manageable, there is a strict set of governance applied to the definition and use of extensions. Though any implementer is allowed to define an extension, there is a set of requirements that SHALL be met as part of the definition of the extension. Applications processing a resource are required to check for modifier extensions.\n\nModifier extensions SHALL NOT change the meaning of any elements on Resource or DomainResource (including cannot change the meaning of modifierExtension itself).",
+            "min" : 0,
+            "max" : "*",
+            "base" : {
+              "path" : "DomainResource.modifierExtension",
+              "min" : 0,
+              "max" : "*"
+            },
+            "type" : [{
+              "code" : "Extension"
+            }]
+          },
+          {
+            "id" : "Cron.identifier",
+            "path" : "Cron.identifier",
+            "short" : "An identifier for this cron job",
+            "definition" : "An identifier for this cron job.",
+            "min" : 0,
+            "max" : "*",
+            "base" : {
+              "path" : "Cron.identifier",
+              "min" : 0,
+              "max" : "*"
+            },
+            "type" : [{
+              "code" : "Identifier"
+            }]
+          },
+          {
+            "id" : "Cron.active",
+            "path" : "Cron.active",
+            "short" : "Whether the job is registered with the scheduler",
+            "definition" : "Whether the scheduled job runs. Setting this to false unregisters the job while leaving the schedule itself intact, so the job can be turned back on without redefining it.",
+            "min" : 1,
+            "max" : "1",
+            "base" : {
+              "path" : "Cron.active",
+              "min" : 1,
+              "max" : "1"
+            },
+            "type" : [{
+              "code" : "boolean"
+            }]
+          },
+          {
+            "id" : "Cron.onBehalfOf",
+            "path" : "Cron.onBehalfOf",
+            "short" : "The membership on whose behalf the job runs",
+            "definition" : "The project membership whose identity and access policy the scheduled job assumes when it runs.",
+            "min" : 1,
+            "max" : "1",
+            "base" : {
+              "path" : "Cron.onBehalfOf",
+              "min" : 1,
+              "max" : "1"
+            },
+            "type" : [{
+              "code" : "Reference",
+              "targetProfile" : ["https://medplum.com/fhir/StructureDefinition/ProjectMembership"]
+            }],
+            "constraint" : [{
+              "key" : "cron-1",
+              "severity" : "error",
+              "human" : "A cron job resolves its identity by reading onBehalfOf, so a logical reference is not enough.",
+              "expression" : "reference.exists()"
+            }]
+          },
+          {
+            "id" : "Cron.parameter",
+            "path" : "Cron.parameter",
+            "short" : "Input passed to the target",
+            "definition" : "Input passed to the target each time the scheduled job runs, with the same structure as Parameters.parameter. The target is always invoked with the whole Cron resource, so these parameters arrive alongside the schedule that produced them.",
+            "min" : 0,
+            "max" : "*",
+            "base" : {
+              "path" : "Cron.parameter",
+              "min" : 0,
+              "max" : "*"
+            },
+            "type" : [{
+              "code" : "BackboneElement"
+            }],
+            "constraint" : [{
+              "key" : "cron-3",
+              "severity" : "error",
+              "human" : "A parameter must have one and only one of (value, resource)",
+              "expression" : "value.exists() xor resource.exists()"
+            }]
+          },
+          {
+            "id" : "Cron.parameter.name",
+            "path" : "Cron.parameter.name",
+            "short" : "Name from the definition",
+            "definition" : "The name of the parameter (reference to the operation definition).",
+            "min" : 1,
+            "max" : "1",
+            "base" : {
+              "path" : "Cron.parameter.name",
+              "min" : 1,
+              "max" : "1"
+            },
+            "type" : [{
+              "code" : "string"
+            }]
+          },
+          {
+            "id" : "Cron.parameter.value[x]",
+            "path" : "Cron.parameter.value[x]",
+            "short" : "If parameter is a data type",
+            "definition" : "If the parameter is a data type.",
+            "min" : 0,
+            "max" : "1",
+            "base" : {
+              "path" : "Cron.parameter.value[x]",
+              "min" : 0,
+              "max" : "1"
+            },
+            "type" : [
+              {
+                "code" : "boolean"
+              },
+              {
+                "code" : "dateTime"
+              },
+              {
+                "code" : "decimal"
+              },
+              {
+                "code" : "integer"
+              },
+              {
+                "code" : "string"
+              },
+              {
+                "code" : "Reference"
+              }
+            ]
+          },
+          {
+            "id" : "Cron.parameter.resource",
+            "path" : "Cron.parameter.resource",
+            "short" : "If parameter is a whole resource",
+            "definition" : "If the parameter is a whole resource.",
+            "comment" : "When resolving references in resources, the operation definition may specify how references may be resolved between parameters. If a reference cannot be resolved between the parameters, the application should fall back to it's general resource resolution methods.",
+            "min" : 0,
+            "max" : "1",
+            "base" : {
+              "path" : "Cron.parameter.resource",
+              "min" : 0,
+              "max" : "1"
+            },
+            "type" : [{
+              "code" : "Resource"
+            }]
+          },
+          {
+            "id" : "Cron.cronString",
+            "path" : "Cron.cronString",
+            "short" : "The schedule on which the job runs",
+            "definition" : "A schedule for the job to be executed, as a five-field cron expression. Jobs run at most once a minute, so a seconds field is not supported. An expression that is not a valid cron expression is rejected on write.",
+            "min" : 1,
+            "max" : "1",
+            "base" : {
+              "path" : "Cron.cronString",
+              "min" : 1,
+              "max" : "1"
+            },
+            "type" : [{
+              "code" : "string"
+            }],
+            "constraint" : [{
+              "key" : "cron-4",
+              "severity" : "error",
+              "human" : "cronString must be a valid five-field cron expression; seconds are not supported",
+              "expression" : "isValidCron()"
+            }]
+          },
+          {
+            "id" : "Cron.endTime",
+            "path" : "Cron.endTime",
+            "short" : "The point after which the job stops running",
+            "definition" : "The point in time after which the job no longer runs. A job whose end time has already passed is never scheduled, and a running one is removed once the time passes. When absent, the job runs until it is disabled or deleted.",
+            "min" : 0,
+            "max" : "1",
+            "base" : {
+              "path" : "Cron.endTime",
+              "min" : 0,
+              "max" : "1"
+            },
+            "type" : [{
+              "code" : "dateTime"
+            }]
+          },
+          {
+            "id" : "Cron.targetReference",
+            "path" : "Cron.targetReference",
+            "short" : "The target invoked by the scheduled job",
+            "definition" : "The target invoked each time the scheduled job runs.",
+            "min" : 1,
+            "max" : "1",
+            "base" : {
+              "path" : "Cron.targetReference",
+              "min" : 1,
+              "max" : "1"
+            },
+            "type" : [{
+              "code" : "Reference",
+              "targetProfile" : ["https://medplum.com/fhir/StructureDefinition/Bot"]
+            }],
+            "constraint" : [{
+              "key" : "cron-2",
+              "severity" : "error",
+              "human" : "A cron job resolves its target by reading targetReference, so a logical reference is not enough.",
+              "expression" : "reference.exists()"
+            }]
+          }
+        ]
       }
     }
   }]

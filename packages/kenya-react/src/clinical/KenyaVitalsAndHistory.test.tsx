@@ -6,6 +6,7 @@ import { MockClient } from '@medplum/mock';
 import { act, fireEvent, renderWithMedplum, screen, waitFor } from '../test-utils/render';
 import { KenyaFamilyHistory } from './KenyaFamilyHistory';
 import { KenyaVitalSignsForm } from './KenyaVitalSigns';
+import { vi } from 'vitest';
 
 async function visit(medplum: MockClient): Promise<Encounter> {
   const patient = await medplum.createResource<Patient>({
@@ -25,7 +26,7 @@ describe('KenyaVitalSignsForm', () => {
   test('saves readings as Observations with a calculated BMI', async () => {
     const medplum = new MockClient();
     const encounter = await visit(medplum);
-    const onSaved = jest.fn();
+    const onSaved = vi.fn();
     await act(async () => {
       renderWithMedplum(medplum, <KenyaVitalSignsForm encounter={encounter} onSaved={onSaved} />);
     });
@@ -50,7 +51,7 @@ describe('KenyaFamilyHistory', () => {
     const medplum = new MockClient();
     const encounter = await visit(medplum);
     const realGet = medplum.get.bind(medplum);
-    jest.spyOn(medplum, 'get').mockImplementation(((url: string | URL, options?: RequestInit) =>
+    vi.spyOn(medplum, 'get').mockImplementation(((url: string | URL, options?: RequestInit) =>
       url.toString().includes('$knhts-search')
         ? Promise.resolve({
             resourceType: 'ValueSet',

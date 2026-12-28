@@ -7,7 +7,7 @@ import { PatientSummary, ResourceTimeline, useMedplum, useResource } from '@medp
 import type { JSX } from 'react';
 import { useEffect, useState } from 'react';
 import { showErrorNotification } from '../../utils/notifications';
-import { DoseSpotPharmacyDialog } from '../pharmacy/DoseSpotPharmacyDialog';
+import { getDoseSpotSections } from '../pharmacy/pharmacySections';
 import classes from './TaskBoard.module.css';
 import { TaskInputNote } from './TaskInputNote';
 import { TaskProperties } from './TaskProperties';
@@ -123,7 +123,7 @@ export function TaskDetailPanel(props: TaskDetailPanelProps): JSX.Element | null
             )}
             {activeTab === 'patient-summary' && selectedPatient?.resourceType === 'Patient' && (
               <ScrollArea h="calc(100vh - 120px)">
-                <PatientSummary patient={selectedPatient} pharmacyDialogComponent={DoseSpotPharmacyDialog} />
+                <PatientSummary patient={selectedPatient} sections={getDoseSpotSections()} />
               </ScrollArea>
             )}
           </Box>

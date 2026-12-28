@@ -1,16 +1,20 @@
 // SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
 // SPDX-License-Identifier: Apache-2.0
-import type { Filter, ProfileResource, SearchRequest, WithId } from '@medplum/core';
+import type { Filter, JWTPayload, Operation, ProfileResource, SearchRequest, WithId } from '@medplum/core';
 import {
   badRequest,
   ContentType,
   createReference,
   DEFAULT_MAX_SEARCH_COUNT,
+  escapeSearchValue,
   forbidden,
   getDateProperty,
   getReferenceString,
+  getStatus,
   isJwt,
   isString,
+  isUUID,
+  notFound,
   OperationOutcomeError,
   Operator,
   parseJWTPayload,
@@ -21,6 +25,7 @@ import {
 } from '@medplum/core';
 import type {
   AccessPolicy,
+  Bot,
   ClientApplication,
   IdentityProvider,
   Login,
@@ -33,21 +38,24 @@ import type {
 } from '@medplum/fhirtypes';
 import bcrypt from 'bcrypt';
 import type { Request } from 'express';
-import type { JWTPayload, VerifyOptions } from 'jose';
-import { jwtVerify } from 'jose';
-import fetch from 'node-fetch';
+import type { VerifyOptions } from 'jose';
+import { createRemoteJWKSet, customFetch, jwtVerify } from 'jose';
 import assert from 'node:assert/strict';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
-import { authenticator } from 'otplib';
 import { getUserConfiguration } from '../auth/me';
+import { hasExternalAuth } from '../auth/method';
+import { assertMfaLoginActive, reserveMfaAttempt, tryReleaseMfaAttempt, verifyTotpToken } from '../auth/mfalimit';
+import { enrollTotp, getEnrolledMfaMethods } from '../auth/utils';
 import { getConfig } from '../config/loader';
-import type { MedplumExternalAuthConfig } from '../config/types';
+import { MFA_LOGIN_ATTEMPT_LIMIT } from '../constants';
 import { getAccessPolicyForLogin, getRepoForLogin } from '../fhir/accesspolicy';
+import { getInactiveReason, membershipProfileTypes, readMembershipReference } from '../fhir/projectmembership';
 import type { SystemRepository } from '../fhir/repo';
-import { getGlobalSystemRepo, getProjectSystemRepo } from '../fhir/repo';
+import { getGlobalSystemRepo, getProjectSystemRepo, getShardSystemRepo } from '../fhir/repo';
+import { TODO_SHARD_ID } from '../fhir/sharding';
 import type { SmartScope } from '../fhir/smart';
-import { parseSmartScopes } from '../fhir/smart';
+import { parseSmartScopes, parseSmartScopeString } from '../fhir/smart';
 import { getLogger } from '../logger';
 import { getCacheRedis } from '../redis';
 import {
@@ -57,17 +65,28 @@ import {
   LoginEvent,
   UserAuthenticationEvent,
 } from '../util/auditevent';
-import { getStandardClientById } from './clients';
+import { isNotFoundOrGone, readIfPresent } from '../util/not-found';
+import {
+  getNormalizedPath,
+  getProjectIdFromUrl,
+  getProjectScopedUrl,
+  matchesIpAccessRule,
+  safeFetch,
+} from '../util/url';
+import { getClientRedirectUri, getStandardClientById } from './clients';
 import type { MedplumAccessTokenClaims } from './keys';
 import { generateAccessToken, generateIdToken, generateRefreshToken, generateSecret, verifyJwt } from './keys';
-import type { AuthState } from './middleware';
+import type { AuthenticationResult, AuthState } from './middleware';
+import { isExtendedMode } from './middleware';
+
+const INVALID_CREDENTIALS_MESSAGE = 'Email or password is invalid';
 
 export type CodeChallengeMethod = 'plain' | 'S256';
 
 export interface LoginRequest {
   readonly email?: string;
   readonly externalId?: string;
-  readonly authMethod: 'password' | 'google' | 'external' | 'exchange';
+  readonly authMethod: Login['authMethod'];
   readonly password?: string;
   readonly scope: string;
   readonly nonce: string;
@@ -78,6 +97,7 @@ export interface LoginRequest {
   readonly launchId?: string;
   readonly codeChallenge?: string;
   readonly codeChallengeMethod?: CodeChallengeMethod;
+  readonly redirectUri?: string;
   readonly googleCredentials?: GoogleCredentialClaims;
   readonly remoteAddress?: string;
   readonly userAgent?: string;
@@ -85,7 +105,7 @@ export interface LoginRequest {
   readonly origin?: string;
   readonly pictureUrl?: string;
   readonly forceUseFirstMembership?: boolean;
-  /** @deprecated Use scope of "offline" or "offline_access" instead. */
+  /** @deprecated Use "offline_access" scope instead. */
   readonly remember?: boolean;
 }
 
@@ -139,7 +159,15 @@ export async function getClientApplication(clientId: string): Promise<ClientAppl
     return standardClient;
   }
   const systemRepo = getGlobalSystemRepo();
-  return systemRepo.readResource<ClientApplication>('ClientApplication', clientId);
+  try {
+    return await systemRepo.readResource<ClientApplication>('ClientApplication', clientId);
+  } catch (err) {
+    // A deleted client answers like a missing one
+    if (isNotFoundOrGone(err)) {
+      throw new OperationOutcomeError(notFound);
+    }
+    throw err;
+  }
 }
 
 export async function tryLogin(request: LoginRequest): Promise<WithId<Login>> {
@@ -153,36 +181,45 @@ export async function tryLogin(request: LoginRequest): Promise<WithId<Login>> {
         throw new OperationOutcomeError(badRequest('Invalid origin'));
       }
     }
+    if (request.redirectUri && !getClientRedirectUri(client, request.redirectUri)) {
+      throw new OperationOutcomeError(badRequest('Invalid redirect URI'));
+    }
   }
 
   validatePkce(request, client);
 
   const systemRepo = getGlobalSystemRepo();
-  let launch: SmartAppLaunch | undefined;
-  if (request.launchId) {
-    launch = await systemRepo.readResource<SmartAppLaunch>('SmartAppLaunch', request.launchId);
+
+  // Domain-level identity providers apply to every sign-in from the domain, not only clients that call /auth/method.
+  // Checked before the user lookup and password check, so the response reveals neither.
+  if (request.password && request.email && (await hasExternalAuth(request.email))) {
+    throw new OperationOutcomeError(
+      badRequest('Cannot sign in with password for external auth. Use your identity provider.')
+    );
   }
 
-  let user: User | undefined = undefined;
-  if (request.externalId) {
-    user = await getUserByExternalId(systemRepo, request.externalId, request.projectId as string);
-  } else if (request.email) {
-    user = await getUserByEmail(request.email, request.projectId);
-  }
+  const user = await findLoginUser(systemRepo, request);
 
   if (!user) {
     getLogger().warn('tryLogin User not found', { ...request, password: undefined, codeChallenge: undefined });
+    if (request.password) {
+      // Spend the same bcrypt time as a real check, so the response does not reveal whether the email exists
+      await verifyPassword(request.password, undefined);
+      throw new OperationOutcomeError(badRequest(INVALID_CREDENTIALS_MESSAGE));
+    }
     throw new OperationOutcomeError(badRequest('User not found'));
   }
 
   await authenticate(request, user);
 
-  const refreshSecret = includeRefreshToken(request) ? generateSecret(32) : undefined;
+  const refreshSecret = includeRefreshToken(request, client) ? generateSecret(32) : undefined;
 
   const login = await systemRepo.createResource<Login>({
     resourceType: 'Login',
     client: client && createReference(client),
-    launch: launch && createReference(launch),
+    // Only stored here, so nothing before the credentials check reveals whether the launch exists;
+    // `setLoginMembership` validates it.
+    launch: request.launchId ? { reference: 'SmartAppLaunch/' + request.launchId } : undefined,
     project: request.projectId ? { reference: 'Project/' + request.projectId } : undefined,
     profileType: request.resourceType,
     user: createReference(user),
@@ -200,6 +237,23 @@ export async function tryLogin(request: LoginRequest): Promise<WithId<Login>> {
     pictureUrl: request.pictureUrl,
   });
 
+  if (request.password) {
+    // The password was checked against `user` as read above. A password change commits the new hash
+    // and then revokes the logins it finds (see setPassword). This re-read must come after the login
+    // is stored, so that either the change is visible here or this login is visible to its
+    // revocation; checked before, a change committing in between would be seen by neither.
+    // Until it is revoked below, the login is unusable: its code, cookie and refresh secret are only
+    // returned on success. Searched rather than read, so it comes from the database, not the cache.
+    const current = await systemRepo.searchOne<User>({
+      resourceType: 'User',
+      filters: [{ code: '_id', operator: Operator.EQUALS, value: user.id }],
+    });
+    if (current?.passwordHash !== user.passwordHash) {
+      await systemRepo.patchResource<Login>('Login', login.id, [{ op: 'add', path: '/revoked', value: true }]);
+      throw new OperationOutcomeError(badRequest(INVALID_CREDENTIALS_MESSAGE));
+    }
+  }
+
   // Try to get user memberships
   // If they only have one membership, set it now
   // Otherwise the application will need to prompt the user
@@ -214,13 +268,19 @@ export async function tryLogin(request: LoginRequest): Promise<WithId<Login>> {
   }
 
   if (memberships.length === 1 || request.forceUseFirstMembership) {
-    return setLoginMembership(login, memberships[0].id);
+    return setLoginMembership(login, memberships[0]);
   } else {
     return login;
   }
 }
 
 export function validateLoginRequest(request: LoginRequest): void {
+  if (request.projectId && request.projectId !== 'new' && !isUUID(request.projectId)) {
+    throw new OperationOutcomeError(badRequest('Invalid projectId', 'projectId'));
+  }
+  if (request.launchId && !isUUID(request.launchId)) {
+    throw new OperationOutcomeError(badRequest('Invalid launch', 'launch'));
+  }
   if (request.authMethod === 'external' || request.authMethod === 'exchange') {
     if (!request.externalId && !request.email) {
       throw new OperationOutcomeError(badRequest('Missing email or externalId', 'externalId'));
@@ -262,11 +322,22 @@ export function validatePkce(request: LoginRequest, client: ClientApplication | 
   }
 }
 
+/**
+ * Verifies a password against a bcrypt hash using timing-safe comparison.
+ * @param password - The password provided by the client.
+ * @param passwordHash - The user's bcrypt password hash, if any.
+ * @returns True if the password matches the user's hash.
+ */
+async function verifyPassword(password: string, passwordHash: string | undefined): Promise<boolean> {
+  const hash = passwordHash || bcrypt.genSaltSync(getConfig().bcryptHashSalt) + '.'.repeat(31);
+  const matches = await bcrypt.compare(password, hash);
+  return Boolean(matches && passwordHash?.length);
+}
+
 async function authenticate(request: LoginRequest, user: User): Promise<void> {
-  if (request.password && user.passwordHash) {
-    const bcryptResult = await bcrypt.compare(request.password, user.passwordHash);
-    if (!bcryptResult) {
-      throw new OperationOutcomeError(badRequest('Email or password is invalid'));
+  if (request.password) {
+    if (!(await verifyPassword(request.password, user.passwordHash))) {
+      throw new OperationOutcomeError(badRequest(INVALID_CREDENTIALS_MESSAGE));
     }
     return;
   }
@@ -288,41 +359,79 @@ async function authenticate(request: LoginRequest, user: User): Promise<void> {
  * Verifies the MFA token for a login.
  * Ensures that the login is valid.
  * Ensures that the token is valid.
- * On success, updates the login with the MFA status.
+ * On success, enrolls the user in TOTP if `enrollSecret` is given, then updates the login with the MFA status.
  * On error, throws an error.
  * @param login - The login resource.
  * @param token - The user supplied MFA token.
+ * @param enrollSecret - The authenticator (TOTP) secret offered to this login, when the token confirms an enrollment.
  * @returns The updated login resource.
  */
-export async function verifyMfaToken(login: Login, token: string): Promise<Login> {
-  if (login.revoked) {
-    throw new OperationOutcomeError(badRequest('Login revoked'));
-  }
+export async function verifyMfaToken(login: Login, token: string, enrollSecret?: string): Promise<Login> {
+  assertMfaLoginActive(login);
 
-  if (login.granted) {
-    throw new OperationOutcomeError(badRequest('Login granted'));
-  }
-
-  if (login.mfaVerified) {
-    throw new OperationOutcomeError(badRequest('Login already verified'));
+  // A code that confirms an enrollment must be for the offered secret, not an emailed code
+  const emailMfa = enrollSecret ? undefined : login.emailMfa;
+  if (emailMfa && new Date(emailMfa.expiresAt).getTime() < Date.now()) {
+    throw new OperationOutcomeError(badRequest('MFA code expired'));
   }
 
   const systemRepo = getGlobalSystemRepo();
   const user = await systemRepo.readReference(login.user as Reference<User>);
-  const secret = user.mfaSecret;
-  if (!secret) {
+  if (enrollSecret && user.mfaEnrolled) {
+    throw new OperationOutcomeError(badRequest('Already enrolled'));
+  }
+
+  // The stored authenticator secret is only a factor once TOTP is enrolled
+  const secret = enrollSecret ?? (getEnrolledMfaMethods(user).includes('totp') ? user.mfaSecret : undefined);
+  if (!emailMfa && !secret) {
     throw new OperationOutcomeError(badRequest('User not enrolled in MFA'));
   }
 
-  authenticator.options = { window: getConfig().mfaAuthenticatorWindow ?? 1 };
-  if (!authenticator.verify({ token, secret })) {
+  const loginAttempts = await reserveMfaAttempt(login);
+  let emailCodeVerified = false;
+  let verified = false;
+
+  // Email-based MFA: the token is the 6-digit code that was emailed to the
+  // user. login.emailMfa holds a bcrypt hash of that code and its expiration;
+  // clear it on success.
+
+  if (emailMfa) {
+    emailCodeVerified = await bcrypt.compare(token, emailMfa.codeHash);
+    verified = emailCodeVerified;
+  }
+
+  // TOTP authenticator application
+  if (!verified && secret) {
+    verified = await verifyTotpToken(user.id, secret, token);
+  }
+
+  if (!verified) {
+    if (loginAttempts >= MFA_LOGIN_ATTEMPT_LIMIT) {
+      await systemRepo.patchResource<Login>('Login', login.id as string, [
+        { op: 'add', path: '/revoked', value: true },
+      ]);
+    }
     throw new OperationOutcomeError(badRequest('Invalid MFA token'));
   }
 
-  return systemRepo.updateResource<Login>({
-    ...login,
-    mfaVerified: true,
-  });
+  if (emailCodeVerified && !user.emailVerified) {
+    await systemRepo.patchResource<User>('User', user.id, [{ op: 'add', path: '/emailVerified', value: true }]);
+  }
+
+  if (enrollSecret) {
+    // Enroll before verifying the login, so a login whose enrollment lost a race is not verified
+    await enrollTotp(login, user, enrollSecret);
+  }
+
+  // Patched rather than written from `login`, so that a revocation since it was read is kept
+  const patch: Operation[] = [{ op: 'add', path: '/mfaVerified', value: true }];
+  if (emailCodeVerified) {
+    // The emailed code is single-use
+    patch.push({ op: 'remove', path: '/emailMfa' });
+  }
+  const result = await systemRepo.patchResource<Login>('Login', login.id as string, patch);
+  await tryReleaseMfaAttempt(getLogger(), login);
+  return result;
 }
 
 /**
@@ -348,6 +457,11 @@ export async function getMembershipsForLogin(login: Login): Promise<WithId<Proje
       operator: Operator.EQUALS,
       value: login.user.reference,
     },
+    {
+      code: 'active',
+      operator: Operator.NOT,
+      value: 'false',
+    },
   ];
 
   if (login.project?.reference) {
@@ -370,29 +484,42 @@ export async function getMembershipsForLogin(login: Login): Promise<WithId<Proje
     memberships = memberships.filter((m) => m.profile?.reference?.startsWith(profileType));
   }
 
-  return memberships;
+  const projects = await systemRepo.readReferences<Project>(memberships.map((m) => m.project));
+  const activeMemberships = memberships.filter((_, i) => {
+    const project = projects[i];
+    return project instanceof Error || !getInactiveReason(project);
+  });
+  if (memberships.length > 0 && activeMemberships.length === 0) {
+    throw new OperationOutcomeError(badRequest('Project not active'));
+  }
+  return activeMemberships;
 }
 
 /**
  * Returns the project membership for the client application.
  * @param systemRepo - The system repository.
  * @param client - The client application.
+ * @param projectId - Optional project ID (e.g. from a project-scoped URL); defaults to the client's own project.
  * @returns The project membership for the client application if found; otherwise undefined.
  */
 export function getClientApplicationMembership(
   systemRepo: SystemRepository,
-  client: WithId<ClientApplication>
+  client: WithId<ClientApplication>,
+  projectId?: string
 ): Promise<WithId<ProjectMembership> | undefined> {
-  return systemRepo.searchOne<ProjectMembership>({
-    resourceType: 'ProjectMembership',
-    filters: [
-      {
-        code: 'user',
-        operator: Operator.EQUALS,
-        value: getReferenceString(client),
-      },
-    ],
-  });
+  const filters: Filter[] = [
+    {
+      code: 'user',
+      operator: Operator.EQUALS,
+      value: getReferenceString(client),
+    },
+  ];
+  // Without a project-scoped URL, only the client's own Project can sign it in
+  const membershipProjectId = projectId ?? client.meta?.project;
+  if (membershipProjectId) {
+    filters.push({ code: 'project', operator: Operator.EQUALS, value: 'Project/' + membershipProjectId });
+  }
+  return systemRepo.searchOne<ProjectMembership>({ resourceType: 'ProjectMembership', filters });
 }
 
 /**
@@ -401,10 +528,18 @@ export function getClientApplicationMembership(
  * Most users will only have one membership, so this happens immediately after login.
  * Some users have multiple memberships, so this happens after choosing a profile.
  * @param login - The login before the membership is set.
- * @param membershipId - The membership to set.
+ * @param membership - The membership to set.
  * @returns The updated login.
  */
-export async function setLoginMembership(login: WithId<Login>, membershipId: string): Promise<WithId<Login>> {
+export async function setLoginMembership(
+  login: WithId<Login>,
+  membership: WithId<ProjectMembership>
+): Promise<WithId<Login>> {
+  // Checked first, so a membership of another user answers the same in every login state
+  if (membership.user?.reference !== login.user?.reference) {
+    throw new OperationOutcomeError(badRequest('Profile not found'));
+  }
+
   if (login.revoked) {
     throw new OperationOutcomeError(badRequest('Login revoked'));
   }
@@ -417,25 +552,24 @@ export async function setLoginMembership(login: WithId<Login>, membershipId: str
     throw new OperationOutcomeError(badRequest('Login profile already set'));
   }
 
-  // Find the membership for the user
-  const globalSystemRepo = getGlobalSystemRepo();
-  let membership = undefined;
-  try {
-    membership = await globalSystemRepo.readResource<ProjectMembership>('ProjectMembership', membershipId);
-  } catch {
-    throw new OperationOutcomeError(badRequest('Profile not found'));
-  }
-  if (membership.user?.reference !== login.user?.reference) {
+  // A login that was started for a specific project (i.e., via that project's client or identity provider)
+  // can only be completed with a membership in that project
+  if (
+    login.project?.reference &&
+    login.project.reference !== 'Project/new' &&
+    membership.project?.reference !== login.project.reference
+  ) {
     throw new OperationOutcomeError(badRequest('Invalid profile'));
   }
 
-  if (membership.active === false) {
-    throw new OperationOutcomeError(badRequest('Profile not active'));
-  }
-
   // Get the project
+  const globalSystemRepo = getGlobalSystemRepo();
   const project = await globalSystemRepo.readReference<Project>(membership.project);
-  const projectSystemRepo = getProjectSystemRepo(project);
+  const inactiveReason = getInactiveReason(project, membership);
+  if (inactiveReason) {
+    throw new OperationOutcomeError(badRequest(inactiveReason));
+  }
+  const projectSystemRepo = await getProjectSystemRepo(project);
 
   // Make sure the membership satisfies the project requirements
   if (project.features?.includes('google-auth-required') && login.authMethod !== 'google') {
@@ -449,8 +583,13 @@ export async function setLoginMembership(login: WithId<Login>, membershipId: str
     project.setting?.find((s) => s.name === 'googleAuthProfilePictures' && s.valueBoolean)
   ) {
     try {
-      const [resourceType, id] = parseReference(membership.profile);
-      await projectSystemRepo.patchResource(resourceType, id, [
+      const profile = await readMembershipReference(
+        projectSystemRepo,
+        membership.project,
+        membership.profile,
+        membershipProfileTypes
+      );
+      await projectSystemRepo.patchResource(profile.resourceType, profile.id, [
         { op: 'test', path: '/photo', value: undefined },
         { op: 'add', path: '/photo', value: [{ url: login.pictureUrl, contentType: 'image/jpeg' }] },
       ]);
@@ -459,22 +598,26 @@ export async function setLoginMembership(login: WithId<Login>, membershipId: str
     }
   }
 
+  // Check IP Access Rules
   // TODO: Do we really need to check IP access rules inside this method?
   // Or could this be done closer to call site?
   // This method is used internally in a bunch of places that do not need to check IP access rules
-
   const userConfig = await getUserConfiguration(projectSystemRepo, project, membership);
-
-  // Get the access policy
-  const accessPolicy = await getAccessPolicyForLogin({ project, login, membership, userConfig });
-
-  // Check IP Access Rules
+  // Include the SMART App Launch context, which patient scopes in the login require to build a policy
+  const launchReference = login.launch;
+  const smartAppLaunch = launchReference
+    ? await readIfPresent(() => projectSystemRepo.readReference<SmartAppLaunch>(launchReference))
+    : undefined;
+  if (launchReference && (!smartAppLaunch || !isValidLaunchForMembership(smartAppLaunch, membership))) {
+    throw new OperationOutcomeError(badRequest('Invalid launch'));
+  }
+  const accessPolicy = await getAccessPolicyForLogin({ project, login, membership, userConfig, smartAppLaunch });
   await checkIpAccessRules(login, accessPolicy);
 
   const auditEvent = createAuditEvent(
     UserAuthenticationEvent,
     LoginEvent,
-    project.id,
+    project,
     membership.profile,
     login.remoteAddress,
     AuditEventOutcome.Success
@@ -484,6 +627,7 @@ export async function setLoginMembership(login: WithId<Login>, membershipId: str
   // Everything checks out, update the login
   const updatedLogin: Login = {
     ...login,
+    project: createReference(project),
     membership: createReference(membership),
   };
 
@@ -492,7 +636,34 @@ export async function setLoginMembership(login: WithId<Login>, membershipId: str
     updatedLogin.refreshSecret = undefined;
   }
 
-  return globalSystemRepo.updateResource<Login>(updatedLogin);
+  try {
+    // `ifMatch` makes this a compare-and-swap: all of the checks above were made on `login`,
+    // so of several concurrent requests for the same login, exactly one gets to set the membership
+    return await globalSystemRepo.updateResource(updatedLogin, { ifMatch: login.meta?.versionId });
+  } catch (err) {
+    if (err instanceof OperationOutcomeError && getStatus(err.outcome) === 412) {
+      throw new OperationOutcomeError(badRequest('Login profile already set'));
+    }
+    throw err;
+  }
+}
+
+/**
+ * Returns true if a SMART App Launch context can be used to sign in with a project membership.
+ * The launch must be in the membership's project, and either started by the membership's profile
+ * (directly or on behalf of) or for the membership's profile as the patient.
+ * @param launch - The SMART App Launch context.
+ * @param membership - The project membership of the user that is signing in.
+ * @returns True if the launch can be used with the membership; false otherwise.
+ */
+export function isValidLaunchForMembership(launch: SmartAppLaunch, membership: ProjectMembership): boolean {
+  const profile = membership.profile?.reference;
+  const launchedBy = (launch.meta?.onBehalfOf ?? launch.meta?.author)?.reference;
+  return (
+    !!profile &&
+    launch.meta?.project === resolveId(membership.project) &&
+    (launchedBy === profile || launch.patient?.reference === profile)
+  );
 }
 
 /**
@@ -519,32 +690,91 @@ export async function checkIpAccessRules(login: Login, accessPolicy: AccessPolic
   }
 }
 
-/**
- * Returns true if the remote address matches the rule value.
- * @param remoteAddress - The login remote address.
- * @param ruleValue - The IP Access Rule value.
- * @returns True if the remote address matches the rule value; otherwise false.
- */
-function matchesIpAccessRule(remoteAddress: string, ruleValue: string): boolean {
-  return ruleValue === '*' || ruleValue === remoteAddress || remoteAddress.startsWith(ruleValue);
-}
-
-function matchesScope(existing: SmartScope, candidate: SmartScope): boolean {
-  // Ensure types match
-  if (candidate.permissionType !== existing.permissionType || candidate.resourceType !== existing.resourceType) {
+function matchesScope(existing: SmartScope, candidate: SmartScope, hasPatientContext = false): boolean {
+  if (!matchesPermissionType(existing.permissionType, candidate.permissionType, hasPatientContext)) {
     return false;
   }
-  // Scopes granted must be a subset
+  // An existing wildcard resource type covers any resource type
+  if (existing.resourceType !== '*' && candidate.resourceType !== existing.resourceType) {
+    return false;
+  }
+  // Scopes granted must be a non-empty subset; an empty permission is not narrower than any other
   if (
+    !candidate.scope ||
     candidate.scope.length > existing.scope.length ||
     candidate.scope.split('').some((s) => !existing.scope.includes(s))
   ) {
     return false;
   }
-  if (existing.criteria && candidate.criteria !== existing.criteria) {
+  if (
+    existing.params &&
+    (existing.params.length !== candidate.params?.length ||
+      existing.params.some(([key, value], i) => candidate.params?.[i][0] !== key || candidate.params[i][1] !== value))
+  ) {
     return false;
   }
   return true;
+}
+
+/**
+ * Returns true if the candidate permission type is the same as or narrower than the existing one.
+ * `system/` narrows to `user/`, and either narrows to `patient/` when there is a patient context to scope it to.
+ * @param existing - The permission type already granted.
+ * @param candidate - The permission type being requested.
+ * @param hasPatientContext - True if a patient context is available to scope `patient/` access.
+ * @returns True if the candidate permission type is covered by the existing one.
+ */
+function matchesPermissionType(
+  existing: SmartScope['permissionType'],
+  candidate: SmartScope['permissionType'],
+  hasPatientContext: boolean
+): boolean {
+  if (candidate === existing) {
+    return true;
+  }
+  if (candidate === 'user') {
+    return existing === 'system';
+  }
+  return candidate === 'patient' && hasPatientContext;
+}
+
+/**
+ * Returns true if the requested scope grants no more SMART resource access than the existing scope.
+ * A scope without SMART scopes is unrestricted, so a restricted existing scope requires at least one requested SMART scope.
+ * @param existingScope - The scope already granted.
+ * @param requestedScope - The scope being requested.
+ * @param hasPatientContext - True if the requested scope will have a patient context, allowing `patient/` scopes.
+ * @returns True if every requested SMART scope is covered by an existing SMART scope.
+ */
+export function isSmartScopeSubset(
+  existingScope: string | undefined,
+  requestedScope: string,
+  hasPatientContext = false
+): boolean {
+  const existingScopes = parseSmartScopes(existingScope);
+  if (existingScopes.length === 0) {
+    return true;
+  }
+  const requestedScopes = parseSmartScopes(requestedScope);
+  return (
+    requestedScopes.length > 0 &&
+    requestedScopes.every((candidate) =>
+      existingScopes.some((existing) => matchesScope(existing, candidate, hasPatientContext))
+    )
+  );
+}
+
+/**
+ * Returns true if every non-SMART term in the requested scope, other than `openid`, is in the existing scope.
+ * @param existingScope - The scope already granted.
+ * @param requestedScope - The scope being requested.
+ * @returns True if the requested scope adds no non-SMART terms.
+ */
+export function isNonSmartScopeSubset(existingScope: string | undefined, requestedScope: string): boolean {
+  const existingTerms = existingScope?.split(' ') ?? [];
+  return requestedScope
+    .split(' ')
+    .every((term) => !term || term === 'openid' || parseSmartScopeString(term) || existingTerms.includes(term));
 }
 
 /**
@@ -562,9 +792,21 @@ export async function setLoginScope(systemRepo: SystemRepository, login: Login, 
   if (login.granted) {
     throw new OperationOutcomeError(badRequest('Login granted'));
   }
+  if (!login.membership) {
+    throw new OperationOutcomeError(badRequest('Login profile not set'));
+  }
 
   const existingScopes = parseSmartScopes(login.scope);
   const submittedScopes = parseSmartScopes(scope);
+
+  // A scope without SMART scopes is unrestricted, so a restricted login cannot drop all of them
+  if (existingScopes.length > 0 && submittedScopes.length === 0) {
+    throw new OperationOutcomeError(badRequest('Invalid scope'));
+  }
+
+  if (!isNonSmartScopeSubset(login.scope, scope)) {
+    throw new OperationOutcomeError(badRequest('Invalid scope'));
+  }
 
   // If user requests any scope that is not in existing scope, then reject
   for (const candidate of submittedScopes) {
@@ -573,17 +815,18 @@ export async function setLoginScope(systemRepo: SystemRepository, login: Login, 
     }
   }
 
-  // Otherwise update scope
-  return systemRepo.updateResource<Login>({ ...login, scope });
+  // Patched rather than written from `login`, so that a revocation since it was read is kept
+  return systemRepo.patchResource<Login>('Login', login.id as string, [{ op: 'add', path: '/scope', value: scope }]);
 }
 
 export async function getAuthTokens(
-  user: WithId<User | ClientApplication>,
+  user: WithId<User | ClientApplication | Bot>,
   login: WithId<Login>,
-  profile: Reference<ProfileResource>,
+  profile: ProjectMembership['profile'],
   options?: {
     accessLifetime?: string;
     refreshLifetime?: string;
+    issuer?: string;
   }
 ): Promise<TokenResult> {
   assert.equal(getReferenceString(user), login.user?.reference);
@@ -602,16 +845,19 @@ export async function getAuthTokens(
     });
   }
 
-  const idToken = await generateIdToken({
-    client_id: clientId,
-    login_id: login.id,
-    fhirUser: profile.reference,
-    email: login.scope?.includes('email') && user.resourceType === 'User' ? user.email : undefined,
-    aud: clientId,
-    sub: user.id,
-    nonce: login.nonce as string,
-    auth_time: (getDateProperty(login.authTime) as Date).getTime() / 1000,
-  });
+  const idToken = await generateIdToken(
+    {
+      client_id: clientId,
+      login_id: login.id,
+      fhirUser: profile.reference,
+      email: login.scope?.includes('email') && user.resourceType === 'User' ? user.email : undefined,
+      aud: clientId,
+      sub: user.id,
+      nonce: login.nonce as string,
+      auth_time: (getDateProperty(login.authTime) as Date).getTime() / 1000,
+    },
+    options?.issuer
+  );
 
   const accessToken = await generateAccessToken(
     {
@@ -623,7 +869,7 @@ export async function getAuthTokens(
       profile: profile.reference as string,
       email: login.scope?.includes('email') && user.resourceType === 'User' ? user.email : undefined,
     },
-    { lifetime: options?.accessLifetime }
+    { lifetime: options?.accessLifetime, issuer: options?.issuer }
   );
 
   const refreshToken = login.refreshSecret
@@ -633,7 +879,8 @@ export async function getAuthTokens(
           login_id: login.id,
           refresh_secret: login.refreshSecret,
         },
-        options?.refreshLifetime
+        options?.refreshLifetime,
+        options?.issuer
       )
     : undefined;
 
@@ -644,38 +891,33 @@ export async function getAuthTokens(
   };
 }
 
-/**
- * Signs a user out everywhere, for example because their password changed.
- * @param systemRepo - The system repository.
- * @param user - The user.
- * @param exceptLoginId - Optional ID of a login to keep, such as the one the user is working in.
- */
-export async function revokeUserLogins(
-  systemRepo: SystemRepository,
-  user: WithId<User>,
-  exceptLoginId?: string
-): Promise<void> {
-  // Sorting by _lastUpdated uses a cursor, so logins that move to the end when revoked do not make it skip others
-  await systemRepo.processAllResources<Login>(
-    {
-      resourceType: 'Login',
-      filters: [{ code: 'user', operator: Operator.EQUALS, value: getReferenceString(user) }],
-      sortRules: [{ code: '_lastUpdated' }],
-      count: DEFAULT_MAX_SEARCH_COUNT,
-    },
-    async (login) => {
-      if (!login.revoked && login.id !== exceptLoginId) {
-        await systemRepo.patchResource<Login>('Login', login.id, [{ op: 'add', path: '/revoked', value: true }]);
-      }
-    }
-  );
-}
-
 export async function revokeLogin(systemRepo: SystemRepository, login: Login): Promise<void> {
   await systemRepo.updateResource<Login>({
     ...login,
     revoked: true,
   });
+}
+
+/**
+ * Finds the User a sign-in names: by external ID within the project, or else by email.
+ * @param systemRepo - The system repository.
+ * @param request - The identity and project of the sign-in.
+ * @param request.email - The email address.
+ * @param request.externalId - The external ID.
+ * @param request.projectId - The project ID.
+ * @returns The user if found; otherwise, undefined.
+ */
+export async function findLoginUser(
+  systemRepo: SystemRepository,
+  request: { email?: string; externalId?: string; projectId?: string }
+): Promise<WithId<User> | undefined> {
+  if (request.externalId) {
+    return getUserByExternalId(systemRepo, request.externalId, request.projectId as string);
+  }
+  if (request.email) {
+    return getUserByEmail(request.email, request.projectId);
+  }
+  return undefined;
 }
 
 /**
@@ -690,14 +932,14 @@ export async function getUserByExternalId(
   systemRepo: SystemRepository,
   externalId: string,
   projectId: string
-): Promise<User | undefined> {
+): Promise<WithId<User> | undefined> {
   const membership = await systemRepo.searchOne<ProjectMembership>({
     resourceType: 'ProjectMembership',
     filters: [
       {
         code: 'external-id',
         operator: Operator.EXACT,
-        value: externalId,
+        value: escapeSearchValue(externalId),
       },
       {
         code: 'project',
@@ -717,7 +959,7 @@ export async function getUserByExternalId(
       {
         code: 'external-id',
         operator: Operator.EXACT,
-        value: externalId,
+        value: escapeSearchValue(externalId),
       },
       {
         code: 'project',
@@ -760,7 +1002,7 @@ export async function getUserByEmailInProject(email: string, projectId: string):
       {
         code: 'email',
         operator: Operator.EXACT,
-        value: email.toLowerCase(),
+        value: escapeSearchValue(email.toLowerCase()),
       },
       {
         code: 'project',
@@ -786,7 +1028,7 @@ export async function getUserByEmailWithoutProject(email: string): Promise<WithI
       {
         code: 'email',
         operator: Operator.EXACT,
-        value: email.toLowerCase(),
+        value: escapeSearchValue(email.toLowerCase()),
       },
       {
         code: 'project',
@@ -824,28 +1066,28 @@ export function timingSafeEqualStr(a: string | undefined, b: string | undefined)
 /**
  * Determines if the login request should include a refresh token.
  * @param request - The login request.
+ * @param client - The client application.
  * @returns True if the login should include a refresh token.
  */
-function includeRefreshToken(request: LoginRequest): boolean {
+function includeRefreshToken(request: LoginRequest, client: ClientApplication | undefined): boolean {
   // Deprecated legacy "remember" flag
   if (request.remember) {
+    getLogger().warn('LoginRequest.remember is deprecated, use "offline_access" instead');
     return true;
   }
 
-  // Check for offline scope
-  // Google calls it "offline": https://developers.google.com/identity/protocols/oauth2/web-server#offline
-  // Auth0 calls it "offline_access": https://auth0.com/docs/secure/tokens/refresh-tokens/get-refresh-tokens
-  // We support both
-  const scopeArray = request.scope.split(' ');
-  return scopeArray.includes('offline') || scopeArray.includes('offline_access');
-}
-
-export function normalizeUserInfoUrl(userInfoUrl: string): string {
-  const url = new URL(userInfoUrl);
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-    throw new Error('Must use http or https protocol');
+  const scopeArray = request.scope?.split(' ');
+  if (scopeArray?.includes('offline')) {
+    // Historically, we supported "offline" as the scope for refresh tokens, but that is not the standard.
+    // Google called it "offline": https://developers.google.com/identity/protocols/oauth2/web-server#offline
+    getLogger().warn('Scope "offline" is deprecated, use "offline_access" instead');
+    return true;
   }
-  return url.toString();
+
+  // There are two ways that a client can indicate that it wants refresh tokens:
+  // 1. Include "offline_access" in the scope of the authorization request
+  // 2. Include "refresh_token" in the grant types of the client application registration
+  return !!(client?.grantType?.includes('refresh_token') || scopeArray?.includes('offline_access'));
 }
 
 /**
@@ -860,32 +1102,21 @@ export async function getExternalUserInfo(
   userInfoUrl: string,
   externalAccessToken: string,
   idp?: IdentityProvider
-): Promise<Record<string, unknown>> {
+): Promise<JWTPayload> {
   const log = getLogger();
 
-  try {
-    userInfoUrl = normalizeUserInfoUrl(userInfoUrl);
-  } catch (err: unknown) {
-    log.warn('Invalid user info URL', { userInfoUrl, clientId: idp?.clientId, err });
-    throw new OperationOutcomeError(badRequest('Invalid user info URL - check your identity provider configuration'));
-  }
+  const request = buildExternalUserInfoRequest(userInfoUrl, externalAccessToken, idp);
 
   let response;
   try {
-    response = await fetch(userInfoUrl, {
-      method: 'GET',
-      headers: {
-        Accept: ContentType.JSON,
-        Authorization: `Bearer ${externalAccessToken}`,
-      },
-    });
+    response = await safeFetch(request.url, request.init);
   } catch (err: any) {
     log.warn('Error while verifying external auth code', err);
     throw new OperationOutcomeError(badRequest('Failed to verify code - check your identity provider configuration'));
   }
 
   if (response.status === 429) {
-    log.warn('Auth rate limit exceeded', { url: userInfoUrl, clientId: idp?.clientId });
+    log.warn('Auth rate limit exceeded', { url: request.url, clientId: idp?.clientId });
     throw new OperationOutcomeError(tooManyRequests);
   }
 
@@ -897,16 +1128,115 @@ export async function getExternalUserInfo(
   const contentType = response.headers.get('content-type');
   try {
     if (contentType?.includes(ContentType.JSON)) {
-      return await response.json();
+      return normalizeExternalUserInfo(await response.json(), idp);
     } else if (contentType?.includes(ContentType.JWT)) {
       return parseJWTPayload(await response.text());
     }
   } catch (err: any) {
-    log.warn('Failed to verify external authorization code', err);
+    if (err instanceof OperationOutcomeError) {
+      throw err;
+    }
+    log.warn('Failed to verify external authorization code', { err, userInfoUrl, contentType });
     throw new OperationOutcomeError(badRequest('Failed to verify code - check your identity provider configuration'));
   }
 
   throw new OperationOutcomeError(badRequest(`Failed to verify code - unsupported content type: ${contentType}`));
+}
+
+function buildExternalUserInfoRequest(
+  userInfoUrl: string,
+  externalAccessToken: string,
+  idp: IdentityProvider | undefined
+): { url: string; init: RequestInit } {
+  if (idp?.userInfoMode === 'gcip') {
+    const apiKey = idp.userInfoApiKey;
+    if (!apiKey) {
+      throw new OperationOutcomeError(
+        badRequest('Missing user info API key - check your identity provider configuration')
+      );
+    }
+
+    const url = new URL(userInfoUrl);
+    url.searchParams.set('key', apiKey);
+
+    return {
+      url: url.toString(),
+      init: {
+        method: 'POST',
+        headers: {
+          Accept: ContentType.JSON,
+          'Accept-Encoding': 'identity',
+          'Content-Type': ContentType.JSON,
+        },
+        body: JSON.stringify({ idToken: externalAccessToken }),
+      },
+    };
+  }
+
+  return {
+    url: userInfoUrl,
+    init: {
+      method: 'GET',
+      headers: {
+        Accept: ContentType.JSON,
+        'Accept-Encoding': 'identity',
+        Authorization: `Bearer ${externalAccessToken}`,
+      },
+    },
+  };
+}
+
+function normalizeExternalUserInfo(body: Record<string, unknown>, idp?: IdentityProvider): Record<string, unknown> {
+  if (idp?.userInfoMode !== 'gcip') {
+    return body;
+  }
+
+  const users = body.users;
+  if (!Array.isArray(users) || users.length === 0 || !users[0] || typeof users[0] !== 'object') {
+    throw new OperationOutcomeError(badRequest('Failed to verify code - invalid user info response'));
+  }
+
+  const user = users[0] as Record<string, unknown>;
+  if (!user.localId) {
+    throw new OperationOutcomeError(badRequest('Failed to verify code - missing localId in user info response'));
+  }
+  return {
+    ...user,
+    sub: user.localId,
+    email_verified: user.emailVerified,
+  };
+}
+
+/**
+ * Returns true if the external identity provider reports the user's email address as unverified.
+ * The `email_verified` claim is optional, so a missing claim is not treated as unverified.
+ * @param userInfo - The user info or ID token claims from the external identity provider.
+ * @returns True if the email address is reported as unverified.
+ */
+export function isExternalEmailUnverified(userInfo: Record<string, unknown>): boolean {
+  // Some identity providers send the claim as a string
+  return userInfo.email_verified === false || userInfo.email_verified === 'false';
+}
+
+/**
+ * Verifies an external token against the identity provider's JWKS, issuer and audience,
+ * or against its user info endpoint when no JWKS URL is configured.
+ * @param idp - The external identity provider.
+ * @param token - The external token.
+ */
+export async function verifyExternalToken(idp: IdentityProvider, token: string): Promise<void> {
+  if (!idp.jwksUrl) {
+    if (!idp.userInfoUrl) {
+      throw new OperationOutcomeError(badRequest('Missing user info URL - check your identity provider configuration'));
+    }
+    await getExternalUserInfo(idp.userInfoUrl, token, idp);
+    return;
+  }
+  if (!idp.issuer) {
+    throw new OperationOutcomeError(badRequest('Missing issuer - check your identity provider configuration'));
+  }
+  const jwks = createRemoteJWKSet(new URL(idp.jwksUrl), { [customFetch]: safeFetch });
+  await jwtVerify(token, jwks, { issuer: idp.issuer, audience: idp.audience });
 }
 
 interface ValidationAssertion {
@@ -963,29 +1293,45 @@ export function isLoginSessionExpired(login: Login): boolean {
  * Handles "on behalf of" requests if the "x-medplum-on-behalf-of" header is present.
  * @param req - The incoming HTTP request.
  * @param accessToken - The access token as provided by the client.
+ * @param options - Optional verification options.
+ * @param options.audience - The expected audience, for tokens issued to a specific endpoint. Defaults to the (project-scoped) issuer.
  * @returns On success, returns the login, membership, and project. On failure, throws an error.
  */
 export async function getLoginForAccessToken(
   req: Request | undefined,
-  accessToken: string
-): Promise<AuthState | undefined> {
+  accessToken: string,
+  options?: { audience?: string }
+): Promise<AuthenticationResult | undefined> {
   const globalSystemRepo = getGlobalSystemRepo();
-  const externalAuthState = await tryExternalAuth(globalSystemRepo, req, accessToken);
-  if (externalAuthState) {
-    return externalAuthState;
-  }
-
   let verifyResult: Awaited<ReturnType<typeof verifyJwt>>;
   try {
-    verifyResult = await verifyJwt(accessToken);
+    const config = getConfig();
+    const expectedIssuer = req ? getProjectScopedUrl(req.originalUrl, config.issuer) : config.issuer;
+    verifyResult = await verifyJwt(accessToken, expectedIssuer);
   } catch {
-    return undefined;
+    const externalAuthState = await tryExternalAuth(globalSystemRepo, req, accessToken);
+    if (!externalAuthState) {
+      return undefined;
+    }
+    const { login, project, membership } = externalAuthState;
+    const systemRepo = await getProjectSystemRepo(project);
+    return makeAuthResult(systemRepo, req, login, project, membership, { accessToken, remoteAddress: req?.ip });
   }
 
   // The signature only proves that this server made the token, not that it is an access token. Only refresh
   // tokens carry a refresh secret, and only ID tokens carry the time of sign-in (see getAuthTokens).
   const claims = verifyResult.payload as MedplumAccessTokenClaims;
   if ('refresh_secret' in claims || 'auth_time' in claims) {
+    return undefined;
+  }
+
+  // A valid signature only proves that this server minted the token, not that it minted an access token.
+  // ID tokens are audienced to the client rather than to the issuer, and refresh tokens carry a refresh secret.
+  // Without these checks, either one is accepted as an access token. See RFC 8725 sections 3.9 and 3.12.
+  const config = getConfig();
+  const expectedAudience =
+    options?.audience ?? (req ? getProjectScopedUrl(req.originalUrl, config.issuer) : config.issuer);
+  if (claims.aud !== expectedAudience || claims.refresh_secret !== undefined) {
     return undefined;
   }
 
@@ -1001,15 +1347,12 @@ export async function getLoginForAccessToken(
   }
 
   const membership = await globalSystemRepo.readReference<ProjectMembership>(login.membership);
-  if (membership.active === false) {
+  const project = await globalSystemRepo.readReference<Project>(membership.project);
+  if (getInactiveReason(project, membership)) {
     return undefined;
   }
-  const project = await globalSystemRepo.readReference<Project>(membership.project);
-  const systemRepo = getProjectSystemRepo(project);
-  const userConfig = await getUserConfiguration(systemRepo, project, membership);
-  const authState = { login, project, membership, userConfig, accessToken };
-  await tryAddOnBehalfOf(req, authState);
-  return authState;
+  const systemRepo = await getProjectSystemRepo(project);
+  return makeAuthResult(systemRepo, req, login, project, membership, { accessToken, remoteAddress: req?.ip });
 }
 
 /**
@@ -1019,7 +1362,7 @@ export async function getLoginForAccessToken(
  * @param token - The basic auth token as provided by the client.
  * @returns On success, returns the login, membership, and project. On failure, throws an error.
  */
-export async function getLoginForBasicAuth(req: IncomingMessage, token: string): Promise<AuthState | undefined> {
+export async function getLoginForBasicAuth(req: Request, token: string): Promise<AuthenticationResult | undefined> {
   const credentials = Buffer.from(token, 'base64').toString('ascii');
   const [username, password] = credentials.split(':');
   if (!username || !password) {
@@ -1038,34 +1381,114 @@ export async function getLoginForBasicAuth(req: IncomingMessage, token: string):
     return undefined;
   }
 
-  const membership = await getClientApplicationMembership(systemRepo, client);
-  if (!membership || membership.active === false) {
+  if (client.status && client.status !== 'active') {
+    return undefined;
+  }
+
+  const membership = await getClientApplicationMembership(systemRepo, client, getProjectIdFromUrl(req.originalUrl));
+  if (!membership) {
     return undefined;
   }
 
   const project = await systemRepo.readReference<Project>(membership.project);
+  if (getInactiveReason(project, membership)) {
+    return undefined;
+  }
+
   const login: Login = {
     resourceType: 'Login',
     user: createReference(client),
     authMethod: 'client',
     authTime: new Date().toISOString(),
+    remoteAddress: req.ip,
   };
-  const userConfig = await getUserConfiguration(systemRepo, project, membership);
 
-  const authState: AuthState = { login, project, membership, userConfig };
-  await tryAddOnBehalfOf(req, authState);
-  return authState;
+  // Basic auth has no login step, so the checks that the token endpoint performs once
+  // when issuing a token must be performed here on every request instead.
+  const userConfig = await getUserConfiguration(systemRepo, project, membership);
+  const accessPolicy = await getAccessPolicyForLogin({ login, project, membership, userConfig });
+  try {
+    await checkIpAccessRules(login, accessPolicy);
+  } catch {
+    return undefined;
+  }
+
+  return makeAuthResult(systemRepo, req, login, project, membership, { profile: client, remoteAddress: req.ip });
+}
+
+async function makeAuthResult(
+  systemRepo: SystemRepository,
+  req: Request | IncomingMessage | undefined,
+  login: Login,
+  project: WithId<Project>,
+  membership: WithId<ProjectMembership>,
+  opts?: {
+    profile?: WithId<ProfileResource | Bot | ClientApplication>;
+    accessToken?: string;
+    remoteAddress?: string;
+  }
+): Promise<AuthenticationResult> {
+  const extendedMode = req ? isExtendedMode(req) : true;
+  const userConfig = await getUserConfiguration(systemRepo, project, membership);
+  let smartAppLaunch: WithId<SmartAppLaunch> | undefined;
+  if (login.launch) {
+    smartAppLaunch = await systemRepo.readReference(login.launch);
+  }
+  const authState: AuthState = {
+    login,
+    smartAppLaunch,
+    project,
+    membership,
+    userConfig,
+    accessToken: opts?.accessToken,
+    profile: opts?.profile,
+  };
+  // Resolve "on behalf of" before building the repository, so that the access policy is built from
+  // the effective membership.  Resolving it afterwards would require a repository to already exist,
+  // which cannot be built for a login whose scopes depend on the on-behalf-of membership.
+  try {
+    await tryAddOnBehalfOf(systemRepo, req, authState);
+    const repo = await getRepoForLogin(authState, extendedMode, opts?.remoteAddress);
+    return { authState, repo };
+  } catch (err) {
+    // The caller is known here, but the "Authentication error" log line does not include it
+    getLogger().warn('Authentication failed for known caller', {
+      login: login.id,
+      project: project.id,
+      membership: membership.id,
+      profile: membership.profile?.reference,
+      onBehalfOf: req?.headers?.['x-medplum-on-behalf-of'],
+    });
+    throw err;
+  }
 }
 
 /**
  * Tries to add the "on behalf of" user to the auth state.
+ * @param systemRepo - The system repository.  Project isolation is enforced explicitly below,
+ *   since the system repository does not apply the caller's access policy.
  * @param req - The incoming HTTP request.
  * @param authState - The existing auth state.
  */
-async function tryAddOnBehalfOf(req: IncomingMessage | undefined, authState: AuthState): Promise<void> {
+async function tryAddOnBehalfOf(
+  systemRepo: SystemRepository,
+  req: IncomingMessage | undefined,
+  authState: AuthState
+): Promise<void> {
   const onBehalfOfHeader = req?.headers?.['x-medplum-on-behalf-of'];
   if (!onBehalfOfHeader || !isString(onBehalfOfHeader)) {
     return;
+  }
+
+  // OAuth routes act on the caller's own login. Log On-Behalf-Of use there before rejecting it.
+  const path = getNormalizedPath(req?.url ?? '').toLowerCase();
+  if (path.startsWith('/oauth2/')) {
+    getLogger().warn('On-Behalf-Of used on OAuth route', {
+      path,
+      project: authState.project.id,
+      membership: authState.membership.id,
+      onBehalfOf: onBehalfOfHeader,
+    });
   }
 
   if (!authState.membership.admin && !authState.project.superAdmin) {
@@ -1074,12 +1497,20 @@ async function tryAddOnBehalfOf(req: IncomingMessage | undefined, authState: Aut
 
   let onBehalfOfMembership: WithId<ProjectMembership> | undefined = undefined;
 
-  const adminRepo = await getRepoForLogin(authState);
-
   if (onBehalfOfHeader.startsWith('ProjectMembership/')) {
-    onBehalfOfMembership = await adminRepo.readReference<ProjectMembership>({ reference: onBehalfOfHeader });
+    try {
+      onBehalfOfMembership = await systemRepo.readReference<ProjectMembership>({ reference: onBehalfOfHeader });
+    } catch {
+      throw new OperationOutcomeError(forbidden);
+    }
+    if (
+      !authState.project.superAdmin &&
+      onBehalfOfMembership.project.reference !== getReferenceString(authState.project)
+    ) {
+      throw new OperationOutcomeError(forbidden);
+    }
   } else {
-    onBehalfOfMembership = await adminRepo.searchOne({
+    onBehalfOfMembership = await systemRepo.searchOne({
       resourceType: 'ProjectMembership',
       filters: [
         { code: 'profile', operator: Operator.EQUALS, value: onBehalfOfHeader },
@@ -1091,7 +1522,30 @@ async function tryAddOnBehalfOf(req: IncomingMessage | undefined, authState: Aut
     }
   }
 
-  const onBehalfOf = await adminRepo.readReference(onBehalfOfMembership.profile as Reference<ProfileResource>);
+  let onBehalfOfProject = authState.project;
+  if (resolveId(onBehalfOfMembership.project) !== authState.project.id) {
+    try {
+      onBehalfOfProject = await systemRepo.readReference<Project>(onBehalfOfMembership.project);
+    } catch {
+      throw new OperationOutcomeError(forbidden);
+    }
+  }
+  if (getInactiveReason(onBehalfOfProject, onBehalfOfMembership)) {
+    throw new OperationOutcomeError(forbidden);
+  }
+
+  let onBehalfOf: WithId<ProfileResource>;
+  try {
+    onBehalfOf = await readMembershipReference<ProfileResource>(
+      systemRepo,
+      onBehalfOfMembership.project,
+      onBehalfOfMembership.profile as Reference<ProfileResource>,
+      membershipProfileTypes,
+      { allowLinkedProjects: true }
+    );
+  } catch {
+    throw new OperationOutcomeError(forbidden);
+  }
   authState.onBehalfOf = onBehalfOf;
   authState.onBehalfOfMembership = onBehalfOfMembership;
 }
@@ -1100,40 +1554,67 @@ async function tryAddOnBehalfOf(req: IncomingMessage | undefined, authState: Aut
  * Tries to authenticate the user using an external authentication provider.
  * This function checks if the access token is a valid JWT and corresponds to an external authentication provider.
  * If the token is valid, it retrieves the user's profile and project membership.
- * If successful, it returns the auth state containing the login, project, membership, and user configuration.
+ * If successful, it returns the login, project, and membership.
  * If the token is invalid or does not correspond to an external provider, it returns undefined.
  *
  * @param systemRepo - The system repository.
  * @param req - The incoming HTTP request.
  * @param accessToken - The access token as provided by the client.
- * @returns The auth state if the access token is valid and corresponds to an external authentication provider; otherwise, undefined.
+ * @returns The login, project, and membership if the access token is valid and corresponds to an external authentication provider; otherwise, undefined.
  */
 async function tryExternalAuth(
   systemRepo: SystemRepository,
   req: Request | undefined,
   accessToken: string
-): Promise<AuthState | undefined> {
+): Promise<Pick<AuthState, 'login' | 'project' | 'membership'> | undefined> {
   const externalAuthProviders = getConfig().externalAuthProviders;
-  if (!externalAuthProviders) {
-    // No external auth providers configured
-    return undefined;
-  }
-
   if (!isJwt(accessToken)) {
     // Not a JWT, so we cannot verify it
     return undefined;
   }
 
-  const claims = parseJWTPayload(accessToken);
-  const issuer = claims.iss as string;
-  const externalAuthConfig = externalAuthProviders.find((provider) => provider.issuer === issuer);
-  if (!externalAuthConfig) {
+  let claims: JWTPayload;
+  try {
+    claims = parseJWTPayload(accessToken);
+  } catch {
+    return undefined;
+  }
+  if (!hasIssuer(claims)) {
+    return undefined;
+  }
+  const issuer = claims.iss;
+  const projectId = req ? getProjectIdFromUrl(req.originalUrl) : undefined;
+  const externalAuthConfig = externalAuthProviders?.find(
+    (provider) => (provider.identityProvider?.issuer ?? provider.issuer) === issuer
+  );
+  let client: WithId<ClientApplication> | undefined;
+  let idp: IdentityProvider | undefined;
+  if (externalAuthConfig?.identityProvider) {
+    idp = { issuer, userInfoUrl: externalAuthConfig.userInfoUrl, ...externalAuthConfig.identityProvider };
+  } else if (externalAuthConfig?.userInfoUrl) {
+    idp = { issuer, userInfoUrl: externalAuthConfig.userInfoUrl };
+  }
+  if (!idp && projectId) {
+    client = await getExternalBearerClient(projectId, issuer);
+    idp = client?.identityProvider;
+  }
+  if (!idp) {
     // Not a configured external auth provider
     return undefined;
   }
 
+  // The token is only verified on a cache miss, so the cached login must not outlive the token.
+  // The cache key hashes the whole token, so on a cache hit this `exp` is the one that was verified.
+  let cacheSeconds = 3600;
+  if (typeof claims.exp === 'number') {
+    cacheSeconds = Math.min(cacheSeconds, Math.ceil(claims.exp - Date.now() / 1000));
+  }
+  if (cacheSeconds <= 0) {
+    return undefined;
+  }
+
   const redis = getCacheRedis();
-  const redisKey = `medplum:ext-auth:${issuer}:${hashCode(accessToken)}`;
+  const redisKey = `medplum:ext-auth:${issuer}:${projectId ?? ''}:${hashCode(accessToken)}`;
   const cachedValue = await redis.get(redisKey);
   let login: Login;
   let project: WithId<Project> | undefined;
@@ -1146,47 +1627,47 @@ async function tryExternalAuth(
     project = await systemRepo.readReference<Project>(membership.project);
   } else {
     // If not cached, try to authenticate the user with the external auth provider
-    const externalAuthState = await tryExternalAuthLogin(systemRepo, req, accessToken, claims, externalAuthConfig);
+    const externalAuthState = await tryExternalAuthLogin(systemRepo, req, accessToken, claims, idp, client);
     if (!externalAuthState) {
       return undefined;
     }
     ({ login, project, membership } = externalAuthState);
-    await redis.set(redisKey, JSON.stringify(login), 'EX', 3600);
+    await redis.set(redisKey, JSON.stringify(login), 'EX', cacheSeconds);
   }
 
-  const userConfig = await getUserConfiguration(systemRepo, project, membership);
-  return { login, project, membership, userConfig };
+  return { login, project, membership };
 }
 
 async function tryExternalAuthLogin(
   systemRepo: SystemRepository,
   req: Request | undefined,
   accessToken: string,
-  claims: JWTPayload,
-  externalAuthConfig: MedplumExternalAuthConfig
+  claims: JWTPayload & { iss: string },
+  idp: IdentityProvider,
+  client: WithId<ClientApplication> | undefined
 ): Promise<Pick<AuthState, 'login' | 'project' | 'membership'> | undefined> {
-  // To ensure broad compatibility, we check for the FHIR user profile in two places:
-  // the standard `fhirUser` claim and `ext.fhirUser` for identity providers
-  // that automatically place custom claims in an `ext` block.
   const extensions = claims.ext as Record<string, unknown> | undefined;
   const profileString = claims.fhirUser ?? extensions?.fhirUser;
-
-  // If neither fhirUser nor sub is present, we cannot identify the user
-  if (!isString(profileString) && !isString(claims.sub)) {
+  const projectId = req ? getProjectIdFromUrl(req.originalUrl) : undefined;
+  if (!isString(profileString) && !isString(claims.sub) && !projectId) {
     return undefined;
   }
 
-  // Validate the token against the external IDP's userinfo endpoint
+  // Verify the token against the external IDP.
   try {
-    await getExternalUserInfo(externalAuthConfig.userInfoUrl, accessToken);
+    await verifyExternalToken(idp, accessToken);
   } catch (err: any) {
-    getLogger().warn('Failed to get external user info', err);
+    getLogger().warn('Failed to verify external token', err);
     return undefined;
   }
 
   let membership: WithId<ProjectMembership> | undefined;
-
-  if (isString(profileString)) {
+  if (client) {
+    membership = await getClientApplicationMembership(systemRepo, client, projectId);
+    if (!isClientSubjectAllowed(membership, claims)) {
+      return undefined;
+    }
+  } else if (isString(profileString)) {
     // Path A: fhirUser claim present - look up profile, then find membership
     // Profile string can be either a reference or a search string
     let searchRequest: SearchRequest<ProfileResource>;
@@ -1206,7 +1687,10 @@ async function tryExternalAuthLogin(
     }
 
     // Search for the profile
-    const profile = await systemRepo.searchOne<ProfileResource>(searchRequest);
+    // SHARDING there's no project context here and feels like a legitimate gap in
+    // the current external auth flow. Will need to require projectId be in the request path
+    const projectSystemRepo = getShardSystemRepo(TODO_SHARD_ID);
+    const profile = await projectSystemRepo.searchOne<ProfileResource>(searchRequest);
     if (!profile) {
       return undefined;
     }
@@ -1216,6 +1700,28 @@ async function tryExternalAuthLogin(
       resourceType: 'ProjectMembership',
       filters: [{ code: 'profile', operator: Operator.EQUALS, value: getReferenceString(profile) }],
     });
+  } else if (!isString(claims.sub)) {
+    if (!projectId) {
+      return undefined;
+    }
+    client = await getExternalBearerClient(projectId, claims.iss);
+    // The server-wide provider verified the token; the client's audience binds it to this project.
+    const audience = client?.identityProvider?.audience;
+    if (
+      client &&
+      !(audience && (Array.isArray(claims.aud) ? claims.aud.includes(audience) : claims.aud === audience))
+    ) {
+      getLogger().warn('External token audience does not match ClientApplication', {
+        issuer: claims.iss,
+        projectId,
+        clientId: client.id,
+      });
+      return undefined;
+    }
+    membership = client ? await getClientApplicationMembership(systemRepo, client, projectId) : undefined;
+    if (!isClientSubjectAllowed(membership, claims)) {
+      return undefined;
+    }
   } else {
     // Path B: sub claim fallback - look up ProjectMembership by externalId
     // Fetch at most 2 to detect duplicates efficiently; if 2+ exist, the externalId is ambiguous
@@ -1225,7 +1731,7 @@ async function tryExternalAuthLogin(
         {
           code: 'external-id',
           operator: Operator.EXACT,
-          value: claims.sub as string,
+          value: escapeSearchValue(claims.sub),
         },
       ],
       count: 2,
@@ -1240,7 +1746,12 @@ async function tryExternalAuthLogin(
     membership = entries?.[0]?.resource;
   }
 
-  if (!membership || membership.active === false) {
+  if (!membership) {
+    return undefined;
+  }
+
+  const project = await systemRepo.readReference<Project>(membership.project);
+  if (getInactiveReason(project, membership)) {
     return undefined;
   }
 
@@ -1254,19 +1765,18 @@ async function tryExternalAuthLogin(
     user: membership.user,
     profileType,
     authTime: new Date().toISOString(),
+    granted: true,
     scope: isString(claims.scope) ? claims.scope : undefined,
     nonce: isString(claims.nonce) ? claims.nonce : undefined,
     remoteAddress: req?.ip,
     userAgent: req?.get('User-Agent'),
   });
 
-  const project = await systemRepo.readReference<Project>(membership.project);
-
   logAuditEvent(
     createAuditEvent(
       UserAuthenticationEvent,
       LoginEvent,
-      project.id,
+      project,
       membership.profile,
       login.remoteAddress,
       AuditEventOutcome.Success
@@ -1274,6 +1784,84 @@ async function tryExternalAuthLogin(
   );
 
   return { login, project, membership };
+}
+
+// An allow-list, not a deny-list: a new IdentityProvider setting must never make a client eligible for bearer tokens.
+const externalBearerIdpFields = ['issuer', 'jwksUrl', 'audience'];
+
+function isExternalBearerIdentityProvider(idp: IdentityProvider | undefined): boolean {
+  return (
+    !!idp?.issuer &&
+    !!idp.jwksUrl &&
+    !!idp.audience &&
+    Object.keys(idp).every((key) => externalBearerIdpFields.includes(key))
+  );
+}
+
+/**
+ * A client membership that names an externalId admits only tokens whose `sub` equals it, so a
+ * workload-identity issuer can be trusted for one principal rather than for everything it signs.
+ * A membership without an externalId keeps the issuer-only behavior.
+ * @param membership - The client application membership, if found.
+ * @param claims - The verified external token claims.
+ * @returns True if the token subject is allowed for the membership.
+ */
+function isClientSubjectAllowed(membership: WithId<ProjectMembership> | undefined, claims: JWTPayload): boolean {
+  if (!membership?.externalId || membership.externalId === claims.sub) {
+    return true;
+  }
+  getLogger().warn('External token subject does not match client membership externalId', {
+    sub: claims.sub,
+    iss: claims.iss,
+    membership: membership.id,
+    externalId: membership.externalId,
+  });
+  return false;
+}
+
+/**
+ * Resolves an identity-less external bearer token to the client application configured for its issuer.
+ * The project-scoped URL supplies the tenant, while the issuer identifies the client within that project.
+ * Ambiguous configurations fail closed.
+ *
+ * @param projectId - Project ID from the request URL.
+ * @param issuer - Issuer presented by the external token.
+ * @returns The matching client application, or undefined unless exactly one client matches.
+ */
+async function getExternalBearerClient(
+  projectId: string,
+  issuer: string
+): Promise<WithId<ClientApplication> | undefined> {
+  const projectRepo = await getProjectSystemRepo(projectId);
+  const clients = await projectRepo.searchResources<ClientApplication>({
+    resourceType: 'ClientApplication',
+    filters: [
+      { code: '_project', operator: Operator.EQUALS, value: projectId },
+      { code: 'identity-provider-issuer', operator: Operator.EXACT, value: escapeSearchValue(issuer) },
+    ],
+    // Server max; projects normally have one or two clients per issuer, so this only bounds pathological configs
+    count: DEFAULT_MAX_SEARCH_COUNT,
+  });
+  // Eligibility is filtered after the search, so a full page may hide clients and the decision would be unsound
+  if (clients.length === DEFAULT_MAX_SEARCH_COUNT) {
+    getLogger().warn('Too many ClientApplications found for external auth issuer in project', { issuer, projectId });
+    return undefined;
+  }
+  const bearerClients = clients.filter((client) => isExternalBearerIdentityProvider(client.identityProvider));
+  if (bearerClients.length !== 1) {
+    if (bearerClients.length > 1) {
+      getLogger().warn('Multiple ClientApplications found for external auth issuer in project', { issuer, projectId });
+    } else if (clients.length > 0) {
+      getLogger().warn('External auth issuer matched ClientApplication not configured for bearer tokens', {
+        issuer,
+        projectId,
+        clientIds: clients.map((client) => client.id),
+      });
+    }
+    return undefined;
+  }
+
+  return bearerClients[0];
 }
 
 /**
@@ -1292,4 +1880,8 @@ export function hashCode(code: string): string {
     .replaceAll('+', '-')
     .replaceAll('/', '_')
     .replaceAll('=', '');
+}
+
+function hasIssuer(claims: JWTPayload): claims is JWTPayload & { iss: string } {
+  return isString(claims.iss);
 }

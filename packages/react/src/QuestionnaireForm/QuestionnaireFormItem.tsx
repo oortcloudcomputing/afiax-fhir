@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
 // SPDX-License-Identifier: Apache-2.0
 import type { ComboboxItem } from '@mantine/core';
-import { Checkbox, Group, MultiSelect, NativeSelect, Radio, Text, Textarea, TextInput } from '@mantine/core';
+import { Box, Checkbox, Group, MultiSelect, NativeSelect, Radio, Text, Textarea, TextInput } from '@mantine/core';
 import type { TypedValue } from '@medplum/core';
 import {
   capitalize,
@@ -30,6 +30,7 @@ import {
   getNewMultiSelectValues,
   getQuestionnaireItemReferenceFilter,
   getQuestionnaireItemReferenceTargetTypes,
+  isValueSetUnavailableError,
   QUESTIONNAIRE_ITEM_CONTROL_URL,
   QuestionnaireItemType,
   useMedplum,
@@ -42,6 +43,7 @@ import { DateTimeInput } from '../DateTimeInput/DateTimeInput';
 import { QuantityInput } from '../QuantityInput/QuantityInput';
 import { ReferenceInput } from '../ReferenceInput/ReferenceInput';
 import { ResourcePropertyDisplay } from '../ResourcePropertyDisplay/ResourcePropertyDisplay';
+import { UnavailableNote } from '../UnavailableNote/UnavailableNote';
 import { ValueSetAutocomplete } from '../ValueSetAutocomplete/ValueSetAutocomplete';
 
 const MAX_DISPLAYED_CHECKBOX_RADIO_VALUE_SET_OPTIONS = 30;
@@ -272,40 +274,24 @@ export function QuestionnaireFormItem(props: QuestionnaireFormItemProps): JSX.El
       break;
     case QuestionnaireItemType.choice:
     case QuestionnaireItemType.openChoice:
-      if (isCheckboxChoice(item)) {
-        formComponent = (
-          <QuestionnaireCheckboxInput
-            name={inputId}
-            item={item}
-            required={props.required ?? item.required}
-            initial={initial}
-            response={response}
-            onChangeAnswer={(e) => onChangeAnswer(e)}
-          />
-        );
-      } else if (isDropdownChoice(item) || (item.answerValueSet && !isRadiobuttonChoice(item))) {
-        // defaults answervalueset items to dropdown and everything else to radio button
-        formComponent = (
-          <QuestionnaireDropdownInput
-            name={inputId}
-            item={item}
-            required={props.required ?? item.required}
-            initial={initial}
-            response={response}
-            onChangeAnswer={(e) => onChangeAnswer(e)}
-          />
-        );
-      } else {
-        formComponent = (
-          <QuestionnaireRadioButtonInput
-            name={inputId}
-            item={item}
-            required={props.required ?? item.required}
-            initial={initial}
-            response={response}
-            onChangeAnswer={(e) => onChangeAnswer(e)}
-          />
-        );
+      {
+        const { widget, multiselect } = resolveChoiceControl(item);
+        const sharedProps = {
+          name: inputId,
+          item,
+          required: props.required ?? item.required,
+          initial,
+          response,
+          multiselect,
+          onChangeAnswer,
+        };
+        if (widget === 'check-box') {
+          formComponent = <QuestionnaireCheckboxInput {...sharedProps} />;
+        } else if (widget === 'drop-down') {
+          formComponent = <QuestionnaireDropdownInput {...sharedProps} />;
+        } else {
+          formComponent = <QuestionnaireRadioButtonInput {...sharedProps} />;
+        }
       }
       break;
     default:
@@ -328,13 +314,14 @@ interface QuestionnaireChoiceInputProps {
   readonly name: string;
   readonly item: QuestionnaireItem;
   readonly initial: QuestionnaireItemInitial | undefined;
+  readonly multiselect?: boolean;
   readonly required: boolean | undefined;
   readonly response?: QuestionnaireResponseItem;
   readonly onChangeAnswer: (newResponseAnswer: QuestionnaireResponseItemAnswer[]) => void;
 }
 
 function QuestionnaireDropdownInput(props: QuestionnaireChoiceInputProps): JSX.Element {
-  const { name, item, required, initial, onChangeAnswer, response } = props;
+  const { name, item, required, initial, onChangeAnswer, response, multiselect } = props;
 
   if (!item.answerOption?.length && !item.answerValueSet) {
     return <NoAnswerDisplay />;
@@ -343,7 +330,7 @@ function QuestionnaireDropdownInput(props: QuestionnaireChoiceInputProps): JSX.E
   const initialValue = getItemInitialValue(initial);
   const defaultValue = getCurrentAnswer(response) ?? initialValue;
   const currentAnswer = getCurrentMultiSelectAnswer(response);
-  const isMultiSelect = item.repeats || isMultiSelectChoice(item);
+  const isMultiSelect = item.repeats || multiselect;
 
   if (item.answerValueSet) {
     return (
@@ -376,7 +363,7 @@ function QuestionnaireDropdownInput(props: QuestionnaireChoiceInputProps): JSX.E
         data={data}
         placeholder="Select items"
         searchable
-        defaultValue={currentAnswer || [typedValueToString(initialValue)]}
+        value={currentAnswer}
         required={required}
         onChange={(selected) => {
           if (selected.length === 0) {
@@ -435,23 +422,38 @@ function getValueSetOptions(
     .then((valueSet: ValueSet) => valueSet.expansion?.contains ?? []);
 }
 
-function useValueSetOptions(valueSetUrl: string | undefined): [ValueSetExpansionContains[], boolean] {
+interface ValueSetOptionsState {
+  readonly options: ValueSetExpansionContains[];
+  readonly loading: boolean;
+  readonly available: boolean | undefined;
+}
+
+function useValueSetOptions(valueSetUrl: string | undefined): ValueSetOptionsState {
   const medplum = useMedplum();
   const [valueSetOptions, setValueSetOptions] = useState<ValueSetExpansionContains[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [isAvailable, setIsAvailable] = useState<boolean | undefined>(() => (valueSetUrl ? undefined : true));
 
   useEffect(() => {
     async function loadValueSet(): Promise<void> {
       if (!valueSetUrl) {
+        setIsAvailable(true);
         return;
       }
 
       setIsLoading(true);
+      setIsAvailable(undefined);
       try {
         const options = await getValueSetOptions(valueSetUrl, medplum);
         setValueSetOptions(options);
+        setIsAvailable(true);
       } catch (err) {
-        console.error('Error loading value set:', err);
+        // A permanent 400/404 marks it unavailable; a transient failure keeps the field usable
+        const unavailable = isValueSetUnavailableError(err);
+        setIsAvailable(!unavailable);
+        if (!unavailable) {
+          console.error('Error loading value set:', err);
+        }
       } finally {
         setIsLoading(false);
       }
@@ -460,7 +462,21 @@ function useValueSetOptions(valueSetUrl: string | undefined): [ValueSetExpansion
     loadValueSet().catch(console.error);
   }, [valueSetUrl, medplum]);
 
-  return [valueSetOptions, isLoading];
+  return { options: valueSetOptions, loading: isLoading, available: isAvailable };
+}
+
+// Radio and checkbox items can only offer the answers their value set provides, so an unavailable
+// value set leaves nothing to pick and the question cannot be answered at all.
+function ValueSetUnavailableDisplay({ valueSetUrl }: { readonly valueSetUrl: string | undefined }): JSX.Element {
+  return (
+    <Box>
+      <UnavailableNote
+        text="This question is unavailable."
+        severity="error"
+        message={`Value set ${valueSetUrl} is unavailable`}
+      />
+    </Box>
+  );
 }
 
 function getOptionsFromValueSet(valueSetOptions: ValueSetExpansionContains[], name: string): [string, TypedValue][] {
@@ -482,7 +498,11 @@ function QuestionnaireRadioButtonInput(props: QuestionnaireChoiceInputProps): JS
   const { name, item, required, initial, onChangeAnswer, response } = props;
   const valueElementDefinition = getElementDefinition('QuestionnaireItemAnswerOption', 'value[x]');
   const initialValue = getItemInitialValue(initial);
-  const [valueSetOptions, isLoading] = useValueSetOptions(item.answerValueSet);
+  const {
+    options: valueSetOptions,
+    loading: isLoading,
+    available: isValueSetAvailable,
+  } = useValueSetOptions(item.answerValueSet);
 
   const options: [string, TypedValue][] = [];
   let defaultValue = undefined;
@@ -516,7 +536,11 @@ function QuestionnaireRadioButtonInput(props: QuestionnaireChoiceInputProps): JS
   }
 
   if (options.length === 0) {
-    return <NoAnswerDisplay />;
+    return isValueSetAvailable === false ? (
+      <ValueSetUnavailableDisplay valueSetUrl={item.answerValueSet} />
+    ) : (
+      <NoAnswerDisplay />
+    );
   }
 
   const limitedOptions = options.slice(0, MAX_DISPLAYED_CHECKBOX_RADIO_VALUE_SET_OPTIONS);
@@ -566,14 +590,17 @@ function QuestionnaireRadioButtonInput(props: QuestionnaireChoiceInputProps): JS
 function QuestionnaireCheckboxInput(props: QuestionnaireChoiceInputProps): JSX.Element {
   const { name, item, onChangeAnswer, response } = props;
   const valueElementDefinition = getElementDefinition('QuestionnaireItemAnswerOption', 'value[x]');
-  const [valueSetOptions, isLoading] = useValueSetOptions(item.answerValueSet);
+  const {
+    options: valueSetOptions,
+    loading: isLoading,
+    available: isValueSetAvailable,
+  } = useValueSetOptions(item.answerValueSet);
 
-  // Get initial values from response
-  const initialSelectedValues = item.answerValueSet
+  // Derive the selected values from the response rather than local state, so that answers
+  // rewritten by the form state (e.g. optionExclusive) are reflected in the checkboxes.
+  const selectedValues = item.answerValueSet
     ? (response?.answer?.map((a) => a.valueCoding) || []).filter((c): c is Coding => c !== undefined)
     : getCurrentMultiSelectAnswer(response);
-
-  const [selectedValues, setSelectedValues] = useState(initialSelectedValues);
 
   const options: [string, TypedValue][] = [];
 
@@ -597,7 +624,11 @@ function QuestionnaireCheckboxInput(props: QuestionnaireChoiceInputProps): JSX.E
   }
 
   if (options.length === 0) {
-    return <NoAnswerDisplay />;
+    return isValueSetAvailable === false ? (
+      <ValueSetUnavailableDisplay valueSetUrl={item.answerValueSet} />
+    ) : (
+      <NoAnswerDisplay />
+    );
   }
 
   const limitedOptions = options.slice(0, MAX_DISPLAYED_CHECKBOX_RADIO_VALUE_SET_OPTIONS);
@@ -613,7 +644,6 @@ function QuestionnaireCheckboxInput(props: QuestionnaireChoiceInputProps): JSX.E
         newCodings = currentCodings.filter((c) => !deepEquals(c, optionValue.value));
       }
 
-      setSelectedValues(newCodings);
       if (newCodings.length === 0) {
         onChangeAnswer([{}]);
       } else {
@@ -630,7 +660,6 @@ function QuestionnaireCheckboxInput(props: QuestionnaireChoiceInputProps): JSX.E
         newValues = currentValues.filter((v) => v !== optionValueStr);
       }
 
-      setSelectedValues(newValues);
       if (newValues.length === 0) {
         onChangeAnswer([{}]);
       } else {
@@ -695,28 +724,46 @@ function getCurrentRadioAnswer(options: [string, TypedValue][], defaultAnswer: T
   return options.find((option) => deepEquals(option[1].value, defaultAnswer?.value))?.[0];
 }
 
-type ChoiceType = 'check-box' | 'drop-down' | 'radio-button' | 'multi-select' | undefined;
+type ChoiceControl = {
+  widget: 'drop-down' | 'radio-button' | 'check-box';
+  multiselect: boolean;
+};
 
-function hasChoiceType(item: QuestionnaireItem, type: ChoiceType): boolean {
-  return !!item.extension?.some(
-    (e) => e.url === QUESTIONNAIRE_ITEM_CONTROL_URL && e.valueCodeableConcept?.coding?.[0]?.code === type
-  );
-}
+const choiceTypes: ChoiceControl['widget'][] = ['drop-down', 'radio-button', 'check-box'];
 
-function isDropdownChoice(item: QuestionnaireItem): boolean {
-  return hasChoiceType(item, 'drop-down');
-}
+/**
+ * Determines the choice control type (dropdown, radio button, or checkbox) based on the questionnaire item properties and extensions.
+ * @param item - The questionnaire item to evaluate.
+ * @returns The resolved choice control type and whether it is multi-select.
+ */
+function resolveChoiceControl(item: QuestionnaireItem): ChoiceControl {
+  let widget: ChoiceControl['widget'] = 'radio-button';
+  let multiselect = false;
 
-function isCheckboxChoice(item: QuestionnaireItem): boolean {
-  return hasChoiceType(item, 'check-box');
-}
+  if (item.answerValueSet) {
+    // Preserve existing behavior of using dropdown for answerValueSet,
+    // since it can contain many options and radio buttons don't work well in that case
+    widget = 'drop-down';
+  }
 
-function isRadiobuttonChoice(item: QuestionnaireItem): boolean {
-  return hasChoiceType(item, 'radio-button');
-}
+  for (const ext of item.extension ?? []) {
+    if (ext.url !== QUESTIONNAIRE_ITEM_CONTROL_URL) {
+      continue;
+    }
+    const code = ext.valueCodeableConcept?.coding?.[0]?.code;
+    if (choiceTypes.includes(code as ChoiceControl['widget'])) {
+      widget = code as ChoiceControl['widget'];
+    }
+    if (code === 'multi-select') {
+      multiselect = true;
+    }
+  }
 
-function isMultiSelectChoice(item: QuestionnaireItem): boolean {
-  return hasChoiceType(item, 'multi-select');
+  if (widget === 'radio-button' && multiselect) {
+    widget = 'check-box';
+  }
+
+  return { widget, multiselect };
 }
 
 interface FormattedData {

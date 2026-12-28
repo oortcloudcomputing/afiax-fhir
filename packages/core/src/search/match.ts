@@ -1,13 +1,14 @@
 // SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
 // SPDX-License-Identifier: Apache-2.0
-import type { Period, Resource } from '@medplum/fhirtypes';
+import type { Period, Resource, SearchParameter } from '@medplum/fhirtypes';
 import { LRUCache } from '../cache';
 import type { FhirPathAtom } from '../fhirpath/atoms';
-import { evalFhirPathTyped } from '../fhirpath/parse';
+import { evalFhirPathTyped, parseFhirPath } from '../fhirpath/parse';
 import { toPeriod, toTypedValue } from '../fhirpath/utils';
 import type { TypedValue } from '../types';
 import { globalSchema } from '../types';
 import { EMPTY } from '../utils';
+import { getParsedExpressionForResourceType } from './details';
 import type { SearchableToken } from './ir';
 import {
   convertToSearchableDates,
@@ -16,7 +17,7 @@ import {
   convertToSearchableTokens,
 } from './ir';
 import type { Filter, SearchRequest } from './search';
-import { Operator, splitSearchOnComma } from './search';
+import { expandCanonicalVersionFilter, Operator, splitSearchOnComma } from './search';
 
 /**
  * Determines if the resource matches the search request.
@@ -36,7 +37,26 @@ export function matchesSearchRequest(resource: Resource, searchRequest: SearchRe
   return true;
 }
 
-const searchExprCache = new LRUCache<FhirPathAtom>(1000);
+// Two level cache, because building a combined "type + expression" key on every lookup is about 10× slower
+const searchExprCache = new LRUCache<Map<string, FhirPathAtom>>(1000);
+
+function getSearchExpression(resourceType: string, searchParam: SearchParameter): FhirPathAtom {
+  const expression = searchParam.expression as string;
+  let byType = searchExprCache.get(expression);
+  if (!byType) {
+    byType = new Map();
+    searchExprCache.set(expression, byType);
+  }
+  let ast = byType.get(resourceType);
+  if (!ast) {
+    ast =
+      searchParam.type === 'composite'
+        ? parseFhirPath(expression)
+        : getParsedExpressionForResourceType(resourceType, expression);
+    byType.set(resourceType, ast);
+  }
+  return ast;
+}
 
 /**
  * Determines if the resource matches the search filter.
@@ -46,22 +66,26 @@ const searchExprCache = new LRUCache<FhirPathAtom>(1000);
  * @returns True if the resource satisfies the search filter.
  */
 function matchesSearchFilter(resource: Resource, searchRequest: SearchRequest, filter: Filter): boolean {
+  const canonical = expandCanonicalVersionFilter(searchRequest.resourceType, filter);
+  if (canonical) {
+    const matches = (f: Filter): boolean => matchesSearchFilter(resource, searchRequest, f);
+    return canonical.connective === 'or'
+      ? canonical.groups.some((group) => group.every(matches))
+      : canonical.groups.every((group) => group.some(matches));
+  }
   const searchParam = globalSchema.types[searchRequest.resourceType]?.searchParams?.[filter.code];
   if (!searchParam) {
     return false;
   }
-  const typedValues = evalFhirPathTyped(
-    searchParam.expression as string,
-    [toTypedValue(resource)],
-    undefined,
-    searchExprCache
-  );
+  const typedValues = evalFhirPathTyped(getSearchExpression(searchRequest.resourceType, searchParam), [
+    toTypedValue(resource),
+  ]);
   if (filter.operator === Operator.MISSING || filter.operator === Operator.PRESENT) {
     return matchesMissingOrPresent(typedValues, filter);
   }
   switch (searchParam.type) {
     case 'reference':
-      return matchesReferenceFilter(typedValues, filter);
+      return matchesReferenceFilter(searchParam, typedValues, filter);
     case 'string':
     case 'uri':
       return matchesStringFilter(typedValues, filter);
@@ -84,7 +108,7 @@ function matchesMissingOrPresent(typedValues: TypedValue[], filter: Filter): boo
   return desired === exists;
 }
 
-function matchesReferenceFilter(typedValues: TypedValue[], filter: Filter): boolean {
+function matchesReferenceFilter(searchParam: SearchParameter, typedValues: TypedValue[], filter: Filter): boolean {
   const negated = isNegated(filter.operator);
 
   if (filter.value === '' && typedValues.length === 0) {
@@ -97,12 +121,13 @@ function matchesReferenceFilter(typedValues: TypedValue[], filter: Filter): bool
   const references = convertToSearchableReferences(typedValues);
 
   for (const filterValue of splitSearchOnComma(filter.value)) {
-    let match = references.includes(filterValue);
-    if (!match && filter.code === '_compartment') {
-      // Backwards compability for compartment search parameter
-      // In previous versions, the resource type was not required in compartment values
-      // So, "123" would match "Patient/123"
-      // We need to maintain this behavior for backwards compatibility
+    let match = false;
+    if (filterValue.includes('/')) {
+      match = references.includes(filterValue);
+    } else if (searchParam.target?.length === 1 || filter.code === '_compartment') {
+      // If the filter value does not include a resource type, then it can match any reference that ends with '/' + filterValue
+      // This is only allowed if the search parameter has a single target type,
+      // or if the search parameter is _compartment (which is a special case for backwards compatibility reasons)
       match = references.some((reference) => reference?.endsWith('/' + filterValue));
     }
     if (match) {

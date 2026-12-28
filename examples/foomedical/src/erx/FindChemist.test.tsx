@@ -5,6 +5,8 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { FindChemist } from './FindChemist';
 import type { OfferApi, OfferRequestStatus, RankedOffer } from './offers-api';
 import { OfferApiError, servicesOfferApi } from './offers-api';
+import type { Mocked } from 'vitest';
+import { vi } from 'vitest';
 
 const karen = { lat: -1.3197, lng: 36.7076 };
 const inMinutes = (n: number): string => new Date(Date.now() + n * 60_000).toISOString();
@@ -33,20 +35,20 @@ const waiting = (offers: RankedOffer[], extra: Partial<OfferRequestStatus> = {})
   ...extra,
 });
 
-function fakeApi(over: Partial<OfferApi> = {}): jest.Mocked<OfferApi> {
+function fakeApi(over: Partial<OfferApi> = {}): Mocked<OfferApi> {
   return {
-    request: jest.fn().mockResolvedValue(waiting([])),
-    status: jest.fn().mockResolvedValue(waiting([])),
-    choose: jest.fn(),
-    cancel: jest.fn(),
-    rate: jest.fn(),
-    reviews: jest.fn().mockResolvedValue([]),
-    report: jest.fn().mockResolvedValue({ hidden: false }),
+    request: vi.fn().mockResolvedValue(waiting([])),
+    status: vi.fn().mockResolvedValue(waiting([])),
+    choose: vi.fn(),
+    cancel: vi.fn(),
+    rate: vi.fn(),
+    reviews: vi.fn().mockResolvedValue([]),
+    report: vi.fn().mockResolvedValue({ hidden: false }),
     ...over,
-  } as jest.Mocked<OfferApi>;
+  } as Mocked<OfferApi>;
 }
 
-async function show(api: OfferApi, locate = jest.fn().mockResolvedValue(karen)): Promise<void> {
+async function show(api: OfferApi, locate = vi.fn().mockResolvedValue(karen)): Promise<void> {
   await act(async () => {
     render(
       <MantineProvider>
@@ -67,7 +69,7 @@ describe('Find a chemist', () => {
 
   test('asks with the location, then shows the offers as they come in, best first', async () => {
     const api = fakeApi({
-      status: jest.fn().mockResolvedValue(
+      status: vi.fn().mockResolvedValue(
         waiting(
           [offer('Galleria Chemist', 590, true, { rating: 4.4, ratings: 12 }), offer('Karen Hub Pharmacy', 900, false)],
           {
@@ -104,8 +106,8 @@ describe('Find a chemist', () => {
   test('chooses an offer after confirming, then follows it', async () => {
     const best = offer('Galleria Chemist', 590, true);
     const api = fakeApi({
-      request: jest.fn().mockResolvedValue(waiting([best])),
-      choose: jest.fn().mockResolvedValue({
+      request: vi.fn().mockResolvedValue(waiting([best])),
+      choose: vi.fn().mockResolvedValue({
         ...waiting([]),
         state: 'chosen',
         chosen: {
@@ -137,8 +139,8 @@ describe('Find a chemist', () => {
 
   test('shows why choosing failed', async () => {
     const api = fakeApi({
-      request: jest.fn().mockResolvedValue(waiting([offer('Galleria Chemist', 590, true)])),
-      choose: jest.fn().mockRejectedValue(new OfferApiError('One of these prescriptions is no longer available', 409)),
+      request: vi.fn().mockResolvedValue(waiting([offer('Galleria Chemist', 590, true)])),
+      choose: vi.fn().mockRejectedValue(new OfferApiError('One of these prescriptions is no longer available', 409)),
     });
     await show(api);
     await findChemist();
@@ -153,7 +155,7 @@ describe('Find a chemist', () => {
 
   test('says when no chemist is open nearby', async () => {
     const api = fakeApi({
-      request: jest.fn().mockResolvedValue({ ...waiting([]), state: 'cancelled', asked: 0, waiting: 0 }),
+      request: vi.fn().mockResolvedValue({ ...waiting([]), state: 'cancelled', asked: 0, waiting: 0 }),
     });
     await show(api);
     await findChemist();
@@ -163,7 +165,7 @@ describe('Find a chemist', () => {
 
   test('asks for the location when it is not shared', async () => {
     const api = fakeApi();
-    await show(api, jest.fn().mockRejectedValue(new Error('Allow My Afiax to use your location, then try again.')));
+    await show(api, vi.fn().mockRejectedValue(new Error('Allow My Afiax to use your location, then try again.')));
     await findChemist();
     expect(screen.getByText('Allow My Afiax to use your location, then try again.')).toBeInTheDocument();
     expect(api.request).not.toHaveBeenCalled();
@@ -172,7 +174,7 @@ describe('Find a chemist', () => {
   test('shows a request made earlier in this browser', async () => {
     localStorage.setItem('test-request', 'req-1');
     const api = fakeApi({
-      status: jest.fn().mockResolvedValue({
+      status: vi.fn().mockResolvedValue({
         ...waiting([]),
         state: 'ready',
         chosen: { offer: 'o', chemistName: 'Galleria Chemist', priceKes: 590, status: 'Ready to collect' },
@@ -185,7 +187,7 @@ describe('Find a chemist', () => {
 
   test('when nobody answered in time, offers to ask again', async () => {
     const api = fakeApi({
-      request: jest.fn().mockResolvedValue(waiting([], { expiresAt: inMinutes(-1), waiting: 0 })),
+      request: vi.fn().mockResolvedValue(waiting([], { expiresAt: inMinutes(-1), waiting: 0 })),
     });
     await show(api);
     await findChemist();
@@ -215,7 +217,7 @@ describe('Find a chemist: cancelling and time limits', () => {
 
   test('stops asking while chemists answer', async () => {
     const api = fakeApi({
-      cancel: jest.fn().mockResolvedValue({ ...waiting([]), state: 'cancelled', reason: 'You cancelled this request' }),
+      cancel: vi.fn().mockResolvedValue({ ...waiting([]), state: 'cancelled', reason: 'You cancelled this request' }),
     });
     await show(api);
     await findChemist();
@@ -237,8 +239,8 @@ describe('Find a chemist: cancelling and time limits', () => {
     const readyBy = new Date();
     readyBy.setHours(23, 59, 0, 0);
     const api = fakeApi({
-      status: jest.fn().mockResolvedValue(chosenStatus('chosen', readyBy.toISOString())),
-      cancel: jest.fn().mockResolvedValue({ ...waiting([]), state: 'cancelled', reason: 'You cancelled this request' }),
+      status: vi.fn().mockResolvedValue(chosenStatus('chosen', readyBy.toISOString())),
+      cancel: vi.fn().mockResolvedValue({ ...waiting([]), state: 'cancelled', reason: 'You cancelled this request' }),
     });
     await show(api);
     expect(screen.getByText(/If it is not ready by .*59, your order is released/)).toBeInTheDocument();
@@ -253,7 +255,7 @@ describe('Find a chemist: cancelling and time limits', () => {
 
   test('says by when to collect once it is ready', async () => {
     localStorage.setItem('test-request', 'req-1');
-    const api = fakeApi({ status: jest.fn().mockResolvedValue(chosenStatus('ready', '2026-11-26T10:00:00Z')) });
+    const api = fakeApi({ status: vi.fn().mockResolvedValue(chosenStatus('ready', '2026-11-26T10:00:00Z')) });
     await show(api);
     expect(screen.getByText(/^Collect by /)).toBeInTheDocument();
   });
@@ -261,7 +263,7 @@ describe('Find a chemist: cancelling and time limits', () => {
   test('says when the offers expired before choosing', async () => {
     localStorage.setItem('test-request', 'req-1');
     const reason = 'These offers have expired. Ask the chemists again for current prices.';
-    await show(fakeApi({ status: jest.fn().mockResolvedValue({ ...waiting([]), state: 'cancelled', reason }) }));
+    await show(fakeApi({ status: vi.fn().mockResolvedValue({ ...waiting([]), state: 'cancelled', reason }) }));
     expect(screen.getByRole('heading', { name: 'These offers have expired' })).toBeInTheDocument();
     expect(screen.getByText(reason)).toBeInTheDocument();
   });
@@ -269,7 +271,7 @@ describe('Find a chemist: cancelling and time limits', () => {
   test('explains a released order', async () => {
     localStorage.setItem('test-request', 'req-1');
     const reason = 'Galleria Chemist did not get it ready in time. Find another chemist.';
-    const api = fakeApi({ status: jest.fn().mockResolvedValue({ ...waiting([]), state: 'cancelled', reason }) });
+    const api = fakeApi({ status: vi.fn().mockResolvedValue({ ...waiting([]), state: 'cancelled', reason }) });
     await show(api);
     expect(screen.getByText('Your order was released')).toBeInTheDocument();
     expect(screen.getByText(reason)).toBeInTheDocument();
@@ -290,8 +292,8 @@ describe('Find a chemist: rating', () => {
   test('rates the chemist after collecting', async () => {
     localStorage.setItem('test-request', 'req-1');
     const api = fakeApi({
-      status: jest.fn().mockResolvedValue(collectedStatus()),
-      rate: jest.fn().mockResolvedValue(collectedStatus(4)),
+      status: vi.fn().mockResolvedValue(collectedStatus()),
+      rate: vi.fn().mockResolvedValue(collectedStatus(4)),
     });
     await show(api);
     expect(screen.getByText('How was Galleria Chemist?')).toBeInTheDocument();
@@ -311,7 +313,7 @@ describe('Find a chemist: rating', () => {
 
   test('shows a rating already given', async () => {
     localStorage.setItem('test-request', 'req-1');
-    await show(fakeApi({ status: jest.fn().mockResolvedValue(collectedStatus(5)) }));
+    await show(fakeApi({ status: vi.fn().mockResolvedValue(collectedStatus(5)) }));
     expect(screen.getByText('Thank you for rating Galleria Chemist.')).toBeInTheDocument();
     expect(screen.queryByText('How was Galleria Chemist?')).not.toBeInTheDocument();
   });
@@ -333,10 +335,10 @@ describe('Find a chemist: reviews', () => {
 
   test('opens a chemist’s reviews from its offer, and reports one', async () => {
     const api = fakeApi({
-      request: jest
+      request: vi
         .fn()
         .mockResolvedValue(waiting([offer('Galleria Chemist', 590, true, { rating: 4.4, ratings: 12 })])),
-      reviews: jest.fn().mockResolvedValue([{ id: 'r1', stars: 2, text: 'Rude staff', at: '2026-11-20T09:00:00Z' }]),
+      reviews: vi.fn().mockResolvedValue([{ id: 'r1', stars: 2, text: 'Rude staff', at: '2026-11-20T09:00:00Z' }]),
     });
     await show(api);
     await findChemist();
@@ -364,8 +366,8 @@ describe('Find a chemist: reviews', () => {
       chosen: { offer: 'o', chemistName: 'Galleria Chemist', priceKes: 590, status: 'Collected' },
     };
     const api = fakeApi({
-      status: jest.fn().mockResolvedValue(collected),
-      rate: jest.fn().mockResolvedValue({ ...collected, rated: 5 }),
+      status: vi.fn().mockResolvedValue(collected),
+      rate: vi.fn().mockResolvedValue({ ...collected, rated: 5 }),
     });
     await show(api);
     const fifth = screen.getByRole('radio', { name: '5', hidden: true });
@@ -387,9 +389,9 @@ describe('Find a chemist: delivery', () => {
   test('shows the delivery offer, and chooses delivery with directions', async () => {
     const offerWithDelivery = offer('Galleria Chemist', 590, true, { deliveryKes: 150, deliveryMinutes: 40 });
     const api = fakeApi({
-      request: jest.fn().mockResolvedValue({ ...waiting([offerWithDelivery]), position: karen }),
-      status: jest.fn().mockResolvedValue({ ...waiting([offerWithDelivery]), position: karen }),
-      choose: jest.fn().mockResolvedValue({ ...waiting([]), state: 'chosen' }),
+      request: vi.fn().mockResolvedValue({ ...waiting([offerWithDelivery]), position: karen }),
+      status: vi.fn().mockResolvedValue({ ...waiting([offerWithDelivery]), position: karen }),
+      choose: vi.fn().mockResolvedValue({ ...waiting([]), state: 'chosen' }),
     });
     await show(api);
     await findChemist();
@@ -415,7 +417,7 @@ describe('Find a chemist: delivery', () => {
 
   test('offers no delivery when the chemist does not deliver', async () => {
     const plain = { ...waiting([offer('Galleria Chemist', 590, true)]), position: karen };
-    const api = fakeApi({ request: jest.fn().mockResolvedValue(plain), status: jest.fn().mockResolvedValue(plain) });
+    const api = fakeApi({ request: vi.fn().mockResolvedValue(plain), status: vi.fn().mockResolvedValue(plain) });
     await show(api);
     await findChemist();
     await act(async () => {
@@ -428,7 +430,7 @@ describe('Find a chemist: delivery', () => {
   test('follows the rider, with the code and the arrival time', async () => {
     localStorage.setItem('test-request', 'req-1');
     const api = fakeApi({
-      status: jest.fn().mockResolvedValue({
+      status: vi.fn().mockResolvedValue({
         ...waiting([]),
         state: 'delivering',
         position: karen,
@@ -457,8 +459,8 @@ describe('Find a chemist: type your area', () => {
 
   test('asks from a place picked by name, without the location', async () => {
     const yaya = { label: 'Yaya Centre, Kilimani, Nairobi', position: { lat: -1.2925, lng: 36.7876 } };
-    const searchPlaces = jest.fn().mockResolvedValue([yaya]);
-    const locate = jest.fn();
+    const searchPlaces = vi.fn().mockResolvedValue([yaya]);
+    const locate = vi.fn();
     const api = fakeApi();
     await act(async () => {
       render(
@@ -499,7 +501,7 @@ describe('Find a chemist: type your area', () => {
 
 describe('The offer API on afiax-services', () => {
   test('sends the patient token and passes on refusals in their own words', async () => {
-    const fetchFn = jest
+    const fetchFn = vi
       .fn()
       .mockResolvedValueOnce({ ok: true, status: 201, json: async () => waiting([]) })
       .mockResolvedValueOnce({ ok: false, status: 409, json: async () => ({ message: 'That offer is not available' }) })

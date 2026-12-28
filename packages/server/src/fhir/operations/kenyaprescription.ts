@@ -49,7 +49,7 @@ export async function kenyaPrescriptionHandler(req: FhirRequest): Promise<FhirRe
   const prescribers: Record<string, Practitioner | undefined> = {};
   for (const ref of new Set(requests.map((r) => r.requester?.reference).filter((r) => r?.startsWith('Practitioner/')))) {
     prescribers[ref as string] = await ctx.repo
-      .readReference<Practitioner>({ reference: ref as string })
+      .readReference<Practitioner>({ reference: ref })
       .catch(() => undefined);
   }
   const facility = encounter.serviceProvider?.reference

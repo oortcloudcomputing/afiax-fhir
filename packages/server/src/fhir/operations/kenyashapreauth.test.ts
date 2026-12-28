@@ -20,23 +20,25 @@ import { addTestUser, withTestContext } from '../../test.setup';
 import { getProjectSystemRepo } from '../repo';
 import { KenyaShaPreauthExtension } from './kenyashapreauth';
 import { KenyaShaVisitExtension } from './kenyashavisit';
+import type { Mock } from 'vitest';
+import { vi } from 'vitest';
 
-jest.mock('../../country-pack/kenya/afyalink', () => ({
-  ...jest.requireActual('../../country-pack/kenya/afyalink'),
-  getKenyaAfyaLinkCredentials: jest.fn(),
+vi.mock('../../country-pack/kenya/afyalink', async () => ({
+  ...(await vi.importActual('../../country-pack/kenya/afyalink')),
+  getKenyaAfyaLinkCredentials: vi.fn(),
 }));
 
-jest.mock('../../country-pack/kenya/hie-preauths', () => ({
-  ...jest.requireActual('../../country-pack/kenya/hie-preauths'),
-  createKenyaHiePreauth: jest.fn(),
-  getKenyaHiePreauth: jest.fn(),
-  cancelKenyaHiePreauth: jest.fn(),
+vi.mock('../../country-pack/kenya/hie-preauths', async () => ({
+  ...(await vi.importActual('../../country-pack/kenya/hie-preauths')),
+  createKenyaHiePreauth: vi.fn(),
+  getKenyaHiePreauth: vi.fn(),
+  cancelKenyaHiePreauth: vi.fn(),
 }));
 
-jest.mock('../../country-pack/kenya/hie-visit', () => ({
-  ...jest.requireActual('../../country-pack/kenya/hie-visit'),
-  createKenyaHieOtpAuthorization: jest.fn(),
-  getKenyaHieAuthorizations: jest.fn(),
+vi.mock('../../country-pack/kenya/hie-visit', async () => ({
+  ...(await vi.importActual('../../country-pack/kenya/hie-visit')),
+  createKenyaHieOtpAuthorization: vi.fn(),
+  getKenyaHieAuthorizations: vi.fn(),
 }));
 
 const app = express();
@@ -49,8 +51,8 @@ describe('Encounter SHA preauth operation (Kenya)', () => {
   let patient: WithId<Patient>;
 
   const newEncounter = (extension?: Extension): Promise<WithId<Encounter>> =>
-    withTestContext(() =>
-      getProjectSystemRepo(project).createResource<Encounter>({
+    withTestContext(async () =>
+      (await getProjectSystemRepo(project)).createResource<Encounter>({
         resourceType: 'Encounter',
         meta: { project: project.id },
         status: extension ? 'in-progress' : 'planned',
@@ -72,15 +74,15 @@ describe('Encounter SHA preauth operation (Kenya)', () => {
         password: 'password!@#',
       })
     );
-    project = await withTestContext(() =>
-      getProjectSystemRepo(registered.project).updateResource<Project>({
+    project = await withTestContext(async () =>
+      (await getProjectSystemRepo(registered.project)).updateResource<Project>({
         ...registered.project,
         setting: [{ name: 'countryPack', valueString: 'kenya' }],
       })
     );
-    (getKenyaAfyaLinkCredentials as jest.Mock).mockReturnValue(credentials);
-    patient = await withTestContext(() =>
-      getProjectSystemRepo(project).createResource<Patient>({
+    (getKenyaAfyaLinkCredentials as Mock).mockReturnValue(credentials);
+    patient = await withTestContext(async () =>
+      (await getProjectSystemRepo(project)).createResource<Patient>({
         resourceType: 'Patient',
         meta: { project: project.id },
         name: [{ family: 'Wanjiru' }],
@@ -88,10 +90,10 @@ describe('Encounter SHA preauth operation (Kenya)', () => {
       })
     );
     const clinician = await withTestContext(() =>
-      addTestUser(project, {
+      addTestUser(project, { accessPolicy: {
         resourceType: 'AccessPolicy',
         resource: [{ resourceType: 'Encounter' }, { resourceType: 'Patient' }, { resourceType: 'Organization' }],
-      })
+      } })
     );
     token = clinician.accessToken;
   });
@@ -142,11 +144,11 @@ describe('Encounter SHA preauth operation (Kenya)', () => {
         { url: KenyaShaVisitExtension.serviceType, valueCode: 'OUTPATIENT' },
       ],
     });
-    (createKenyaHiePreauth as jest.Mock).mockResolvedValueOnce({ id: '77', status: 'PENDING_DOCTOR_APPROVAL' });
+    (createKenyaHiePreauth as Mock).mockResolvedValueOnce({ id: '77', status: 'PENDING_DOCTOR_APPROVAL' });
 
     const res = await call(encounter.id, createParams('SHA-09-001'));
     expect(res.status).toBe(200);
-    const [, consentToken, input, elective] = (createKenyaHiePreauth as jest.Mock).mock.calls[0];
+    const [, consentToken, input, elective] = (createKenyaHiePreauth as Mock).mock.calls[0];
     expect(consentToken).toBe('VISITTOKEN');
     expect(elective).toBe(false);
     expect(input).toMatchObject({
@@ -177,7 +179,7 @@ describe('Encounter SHA preauth operation (Kenya)', () => {
     const noAuth = await call(encounter.id, createParams('SHA-19-074'));
     expect(noAuth.status).toBe(400);
 
-    (createKenyaHieOtpAuthorization as jest.Mock).mockResolvedValueOnce({
+    (createKenyaHieOtpAuthorization as Mock).mockResolvedValueOnce({
       guid: 'auth-guid',
       token: 'PREVISIT',
       status: 'AUTHORIZED_PENDING_VISIT',
@@ -202,24 +204,24 @@ describe('Encounter SHA preauth operation (Kenya)', () => {
       'The pre-visit authorization is for SHA-19-074, not SHA-01-001.'
     );
 
-    (createKenyaHiePreauth as jest.Mock).mockResolvedValueOnce({ id: '78', status: 'PENDING_DOCTOR_APPROVAL' });
+    (createKenyaHiePreauth as Mock).mockResolvedValueOnce({ id: '78', status: 'PENDING_DOCTOR_APPROVAL' });
     const res = await call(encounter.id, [
       ...(createParams('SHA-19-074') ?? []),
       { name: 'expectedServiceStartDate', valueDateTime: '2026-12-01T08:00:00+03:00' },
     ]);
     expect(res.status).toBe(200);
-    const [, consentToken, input, elective] = (createKenyaHiePreauth as jest.Mock).mock.calls.at(-1);
+    const [, consentToken, input, elective] = (createKenyaHiePreauth as Mock).mock.calls.at(-1) as any[];
     expect(consentToken).toBe('PREVISIT');
     expect(elective).toBe(true);
     expect(input.expectedServiceStartDate).toBe('2026-12-01T08:00:00+03:00');
 
-    (getKenyaHiePreauth as jest.Mock).mockResolvedValueOnce({ id: '78', status: 'FINALISED' });
+    (getKenyaHiePreauth as Mock).mockResolvedValueOnce({ id: '78', status: 'FINALISED' });
     const status = await call(encounter.id, [{ name: 'action', valueCode: 'status' }]);
     expect(status.status).toBe(200);
     expect(getKenyaHiePreauth).toHaveBeenCalledWith(credentials, 'PREVISIT');
     expect((await preauthValue(encounter.id, KenyaShaPreauthExtension.preauthStatus))?.valueString).toBe('FINALISED');
 
-    (cancelKenyaHiePreauth as jest.Mock).mockResolvedValueOnce({ message: 'cancelled' });
+    (cancelKenyaHiePreauth as Mock).mockResolvedValueOnce({ message: 'cancelled' });
     const cancel = await call(encounter.id, [{ name: 'action', valueCode: 'cancel' }]);
     expect(cancel.status).toBe(200);
     expect(cancelKenyaHiePreauth).toHaveBeenCalledWith(credentials, 'PREVISIT', 'SHA-19-074');
@@ -242,7 +244,7 @@ describe('Encounter SHA preauth operation (Kenya)', () => {
     expect(early.status).toBe(400);
     expect(early.body.issue[0].details.text).toContain('AUTHORIZED_PENDING_VISIT');
 
-    (getKenyaHieAuthorizations as jest.Mock).mockResolvedValueOnce([
+    (getKenyaHieAuthorizations as Mock).mockResolvedValueOnce([
       { guid: 'g1', token: 'T1', status: 'AUTHORIZED_PENDING_VISIT' },
     ]);
     const refreshed = await call(encounter.id, [{ name: 'action', valueCode: 'authorization-status' }]);

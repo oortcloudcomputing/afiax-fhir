@@ -8,7 +8,7 @@ import { useMedplum } from '@medplum/react-hooks';
 import type { JSX } from 'react';
 import { useEffect, useMemo } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
-import { DoseSpotPharmacyDialog } from '../../components/pharmacy/DoseSpotPharmacyDialog';
+import { getDoseSpotSections } from '../../components/pharmacy/pharmacySections';
 import { normalizeCommunicationSearch } from '../../utils/communication-search';
 import classes from './MessagesPage.module.css';
 /**
@@ -21,6 +21,7 @@ export function MessagesPage(): JSX.Element {
   const location = useLocation();
   const medplum = useMedplum();
 
+  const sections = useMemo(() => getDoseSpotSections(), []);
   const currentSearch = useMemo(() => (location.search ? location.search.substring(1) : ''), [location.search]);
 
   const { normalizedSearch, parsedSearch } = useMemo(
@@ -81,7 +82,7 @@ export function MessagesPage(): JSX.Element {
         threadId={messageId}
         query={formatSearchQuery(parsedSearch).substring(1)}
         showPatientSummary={true}
-        pharmacyDialogComponent={DoseSpotPharmacyDialog}
+        sections={sections}
         allowPatientSelection={true}
         onNew={onNew}
         getThreadUri={getThreadUri}

@@ -18,23 +18,23 @@ import {
   buildKenyaDosage,
   buildKenyaPrescriptionIdentifiers,
   createReference,
+  FhirTaskCodeSystem,
   generateKenyaPrescriptionCode,
   getDhaGenericProductCoding,
+  getKenyaDepartmentConcept,
   getKenyaDoseUnit,
   getKenyaErxCategoryConcept,
   getKenyaErxCategoryForEncounter,
   getKenyaErxConformanceGaps,
-  getKenyaStructuredDoseError,
-  KenyaDefaultPrescriptionValidityDays,
-  KenyaErxCategories,
-  KenyaErxMedicationRequestProfile,
-  FhirTaskCodeSystem,
-  getKenyaDepartmentConcept,
   getKenyaOrderCategory,
   getKenyaOrderCategoryConcept,
   getKenyaOrderCodeError,
   getKenyaOrderPrice,
+  getKenyaStructuredDoseError,
   KenyaCdsOverrideExtensionUrl,
+  KenyaDefaultPrescriptionValidityDays,
+  KenyaErxCategories,
+  KenyaErxMedicationRequestProfile,
   KenyaHealthProductSystem,
   KenyaIchiSystem,
   KenyaInvestigationSystem,
@@ -132,8 +132,7 @@ export async function placeKenyaOrder(
     throw new OperationOutcomeError(badRequest(codeError));
   }
   const isMedication = category.resourceType === 'MedicationRequest';
-  const structured =
-    input.doseValue !== undefined || !!input.doseUnit || !!input.frequency || !!input.route;
+  const structured = input.doseValue !== undefined || !!input.doseUnit || !!input.frequency || !!input.route;
   if (isMedication && structured) {
     const doseError = getKenyaStructuredDoseError({ ...input });
     if (doseError) {
@@ -148,7 +147,9 @@ export async function placeKenyaOrder(
   }
   if (input.erxCategory && !KenyaErxCategories.some((c) => c.code === input.erxCategory)) {
     throw new OperationOutcomeError(
-      badRequest(`Unknown prescription category "${input.erxCategory}"; use ${KenyaErxCategories.map((c) => c.code).join(', ')}`)
+      badRequest(
+        `Unknown prescription category "${input.erxCategory}"; use ${KenyaErxCategories.map((c) => c.code).join(', ')}`
+      )
     );
   }
   if (input.quantity !== undefined && !(input.quantity > 0)) {
@@ -173,78 +174,81 @@ export async function placeKenyaOrder(
   const priority = input.priority ?? 'routine';
   const note = input.note?.trim() ? [{ text: input.note.trim(), time: now }] : undefined;
 
-  return ctx.repo.withTransaction(async () => {
-    let order: WithId<MedicationRequest | ServiceRequest>;
-    if (category.resourceType === 'MedicationRequest') {
-      order = await ctx.repo.createResource<MedicationRequest>(
-        buildKenyaMedicationRequest(input, encounter, {
-          orderCategory: getKenyaOrderCategoryConcept(category),
-          code,
-          display,
-          subject,
-          requester,
+  return ctx.repo.withTransaction(
+    async (repo) => {
+      let order: WithId<MedicationRequest | ServiceRequest>;
+      if (category.resourceType === 'MedicationRequest') {
+        order = await repo.createResource<MedicationRequest>(
+          buildKenyaMedicationRequest(input, encounter, {
+            orderCategory: getKenyaOrderCategoryConcept(category),
+            code,
+            display,
+            subject,
+            requester,
+            priority,
+            note,
+            now,
+          })
+        );
+      } else {
+        order = await repo.createResource<ServiceRequest>({
+          resourceType: 'ServiceRequest',
+          status: 'active',
+          intent: 'order',
           priority,
+          category: [getKenyaOrderCategoryConcept(category)],
+          code: { coding: [code], text: display },
+          subject,
+          encounter: createReference(encounter),
+          authoredOn: now,
+          requester: requester,
+          performerType: getKenyaDepartmentConcept(category.department),
           note,
-          now,
-        })
-      );
-    } else {
-      order = await ctx.repo.createResource<ServiceRequest>({
-        resourceType: 'ServiceRequest',
-        status: 'active',
+        });
+      }
+
+      const task = await repo.createResource<Task>({
+        resourceType: 'Task',
+        status: 'requested',
         intent: 'order',
         priority,
-        category: [getKenyaOrderCategoryConcept(category)],
-        code: { coding: [code], text: display },
-        subject,
+        code: { coding: [{ system: FhirTaskCodeSystem, code: 'fulfill', display: 'Fulfill the focal request' }] },
+        description: `${category.display}: ${display ?? code.code}`,
+        focus: createReference(order),
+        for: subject,
         encounter: createReference(encounter),
         authoredOn: now,
         requester: requester,
-        performerType: getKenyaDepartmentConcept(category.department),
-        note,
+        performerType: [getKenyaDepartmentConcept(category.department)],
+        businessStatus: { text: 'queued' },
       });
-    }
 
-    const task = await ctx.repo.createResource<Task>({
-      resourceType: 'Task',
-      status: 'requested',
-      intent: 'order',
-      priority,
-      code: { coding: [{ system: FhirTaskCodeSystem, code: 'fulfill', display: 'Fulfill the focal request' }] },
-      description: `${category.display}: ${display ?? code.code}`,
-      focus: createReference(order),
-      for: subject,
-      encounter: createReference(encounter),
-      authoredOn: now,
-      requester: requester,
-      performerType: [getKenyaDepartmentConcept(category.department)],
-      businessStatus: { text: 'queued' },
-    });
+      const price = getKenyaOrderPrice(ctx.project.setting, code);
+      const quantity = category.resourceType === 'MedicationRequest' ? (input.quantity ?? 1) : 1;
+      const chargeItem = await repo.createResource<ChargeItem>({
+        resourceType: 'ChargeItem',
+        status: 'billable',
+        code: { coding: [code], text: display },
+        subject,
+        context: createReference(encounter),
+        occurrenceDateTime: now,
+        enteredDate: now,
+        enterer: ctx.profile as ChargeItem['enterer'],
+        quantity: { value: quantity },
+        priceOverride: price !== undefined ? { value: price * quantity, currency: 'KES' } : undefined,
+        overrideReason: price !== undefined ? `Facility price list: KES ${price} each` : undefined,
+        note:
+          price === undefined
+            ? [{ text: `No price on the facility price list for ${code.code}; price to be set at billing.`, time: now }]
+            : undefined,
+        // The order being billed (ChargeItem.service only takes performed events, not requests)
+        supportingInformation: [createReference(order)],
+      });
 
-    const price = getKenyaOrderPrice(ctx.project.setting, code);
-    const quantity = category.resourceType === 'MedicationRequest' ? (input.quantity ?? 1) : 1;
-    const chargeItem = await ctx.repo.createResource<ChargeItem>({
-      resourceType: 'ChargeItem',
-      status: 'billable',
-      code: { coding: [code], text: display },
-      subject,
-      context: createReference(encounter),
-      occurrenceDateTime: now,
-      enteredDate: now,
-      enterer: ctx.profile as ChargeItem['enterer'],
-      quantity: { value: quantity },
-      priceOverride: price !== undefined ? { value: price * quantity, currency: 'KES' } : undefined,
-      overrideReason: price !== undefined ? `Facility price list: KES ${price} each` : undefined,
-      note:
-        price === undefined
-          ? [{ text: `No price on the facility price list for ${code.code}; price to be set at billing.`, time: now }]
-          : undefined,
-      // The order being billed (ChargeItem.service only takes performed events, not requests)
-      supportingInformation: [createReference(order) as Reference],
-    });
-
-    return { order, task, chargeItem };
-  });
+      return { order, task, chargeItem };
+    },
+    { resourceTypes: ['ChargeItem', 'MedicationRequest', 'ServiceRequest', 'Task'], source: 'kenya.orders' }
+  );
 }
 
 interface MedicationRequestContext {
@@ -283,9 +287,12 @@ export function buildKenyaMedicationRequest(
       })
     : { text: input.dosageText?.trim() };
   const unit = structured ? getKenyaDoseUnit(input.doseUnit) : undefined;
-  const erxCategory = (input.erxCategory as KenyaErxCategoryCode | undefined) ?? getKenyaErxCategoryForEncounter(encounter.class);
+  const erxCategory =
+    (input.erxCategory as KenyaErxCategoryCode | undefined) ?? getKenyaErxCategoryForEncounter(encounter.class);
   const start = c.now.slice(0, 10);
-  const end = new Date(Date.parse(c.now) + KenyaDefaultPrescriptionValidityDays * 86_400_000).toISOString().slice(0, 10);
+  const end = new Date(Date.parse(c.now) + KenyaDefaultPrescriptionValidityDays * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
   const dhaCoding = getDhaGenericProductCoding(c.code);
 
   const request: MedicationRequest = {

@@ -420,7 +420,7 @@ async function createIhrAuditEvent(
   const auditEvent = createAuditEvent(
     RestfulOperationType,
     OperationInteraction,
-    ctx.project.id,
+    ctx.project,
     ctx.profile,
     undefined,
     AuditEventOutcome.Success,

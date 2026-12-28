@@ -2,14 +2,19 @@
 // SPDX-License-Identifier: Apache-2.0
 import { FileBuilder, loadDataType } from '@medplum/core';
 import { escapeIdentifier } from 'pg';
+import type { Mock, MockInstance } from 'vitest';
 import { loadTestConfig } from '../config/loader';
 import { closeDatabase, DatabaseMode, getDatabasePool, initDatabase } from '../database';
+import { GLOBAL_SHARD_ID } from '../fhir/sharding';
+import { globalLogger } from '../logger';
 import {
   buildCreateTables,
   buildSchema,
   columnDefinitionsEqual,
   combine,
   executeMigrationActions,
+  generateConstraintsActions,
+  generateIndexesActions,
   generateMigrationActions,
   getCreateTableQueries,
   indexStructureDefinitionsAndSearchParameters,
@@ -28,13 +33,13 @@ import type {
 } from './types';
 
 describe('Generator', () => {
-  let consoleLogSpy: jest.SpyInstance;
+  let consoleLogSpy: MockInstance;
   beforeAll(async () => {
     indexStructureDefinitionsAndSearchParameters();
 
     const config = await loadTestConfig();
     await initDatabase(config);
-    consoleLogSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
+    consoleLogSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
   });
 
   afterAll(async () => {
@@ -48,22 +53,29 @@ describe('Generator', () => {
       buildSchema(schemaBuilder);
       expect(() => schemaBuilder.toString()).not.toThrow();
     });
+
+    test('creates btree_gist extension', () => {
+      const schemaBuilder = new FileBuilder();
+      buildSchema(schemaBuilder);
+      expect(schemaBuilder.toString()).toContain('CREATE EXTENSION IF NOT EXISTS btree_gist;');
+    });
   });
 
   describe('generateMigrationActions', () => {
+    const shardId = GLOBAL_SHARD_ID;
     test('generates migration without errors', async () => {
-      await expect(() =>
+      await expect(
         generateMigrationActions({
-          dbClient: getDatabasePool(DatabaseMode.WRITER),
+          dbClient: getDatabasePool(DatabaseMode.WRITER, shardId),
           dropUnmatchedIndexes: false,
           analyzeResourceTables: true,
         })
-      ).resolves.not.toThrow();
+      ).resolves.toBeDefined();
     });
 
     test('returns PhasalMigration with preDeploy and postDeploy arrays', async () => {
       const result = await generateMigrationActions({
-        dbClient: getDatabasePool(DatabaseMode.WRITER),
+        dbClient: getDatabasePool(DatabaseMode.WRITER, shardId),
         dropUnmatchedIndexes: false,
         analyzeResourceTables: false,
       });
@@ -107,7 +119,7 @@ describe('Generator', () => {
       });
 
       const result = await generateMigrationActions({
-        dbClient: getDatabasePool(DatabaseMode.WRITER),
+        dbClient: getDatabasePool(DatabaseMode.WRITER, shardId),
       });
 
       expect(result.preDeploy).toContainEqual(expect.objectContaining({ type: 'CREATE_TABLE' }));
@@ -330,6 +342,22 @@ describe('Generator', () => {
 
           return expectedCols;
         }),
+        {
+          name: '__birthdate',
+          type: 'DATERANGE',
+        },
+        {
+          name: '__birthdateSort',
+          type: 'DATE',
+        },
+        {
+          name: '__deathDate',
+          type: 'TSTZRANGE',
+        },
+        {
+          name: '__deathDateSort',
+          type: 'TIMESTAMPTZ',
+        },
       ];
 
       const sortFn = (a: { name: string }, b: { name: string }): number => a.name.localeCompare(b.name);
@@ -339,6 +367,101 @@ describe('Generator', () => {
       for (let i = 0; i < actual.length; i++) {
         expect(columnDefinitionsEqual(table, actual[i], expected[i])).toBe(true);
       }
+    });
+
+    describe('search parameter index variants', () => {
+      function getTable(resourceType: 'Task' | 'Appointment' | 'Observation' | 'MedicationRequest'): TableDefinition {
+        const result: SchemaDefinition = { tables: [], functions: [] };
+        buildCreateTables(result, resourceType);
+        return result.tables.find((t) => t.name === resourceType) as TableDefinition;
+      }
+
+      function getIndexColumns(table: TableDefinition): string[][] {
+        return table.indexes.map((i) => i.columns.map((c) => (typeof c === 'string' ? c : c.name)));
+      }
+
+      test('Task indexes replaced with project-scoped variants', () => {
+        const columns = getIndexColumns(getTable('Task'));
+        expect(columns).toContainEqual(['projectId', 'status', 'lastUpdated']);
+        expect(columns).toContainEqual(['projectId', 'authoredOn']);
+        expect(columns).toContainEqual(['projectId', 'dueDate']);
+        expect(columns).toContainEqual(['projectId', 'priority']);
+        expect(columns).toContainEqual(['projectId', '___tag']);
+        expect(columns).toContainEqual(['projectId', '___tagTextTrgm']);
+        expect(columns).toContainEqual(['projectId', '__code']);
+        expect(columns).toContainEqual(['projectId', '__codeTextTrgm']);
+        expect(columns).toContainEqual(['projectId', '__dueDate', '__dueDateSort']);
+        expect(columns).toContainEqual(['projectId', '__authoredOn', '__authoredOnSort']);
+
+        for (const plain of [
+          ['status'],
+          ['authoredOn'],
+          ['dueDate'],
+          ['priority'],
+          ['___tag'],
+          ['___tagTextTrgm'],
+          ['__code'],
+          ['__codeTextTrgm'],
+          ['__dueDate', '__dueDateSort'],
+          ['__authoredOn', '__authoredOnSort'],
+        ]) {
+          expect(columns).not.toContainEqual(plain);
+        }
+      });
+
+      test('date project-scopes btree index but leaves range index unscoped', () => {
+        const table = getTable('Appointment');
+        const columns = getIndexColumns(table);
+        expect(columns).toContainEqual(['date']);
+        expect(columns).toContainEqual(['projectId', 'date']);
+        expect(columns).toContainEqual(['__date', '__dateSort']);
+        expect(columns).not.toContainEqual(['projectId', '__date', '__dateSort']);
+
+        const queries = getCreateTableQueries(table, { includeIfExists: false });
+        expect(queries).toContain(
+          'CREATE INDEX "Appointment___date_sorted_idx" ON "Appointment" USING gist ("__date", "__dateSort")'
+        );
+        expect(queries).toContain(
+          'CREATE INDEX "Appointment___end_sorted_idx" ON "Appointment" USING gist ("__end", "__endSort")'
+        );
+      });
+
+      test('array date is not project-scoped', () => {
+        const columns = getIndexColumns(getTable('MedicationRequest'));
+        expect(columns).toContainEqual(['date']);
+        expect(columns).toContainEqual(['__date', '__dateSort']);
+        expect(columns).not.toContainEqual(['projectId', 'date']);
+        expect(columns).not.toContainEqual(['projectId', '__date', '__dateSort']);
+      });
+
+      test('Observation subject with date sort suffix', () => {
+        const columns = getIndexColumns(getTable('Observation'));
+        expect(columns).toContainEqual(['subject']);
+        expect(columns).toContainEqual(['subject', 'date']);
+      });
+
+      test('HumanName project-scopes its GIN indexes and keeps unscoped btree ones', () => {
+        const schemaBuilder = new FileBuilder();
+        buildSchema(schemaBuilder);
+        const schema = schemaBuilder.toString();
+
+        expect(schema).toContain('"projectId" UUID');
+        for (const column of ['name', 'given', 'family']) {
+          expect(schema).toContain(`CREATE INDEX "HumanName_${column}_idx" ON "HumanName" ("${column}");`);
+          expect(schema).toContain(
+            `CREATE INDEX "HumanName_projectId_${column}_idx" ON "HumanName" ("projectId", "${column}");`
+          );
+          expect(schema).not.toContain(`"HumanName_${column}Trgm_idx"`);
+          expect(schema).toContain(
+            `CREATE INDEX "HumanName_projectId_${column}Trgm_idx" ON "HumanName" USING gin ("projectId", ${column} gin_trgm_ops);`
+          );
+          expect(schema).not.toContain(`"HumanName_${column}_idx_tsv"`);
+          expect(schema).toContain(
+            `CREATE INDEX "HumanName_projectId_${column}_idx_tsv" ON "HumanName" USING gin ("projectId", `
+          );
+        }
+        expect(schema).not.toContain('"HumanName_projectId_resourceId_idx"');
+      });
     });
 
     describe('identity columns', () => {
@@ -393,6 +516,165 @@ describe('Generator', () => {
     });
   });
 
+  describe('generateConstraintsActions', () => {
+    test('logs when start has an unmatched constraint', () => {
+      const loggerSpy = vi.spyOn(globalLogger, 'info').mockImplementation(() => {});
+
+      const startTable: TableDefinition = {
+        name: 'TestTable',
+        columns: [{ name: 'id', type: 'UUID', primaryKey: true, notNull: true }],
+        indexes: [],
+        constraints: [{ type: 'check', name: 'leftover_check', expression: 'id IS NOT NULL' }],
+      };
+      const targetTable: TableDefinition = {
+        name: 'TestTable',
+        columns: [{ name: 'id', type: 'UUID', primaryKey: true, notNull: true }],
+        indexes: [],
+        constraints: [],
+      };
+
+      const result = generateConstraintsActions(startTable, targetTable);
+
+      expect(result.preDeploy).toEqual([]);
+      expect(result.postDeploy).toEqual([]);
+      expect(loggerSpy).toHaveBeenCalledWith('[TestTable] Existing constraint should not exist: id IS NOT NULL');
+
+      loggerSpy.mockRestore();
+    });
+  });
+
+  describe('generateIndexesActions', () => {
+    const shardId = GLOBAL_SHARD_ID;
+    test('allows a primary key to satisfy a structurally identical unique index declaration', () => {
+      const startTable: TableDefinition = {
+        name: 'Coding',
+        columns: [{ name: 'id', type: 'BIGSERIAL', primaryKey: true }],
+        indexes: [
+          {
+            columns: ['id'],
+            indexType: 'btree',
+            unique: true,
+            indexdef: 'CREATE UNIQUE INDEX "Coding_pkey" ON public."Coding" USING btree (id)',
+          },
+        ],
+      };
+      const targetTable: TableDefinition = {
+        name: 'Coding',
+        columns: [{ name: 'id', type: 'BIGSERIAL', primaryKey: true }],
+        indexes: [{ columns: ['id'], indexType: 'btree', unique: true }],
+      };
+
+      const result = generateIndexesActions(startTable, targetTable, {
+        dbClient: getDatabasePool(DatabaseMode.WRITER, shardId),
+        dropUnmatchedIndexes: true,
+      });
+
+      expect(result).toEqual({ preDeploy: [], postDeploy: [] });
+    });
+
+    test('drops concurrent rebuild indexes instead of valid indexes with the same definition', () => {
+      const primaryKeyDefinition = {
+        columns: ['resourceId', 'targetId', 'code'],
+        indexType: 'btree' as const,
+        unique: true,
+      };
+      const targetIdDefinition = {
+        columns: ['targetId', 'code'],
+        indexType: 'btree' as const,
+        include: ['resourceId'],
+      };
+      const startTable: TableDefinition = {
+        name: 'AuditEvent_References',
+        columns: [],
+        indexes: [
+          {
+            ...primaryKeyDefinition,
+            indexdef:
+              'CREATE UNIQUE INDEX "AuditEvent_References_pkey_ccnew" ON public."AuditEvent_References" USING btree ("resourceId", "targetId", code)',
+          },
+          {
+            ...primaryKeyDefinition,
+            indexdef:
+              'CREATE UNIQUE INDEX "AuditEvent_References_pkey" ON public."AuditEvent_References" USING btree ("resourceId", "targetId", code)',
+          },
+          {
+            ...targetIdDefinition,
+            indexdef:
+              'CREATE INDEX "AuditEvent_References_targetId_code_idx_ccnew" ON public."AuditEvent_References" USING btree ("targetId", code) INCLUDE ("resourceId")',
+          },
+          {
+            ...targetIdDefinition,
+            indexdef:
+              'CREATE INDEX "AuditEvent_References_targetId_code_idx" ON public."AuditEvent_References" USING btree ("targetId", code) INCLUDE ("resourceId")',
+          },
+        ],
+      };
+      const targetTable: TableDefinition = {
+        name: 'AuditEvent_References',
+        columns: [],
+        compositePrimaryKey: primaryKeyDefinition.columns,
+        indexes: [targetIdDefinition],
+      };
+
+      const result = generateIndexesActions(startTable, targetTable, {
+        dbClient: getDatabasePool(DatabaseMode.WRITER, shardId),
+        dropUnmatchedIndexes: true,
+      });
+
+      expect(result).toEqual({
+        preDeploy: [
+          { type: 'DROP_INDEX', indexName: 'AuditEvent_References_pkey_ccnew' },
+          { type: 'DROP_INDEX', indexName: 'AuditEvent_References_targetId_code_idx_ccnew' },
+        ],
+        postDeploy: [],
+      });
+    });
+
+    test('creates GIN index with fastupdate before WHERE', () => {
+      const startTable: TableDefinition = { name: 'Task', columns: [], indexes: [] };
+      const targetTable: TableDefinition = {
+        name: 'Task',
+        columns: [],
+        indexes: [
+          {
+            indexNameOverride: 'Task_open_idx',
+            indexType: 'gin',
+            columns: ['projectId', 'status'],
+            where: 'deleted = false',
+            fastupdate: false,
+          },
+        ],
+      };
+
+      const result = generateIndexesActions(startTable, targetTable, {
+        dbClient: getDatabasePool(DatabaseMode.WRITER, shardId),
+      });
+
+      expect(result.postDeploy).toEqual([
+        {
+          type: 'CREATE_INDEX',
+          indexName: 'Task_open_idx',
+          createIndexSql:
+            'CREATE INDEX CONCURRENTLY IF NOT EXISTS "Task_open_idx" ON "Task" USING gin ("projectId", "status") WITH (fastupdate = off) WHERE (deleted = false)',
+        },
+      ]);
+    });
+
+    test('rejects fastupdate on non-GIN index', () => {
+      const targetTable: TableDefinition = {
+        name: 'Task',
+        columns: [],
+        indexes: [{ columns: ['status'], indexType: 'btree', fastupdate: false }],
+      };
+
+      expect(() =>
+        generateIndexesActions({ name: 'Task', columns: [], indexes: [] }, targetTable, {
+          dbClient: getDatabasePool(DatabaseMode.WRITER, shardId),
+        })
+      ).toThrow('fastupdate is only supported for GIN indexes');
+    });
+  });
+
   describe('parseIndexName', () => {
     test('parse index name with quotes', () => {
       const indexdef = 'CREATE INDEX "Account_Token_code_idx" ON "Account_Token" USING btree (code)';
@@ -429,12 +711,14 @@ type MigrationActionTestCase = {
   action: MigrationAction;
   builderExpected: string | string[];
   executionCheck: (mocks: {
-    mockQuery: jest.SpyInstance;
-    mockAnalyzeTable: jest.SpyInstance;
-    mockIdempotentCreateIndex: jest.SpyInstance;
-    mockNonBlockingAlterColumnNotNull: jest.SpyInstance;
-    mockNonBlockingAddCheckConstraint: jest.SpyInstance;
-    mockClient: { query: jest.Mock };
+    mockQuery: MockInstance;
+    mockAnalyzeTable: MockInstance;
+    mockDropInvalidIndexConcurrently: MockInstance;
+    mockReindexConcurrently: MockInstance;
+    mockIdempotentCreateIndex: MockInstance;
+    mockNonBlockingAlterColumnNotNull: MockInstance;
+    mockNonBlockingAddCheckConstraint: MockInstance;
+    mockClient: { query: Mock };
     results: MigrationActionResult[];
   }) => void;
 };
@@ -604,6 +888,27 @@ const migrationActionTestCases: MigrationActionTestCase[] = [
     },
   },
   {
+    name: 'DROP_INVALID_INDEX',
+    action: { type: 'DROP_INVALID_INDEX', schemaName: 'public', indexName: 'Patient_name_idx_ccnew' },
+    builderExpected: "await fns.dropInvalidIndexConcurrently(client, results, 'public', 'Patient_name_idx_ccnew');",
+    executionCheck: ({ mockDropInvalidIndexConcurrently, mockClient, results }) => {
+      expect(mockDropInvalidIndexConcurrently).toHaveBeenCalledWith(
+        mockClient,
+        results,
+        'public',
+        'Patient_name_idx_ccnew'
+      );
+    },
+  },
+  {
+    name: 'REINDEX_CONCURRENTLY',
+    action: { type: 'REINDEX_CONCURRENTLY', target: 'INDEX', name: 'Patient_name_idx' },
+    builderExpected: 'await fns.reindexConcurrently(client, results, \'INDEX\', "Patient_name_idx");',
+    executionCheck: ({ mockReindexConcurrently, mockClient, results }) => {
+      expect(mockReindexConcurrently).toHaveBeenCalledWith(mockClient, results, 'INDEX', 'Patient_name_idx');
+    },
+  },
+  {
     name: 'ADD_CONSTRAINT',
     action: {
       type: 'ADD_CONSTRAINT',
@@ -626,24 +931,28 @@ const migrationActionTestCases: MigrationActionTestCase[] = [
 ];
 
 describe('writeActionsToBuilder and executeMigrationActions', () => {
-  let mockClient: { query: jest.Mock };
-  let mockQuery: jest.SpyInstance;
-  let mockAnalyzeTable: jest.SpyInstance;
-  let mockIdempotentCreateIndex: jest.SpyInstance;
-  let mockNonBlockingAlterColumnNotNull: jest.SpyInstance;
-  let mockNonBlockingAddCheckConstraint: jest.SpyInstance;
+  let mockClient: { query: Mock };
+  let mockQuery: MockInstance;
+  let mockAnalyzeTable: MockInstance;
+  let mockDropInvalidIndexConcurrently: MockInstance;
+  let mockReindexConcurrently: MockInstance;
+  let mockIdempotentCreateIndex: MockInstance;
+  let mockNonBlockingAlterColumnNotNull: MockInstance;
+  let mockNonBlockingAddCheckConstraint: MockInstance;
 
   beforeEach(() => {
-    mockClient = { query: jest.fn() };
-    mockQuery = jest.spyOn(fns, 'query').mockResolvedValue({ rows: [], rowCount: 0 } as any);
-    mockAnalyzeTable = jest.spyOn(fns, 'analyzeTable').mockResolvedValue(undefined);
-    mockIdempotentCreateIndex = jest.spyOn(fns, 'idempotentCreateIndex').mockResolvedValue(undefined);
-    mockNonBlockingAlterColumnNotNull = jest.spyOn(fns, 'nonBlockingAlterColumnNotNull').mockResolvedValue(undefined);
-    mockNonBlockingAddCheckConstraint = jest.spyOn(fns, 'nonBlockingAddCheckConstraint').mockResolvedValue(undefined);
+    mockClient = { query: vi.fn() };
+    mockQuery = vi.spyOn(fns, 'query').mockResolvedValue({ rows: [], rowCount: 0 } as any);
+    mockAnalyzeTable = vi.spyOn(fns, 'analyzeTable').mockResolvedValue(undefined);
+    mockDropInvalidIndexConcurrently = vi.spyOn(fns, 'dropInvalidIndexConcurrently').mockResolvedValue(undefined);
+    mockReindexConcurrently = vi.spyOn(fns, 'reindexConcurrently').mockResolvedValue(undefined);
+    mockIdempotentCreateIndex = vi.spyOn(fns, 'idempotentCreateIndex').mockResolvedValue(undefined);
+    mockNonBlockingAlterColumnNotNull = vi.spyOn(fns, 'nonBlockingAlterColumnNotNull').mockResolvedValue(undefined);
+    mockNonBlockingAddCheckConstraint = vi.spyOn(fns, 'nonBlockingAddCheckConstraint').mockResolvedValue(undefined);
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   test('writePreDeployActionsToBuilder generates boilerplate', () => {
@@ -669,7 +978,7 @@ import type { CustomPostDeployMigration } from './types';
 
 export const migration: CustomPostDeployMigration = {
   type: 'custom',
-  prepareJobData: (asyncJob) => prepareCustomMigrationJobData(asyncJob),
+  prepareJobData: prepareCustomMigrationJobData,
   run: async (repo, job, jobData) => runCustomMigration(repo, job, jobData, callback),
 };
 
@@ -720,6 +1029,8 @@ async function callback(client: PoolClient, results: MigrationActionResult[]): P
     executionCheck({
       mockQuery,
       mockAnalyzeTable,
+      mockDropInvalidIndexConcurrently,
+      mockReindexConcurrently,
       mockIdempotentCreateIndex,
       mockNonBlockingAlterColumnNotNull,
       mockNonBlockingAddCheckConstraint,

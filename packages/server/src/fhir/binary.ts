@@ -71,7 +71,7 @@ async function handleBinaryWriteRequest(req: Request, res: Response): Promise<vo
       //   except for the special case where the content is actually a Binary resource.
       // """
       const resource = body as Binary;
-      const binary = await (create ? repo.createResource<Binary>(resource) : repo.updateResource<Binary>(resource));
+      const binary = await (create ? repo.createResource(resource) : repo.updateResource(resource));
       await sendFhirResponse(req, res, create ? created : allOk, binary);
       return;
     }
@@ -151,11 +151,14 @@ export async function uploadBinaryData(
     contentType: options?.contentType ?? DEFAULT_CONTENT_TYPE,
     securityContext: options?.securityContext ? { reference: options.securityContext } : undefined,
   };
-  const binary = await (options?.id ? repo.updateResource<Binary>(resource) : repo.createResource<Binary>(resource));
+  // New content needs a new version even when the metadata is unchanged, so the write checks run and earlier content is kept
+  const binary = await (options?.id
+    ? repo.updateResource(resource, { forceNewVersion: true, skipBinaryCopy: true })
+    : repo.createResource(resource));
 
   const contentType = options?.contentType ?? DEFAULT_CONTENT_TYPE;
   await getBinaryStorage().writeBinary(binary, options?.filename, contentType, source);
 
-  binary.url = await getPresignedUrl(binary);
+  binary.url = await getPresignedUrl(repo, binary);
   return binary;
 }

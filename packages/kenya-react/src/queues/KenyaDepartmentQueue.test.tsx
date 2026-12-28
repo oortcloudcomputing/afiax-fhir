@@ -6,6 +6,7 @@ import { MockClient } from '@medplum/mock';
 import { within } from '@testing-library/react';
 import { act, fireEvent, renderWithMedplum, screen, waitFor } from '../test-utils/render';
 import { KenyaDepartmentQueue } from './KenyaDepartmentQueue';
+import { vi } from 'vitest';
 
 async function labTask(medplum: MockClient, description: string): Promise<Task> {
   const patient = await medplum.createResource<Patient>({
@@ -37,7 +38,7 @@ describe('KenyaDepartmentQueue', () => {
     const medplum = new MockClient();
     const task = await labTask(medplum, 'Laboratory: Full blood count');
     await act(async () => {
-      renderWithMedplum(medplum, <KenyaDepartmentQueue department="laboratory" onDepartmentChange={jest.fn()} />);
+      renderWithMedplum(medplum, <KenyaDepartmentQueue department="laboratory" onDepartmentChange={vi.fn()} />);
     });
     expect(await screen.findByText('Laboratory: Full blood count')).toBeInTheDocument();
     await act(async () => {
@@ -76,10 +77,10 @@ describe('KenyaDepartmentQueue', () => {
       performerType: [{ coding: [{ system: KenyaDepartmentSystem, code: 'pharmacy' }], text: 'Pharmacy' }],
       authoredOn: new Date().toISOString(),
     });
-    const post = jest.spyOn(medplum, 'post').mockResolvedValue({ resourceType: 'Parameters' });
-    const create = jest.spyOn(medplum, 'createResource');
+    const post = vi.spyOn(medplum, 'post').mockResolvedValue({ resourceType: 'Parameters' });
+    const create = vi.spyOn(medplum, 'createResource');
     await act(async () => {
-      renderWithMedplum(medplum, <KenyaDepartmentQueue department="pharmacy" onDepartmentChange={jest.fn()} />);
+      renderWithMedplum(medplum, <KenyaDepartmentQueue department="pharmacy" onDepartmentChange={vi.fn()} />);
     });
     expect(screen.getByLabelText(/Prescription code/)).toBeInTheDocument();
     expect(await screen.findByText('Pharmacy: Amoxicillin 500 mg capsule')).toBeInTheDocument();
@@ -100,7 +101,7 @@ describe('KenyaDepartmentQueue', () => {
     const medplum = new MockClient();
     const task = await labTask(medplum, 'Laboratory: Malaria RDT');
     await act(async () => {
-      renderWithMedplum(medplum, <KenyaDepartmentQueue department="laboratory" onDepartmentChange={jest.fn()} />);
+      renderWithMedplum(medplum, <KenyaDepartmentQueue department="laboratory" onDepartmentChange={vi.fn()} />);
     });
     await act(async () => {
       fireEvent.click(await screen.findByRole('button', { name: 'Complete' }));
@@ -112,19 +113,19 @@ describe('KenyaDepartmentQueue', () => {
   });
 
   test('reloads every 30 seconds and on Refresh', async () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     try {
       const medplum = new MockClient();
       await act(async () => {
-        renderWithMedplum(medplum, <KenyaDepartmentQueue department="laboratory" onDepartmentChange={jest.fn()} />);
+        renderWithMedplum(medplum, <KenyaDepartmentQueue department="laboratory" onDepartmentChange={vi.fn()} />);
       });
       await act(async () => {
-        await jest.advanceTimersByTimeAsync(100);
+        await vi.advanceTimersByTimeAsync(100);
       });
       expect(screen.getByText(/refreshes every 30 seconds/)).toBeInTheDocument();
-      const searchSpy = jest.spyOn(medplum, 'search');
+      const searchSpy = vi.spyOn(medplum, 'search');
       await act(async () => {
-        await jest.advanceTimersByTimeAsync(30_000);
+        await vi.advanceTimersByTimeAsync(30_000);
       });
       expect(searchSpy).toHaveBeenCalledTimes(1);
       await act(async () => {
@@ -132,13 +133,13 @@ describe('KenyaDepartmentQueue', () => {
       });
       expect(searchSpy).toHaveBeenCalledTimes(2);
     } finally {
-      jest.useRealTimers();
+      vi.useRealTimers();
     }
   });
 
   test('switching department is left to the host app', async () => {
     const medplum = new MockClient();
-    const onDepartmentChange = jest.fn();
+    const onDepartmentChange = vi.fn();
     await act(async () => {
       renderWithMedplum(
         medplum,

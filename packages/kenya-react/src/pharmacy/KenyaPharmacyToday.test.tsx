@@ -6,6 +6,7 @@ import { MockClient } from '@medplum/mock';
 import { within } from '@testing-library/react';
 import { act, fireEvent, renderWithMedplum, screen, waitFor } from '../test-utils/render';
 import { KenyaPharmacyToday } from './KenyaPharmacyToday';
+import { vi } from 'vitest';
 
 async function prescribe(
   medplum: MockClient,
@@ -90,7 +91,7 @@ describe('KenyaPharmacyToday', () => {
   test('Dispense all asks first, then dispenses each medicine through $kenya-dispense', async () => {
     const medplum = new MockClient();
     await setup(medplum);
-    const post = jest.spyOn(medplum, 'post').mockResolvedValue({ resourceType: 'Parameters' });
+    const post = vi.spyOn(medplum, 'post').mockResolvedValue({ resourceType: 'Parameters' });
     await act(async () => {
       renderWithMedplum(medplum, <KenyaPharmacyToday />);
     });
@@ -124,7 +125,7 @@ describe('KenyaPharmacyToday', () => {
       performer: actor,
     });
     const search = medplum.search.bind(medplum);
-    jest.spyOn(medplum, 'search').mockImplementation(((type: string, query: unknown, options: unknown) =>
+    vi.spyOn(medplum, 'search').mockImplementation(((type: string, query: unknown, options: unknown) =>
       type === 'MedicationDispense'
         ? Promise.resolve<Bundle>({
             resourceType: 'Bundle',

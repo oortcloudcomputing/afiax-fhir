@@ -1,6 +1,5 @@
 // SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
 // SPDX-License-Identifier: Apache-2.0
-import { MantineProvider } from '@mantine/core';
 import { Notifications } from '@mantine/notifications';
 import { KenyaShaClaimsSecretNames } from '@medplum/core';
 import { MockClient } from '@medplum/mock';
@@ -8,6 +7,7 @@ import { MedplumProvider } from '@medplum/react';
 import { MemoryRouter } from 'react-router';
 import { AppRoutes } from '../AppRoutes';
 import { act, fireEvent, render, screen, userEvent } from '../test-utils/render';
+import { vi } from 'vitest';
 
 const KenyaHieSecretNames = {
   clientId: 'kenyaHieClientId',
@@ -21,10 +21,8 @@ async function setup(url: string): Promise<void> {
     render(
       <MedplumProvider medplum={medplum}>
         <MemoryRouter initialEntries={[url]} initialIndex={0}>
-          <MantineProvider>
-            <Notifications />
-            <AppRoutes />
-          </MantineProvider>
+          <Notifications />
+          <AppRoutes />
         </MemoryRouter>
       </MedplumProvider>
     );
@@ -38,7 +36,7 @@ describe('SecretsPage', () => {
       accessToken: '123',
       refreshToken: '456',
       profile: {
-        reference: 'Practitioner/123',
+        reference: 'Practitioner/124',
       },
       project: {
         reference: 'Project/123',
@@ -106,7 +104,7 @@ describe('SecretsPage', () => {
   });
 
   test('Submits Kenya AfyaLink secrets from curated inputs', async () => {
-    const postSpy = jest.spyOn(medplum, 'post');
+    const postSpy = vi.spyOn(medplum, 'post');
 
     await medplum.get('admin/projects/123');
     await medplum.repo.updateResource({
@@ -186,7 +184,7 @@ describe('SecretsPage', () => {
   });
 
   test('Tests Kenya AfyaLink credentials without saving first', async () => {
-    const postSpy = jest.spyOn(medplum, 'post');
+    const postSpy = vi.spyOn(medplum, 'post');
 
     await medplum.get('admin/projects/123');
     await medplum.repo.updateResource({

@@ -5,10 +5,11 @@ import type { Claim, ClaimResponse, Project } from '@medplum/fhirtypes';
 import * as sha from './sha';
 import * as workflowBot from './workflow-bot';
 import { checkKenyaNationalClaimStatus } from './check-national-claim-status';
+import { vi } from 'vitest';
 
 describe('checkKenyaNationalClaimStatus', () => {
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   test('checks Kenya SHA claim status and upserts a local ClaimResponse', async () => {
@@ -63,7 +64,7 @@ describe('checkKenyaNationalClaimStatus', () => {
       insurer: { reference: 'Organization/sha-123' },
     };
 
-    jest.spyOn(sha, 'checkKenyaShaClaimStatus').mockResolvedValueOnce({
+    vi.spyOn(sha, 'checkKenyaShaClaimStatus').mockResolvedValueOnce({
       statusEndpoint: 'https://qa-mis.apeiro-digital.com/v1/shr-med/claim-status?claim_id=bundle-123',
       responseStatusCode: 200,
       rawResponse: '{"claim_state":"Payment Approved"}',
@@ -72,13 +73,13 @@ describe('checkKenyaNationalClaimStatus', () => {
       message: 'Claim approved for payment',
     });
 
-    jest.spyOn(workflowBot, 'triggerKenyaClaimStatusWorkflowBot').mockResolvedValueOnce({
+    vi.spyOn(workflowBot, 'triggerKenyaClaimStatusWorkflowBot').mockResolvedValueOnce({
       workflowBot: 'Bot/kenya-claim-bot',
       workflowBotStatus: 'triggered',
       workflowBotMessage: 'Configured Kenya claim workflow bot executed successfully.',
     });
 
-    const createResource = jest.fn(async (resource: ClaimResponse) => ({
+    const createResource = vi.fn(async (resource: ClaimResponse) => ({
       ...resource,
       id: 'claim-response-123',
     }));
@@ -87,10 +88,10 @@ describe('checkKenyaNationalClaimStatus', () => {
       ctx: {
         project,
         systemRepo: {
-          readResource: jest.fn(async () => project),
-          searchOne: jest.fn(async () => undefined),
+          readResource: vi.fn(async () => project),
+          searchOne: vi.fn(async () => undefined),
           createResource,
-          updateResource: jest.fn(),
+          updateResource: vi.fn(),
         },
       } as any,
       claim: claim as Claim & { id: string },

@@ -7,8 +7,10 @@ import fetch from 'node-fetch';
 import { loadTestConfig } from '../../config/loader';
 import type { MedplumServerConfig } from '../../config/types';
 import { executeKnativeBot } from './execute';
+import type { Mock } from 'vitest';
+import { vi } from 'vitest';
 
-jest.mock('node-fetch');
+vi.mock('node-fetch');
 
 describe('Execute Knative bots', () => {
   let config: MedplumServerConfig;
@@ -24,11 +26,11 @@ describe('Execute Knative bots', () => {
   });
 
   beforeEach(() => {
-    (fetch as unknown as jest.Mock).mockClear();
+    (fetch as unknown as Mock).mockClear();
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   test('Success', async () => {
@@ -39,10 +41,10 @@ describe('Execute Knative bots', () => {
       runtimeVersion: 'knative',
     };
 
-    (fetch as unknown as jest.Mock).mockImplementationOnce(() => ({
+    (fetch as unknown as Mock).mockImplementationOnce(() => ({
       status: 200,
       ok: true,
-      text: jest.fn(async () =>
+      text: vi.fn(async () =>
         JSON.stringify({ success: true, logResult: 'knative ok', returnValue: { result: 'test result' } })
       ),
     }));
@@ -89,10 +91,10 @@ describe('Execute Knative bots', () => {
       runtimeVersion: 'knative',
     };
 
-    (fetch as unknown as jest.Mock).mockImplementationOnce(() => ({
+    (fetch as unknown as Mock).mockImplementationOnce(() => ({
       status: 503,
       ok: false,
-      text: jest.fn(async () => 'service unavailable'),
+      text: vi.fn(async () => 'service unavailable'),
     }));
 
     await expect(

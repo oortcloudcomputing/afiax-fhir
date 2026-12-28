@@ -8,6 +8,7 @@ import {
   searchKnhtsConcepts,
   searchKnhtsConceptsCached,
 } from './knhts';
+import { vi } from 'vitest';
 
 function jsonResponse(status: number, body?: unknown): Response {
   return new Response(body === undefined ? null : JSON.stringify(body), { status });
@@ -23,10 +24,10 @@ describe('KNHTS client', () => {
   });
 
   test('finds a concept and calls the OCL concept URL', async () => {
-    const fetchFn = jest.fn(async () =>
+    const fetchFn = vi.fn(async () =>
       jsonResponse(200, { id: '1F40', display_name: 'Malaria due to Plasmodium falciparum', retired: false })
     );
-    const result = await lookupKnhtsConcept(KnhtsSources.icd11, '1F40', fetchFn as unknown as typeof fetch);
+    const result = await lookupKnhtsConcept(KnhtsSources.icd11, '1F40', fetchFn);
     expect(result).toEqual({ status: 'found', display: 'Malaria due to Plasmodium falciparum', retired: false });
     expect(fetchFn).toHaveBeenCalledWith(
       'https://ilm-hie.dha.go.ke/ocl/orgs/WHO/sources/ICD-11/concepts/1F40/',
@@ -35,7 +36,7 @@ describe('KNHTS client', () => {
   });
 
   test('reports not-found on 404 and caches results', async () => {
-    const fetchFn = jest.fn(async () => jsonResponse(404, { detail: 'Not found.' }));
+    const fetchFn = vi.fn(async () => jsonResponse(404, { detail: 'Not found.' }));
     const f = fetchFn as unknown as typeof fetch;
     expect(await lookupKnhtsConcept(KnhtsSources.icd11, '1F4Q', f)).toEqual({ status: 'not-found' });
     expect(await lookupKnhtsConcept(KnhtsSources.icd11, '1F4Q', f)).toEqual({ status: 'not-found' });
@@ -43,7 +44,7 @@ describe('KNHTS client', () => {
   });
 
   test('reports unavailable on errors and does not cache them', async () => {
-    const fetchFn = jest.fn(async () => {
+    const fetchFn = vi.fn(async () => {
       throw new Error('network down');
     });
     const f = fetchFn as unknown as typeof fetch;
@@ -53,7 +54,7 @@ describe('KNHTS client', () => {
     });
     expect((await lookupKnhtsConcept(KnhtsSources.icd11, '1A00', f)).status).toBe('unavailable');
     expect(fetchFn).toHaveBeenCalledTimes(2);
-    const server = jest.fn(async () => jsonResponse(503));
+    const server = vi.fn(async () => jsonResponse(503));
     expect(await lookupKnhtsConcept(KnhtsSources.icd11, '1A00', server as unknown as typeof fetch)).toEqual({
       status: 'unavailable',
       reason: 'KNHTS returned HTTP 503',
@@ -63,7 +64,7 @@ describe('KNHTS client', () => {
 
 describe('searchKnhtsConcepts', () => {
   test('filters by code prefix and extras, and drops retired concepts', async () => {
-    const fetchFn = jest.fn(async (_url: string) =>
+    const fetchFn = vi.fn(async (_url: string) =>
       jsonResponse(200, [
         { id: 'INV-1', display_name: 'X Ray Chest', extras: { domain: 'Imaging', status: 'PUBLISHED' } },
         { id: 'INV-2', display_name: 'Full blood count', extras: { domain: 'Laboratory', status: 'PUBLISHED' } },
@@ -82,7 +83,7 @@ describe('searchKnhtsConcepts', () => {
   });
 
   test('throws when KNHTS fails', async () => {
-    const fetchFn = jest.fn(async () => jsonResponse(502));
+    const fetchFn = vi.fn(async () => jsonResponse(502));
     await expect(
       searchKnhtsConcepts(KnhtsSources.healthProducts, 'amox', { fetchFn: fetchFn as unknown as typeof fetch })
     ).rejects.toThrow('HTTP 502');
@@ -92,7 +93,7 @@ describe('searchKnhtsConcepts', () => {
 describe('KNHTS search during an outage', () => {
   test('answers from concepts seen before when KNHTS does not answer, and fails only without any', async () => {
     const source = { owner: 'MOH-PPB', source: 'HPT-outage-test' };
-    const ok = jest.fn().mockResolvedValue({
+    const ok = vi.fn().mockResolvedValue({
       ok: true,
       json: async () => [
         { id: 'GE10160', display_name: 'Amoxicillin 500 mg Oral Capsule' },
@@ -102,7 +103,7 @@ describe('KNHTS search during an outage', () => {
     const first = await searchKnhtsConceptsCached(source, 'amox', { fetchFn: ok as unknown as typeof fetch });
     expect(first).toMatchObject({ offline: false, results: [{ code: 'GE10160' }, { code: 'GE10161' }] });
 
-    const down = jest.fn().mockRejectedValue(new Error('The operation was aborted due to timeout'));
+    const down = vi.fn().mockRejectedValue(new Error('The operation was aborted due to timeout'));
     const offline = await searchKnhtsConceptsCached(source, 'amoxicillin 500', {
       fetchFn: down as unknown as typeof fetch,
     });

@@ -1,15 +1,346 @@
 // SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
 // SPDX-License-Identifier: Apache-2.0
 
-import { createReference, generateId } from '@medplum/core';
-import type { Practitioner, Project, Schedule } from '@medplum/fhirtypes';
-import { parseSchedulingParametersExtensions } from './scheduling-parameters';
+import { createReference, generateId, toServiceTypeCodeableConcepts } from '@medplum/core';
+import type { HealthcareService, Practitioner, Project, Schedule } from '@medplum/fhirtypes';
+import { withPath } from '../../../util/withpath';
+import { getHealthcareServiceSchedulingParameters, getScheduleSchedulingParameters } from './scheduling-parameters';
 
-describe('parseSchedulingParametersExtensions', () => {
-  const project: Project = {
+describe('getHealthcareServiceSchedulingParameters', () => {
+  const project = {
     resourceType: 'Project',
     id: generateId(),
-  };
+  } satisfies Project;
+
+  const baseService = {
+    resourceType: 'HealthcareService',
+    id: 'hs-12345',
+    meta: { project: project.id },
+  } satisfies HealthcareService;
+
+  test('with no extension returns default values', () => {
+    const service = withPath(baseService, 'Path.HealthcareService');
+    expect(getHealthcareServiceSchedulingParameters(service).flatten()).toMatchObject({
+      availability: [
+        {
+          dayOfWeek: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'],
+          availableStartTime: '00:00:00',
+          availableEndTime: '00:00:00',
+        },
+      ],
+      bufferBefore: 0,
+      bufferAfter: 0,
+      alignmentInterval: 60,
+      alignmentOffset: 0,
+      alignmentTimezone: 'Etc/UTC',
+      service: { reference: 'HealthcareService/hs-12345' },
+      slotCapacity: 1,
+    });
+  });
+
+  test('can set `availableTime` without an extension', () => {
+    const service = withPath(
+      {
+        ...baseService,
+        availableTime: [
+          {
+            daysOfWeek: ['sat', 'sun'],
+            availableStartTime: '10:00:00',
+            availableEndTime: '16:00:00',
+          },
+        ],
+      } satisfies HealthcareService,
+      'Path.HealthcareService'
+    );
+    expect(getHealthcareServiceSchedulingParameters(service).flatten()).toMatchObject({
+      availability: [
+        {
+          dayOfWeek: ['sat', 'sun'],
+          availableStartTime: '10:00:00',
+          availableEndTime: '16:00:00',
+        },
+      ],
+      bufferBefore: 0,
+      bufferAfter: 0,
+      alignmentInterval: 60,
+      alignmentOffset: 0,
+      alignmentTimezone: 'Etc/UTC',
+      service: { reference: 'HealthcareService/hs-12345' },
+      slotCapacity: 1,
+    });
+  });
+
+  test('minimally specified extension sets default values', () => {
+    const service = withPath(
+      {
+        ...baseService,
+        extension: [
+          {
+            url: 'https://medplum.com/fhir/StructureDefinition/SchedulingParameters',
+            extension: [{ url: 'duration', valueDuration: { unit: 'h', value: 2 } }],
+          },
+        ],
+      },
+      'Path.HealthcareService'
+    );
+
+    expect(getHealthcareServiceSchedulingParameters(service).flatten()).toMatchObject({
+      availability: [
+        {
+          dayOfWeek: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'],
+          availableStartTime: '00:00:00',
+          availableEndTime: '00:00:00',
+        },
+      ],
+      bufferBefore: 0,
+      bufferAfter: 0,
+      alignmentInterval: 60,
+      alignmentOffset: 0,
+      alignmentTimezone: 'Etc/UTC',
+      duration: 120,
+      service: { reference: 'HealthcareService/hs-12345' },
+      slotCapacity: 1,
+    });
+  });
+
+  test('maximally specified extension sets appropriate values', () => {
+    const service = withPath(
+      {
+        ...baseService,
+        availableTime: [
+          {
+            daysOfWeek: ['mon', 'tue'],
+            availableStartTime: '09:00:00',
+            availableEndTime: '17:00:00',
+          },
+          {
+            daysOfWeek: ['thu'],
+            allDay: true,
+          },
+        ],
+        extension: [
+          {
+            url: 'https://medplum.com/fhir/StructureDefinition/SchedulingParameters',
+            extension: [
+              { url: 'duration', valueDuration: { unit: 'h', value: 2 } },
+              { url: 'bufferBefore', valueDuration: { unit: 'min', value: 10 } },
+              { url: 'bufferAfter', valueDuration: { unit: 'min', value: 20 } },
+              { url: 'alignmentInterval', valueDuration: { unit: 'min', value: 30 } },
+              { url: 'alignmentOffset', valueDuration: { unit: 'min', value: 15 } },
+              { url: 'alignmentTimezone', valueCode: 'America/Los_Angeles' },
+              { url: 'alignmentAnchor', valueCode: 'availability-start' },
+              { url: 'timezone', valueCode: 'America/Phoenix' },
+              { url: 'slotCapacity', valuePositiveInt: 2 },
+            ],
+          },
+        ],
+      } satisfies HealthcareService,
+      'Path.HealthcareService'
+    );
+
+    expect(getHealthcareServiceSchedulingParameters(service).flatten()).toMatchObject({
+      availability: [
+        {
+          dayOfWeek: ['mon', 'tue'],
+          availableStartTime: '09:00:00',
+          availableEndTime: '17:00:00',
+        },
+        {
+          dayOfWeek: ['thu'],
+          availableStartTime: '00:00:00',
+          availableEndTime: '00:00:00',
+        },
+      ],
+      bufferBefore: 10,
+      bufferAfter: 20,
+      alignmentInterval: 30,
+      alignmentOffset: 15,
+      alignmentTimezone: 'America/Los_Angeles',
+      alignmentAnchor: 'availability-start',
+      duration: 120,
+      service: { reference: 'HealthcareService/hs-12345' },
+      timezone: 'America/Phoenix',
+      slotCapacity: 2,
+    });
+  });
+
+  test('"availability" subextension is not allowed', () => {
+    const service = withPath(
+      {
+        ...baseService,
+        extension: [
+          {
+            url: 'https://medplum.com/fhir/StructureDefinition/SchedulingParameters',
+            extension: [
+              { url: 'duration', valueDuration: { unit: 'h', value: 2 } },
+              { url: 'availability', extension: [] },
+            ],
+          },
+        ],
+      } satisfies HealthcareService,
+      'Path.HealthcareService'
+    );
+    expect(() => getHealthcareServiceSchedulingParameters(service)).toThrow(
+      "Scheduling parameter attribute 'availability' is not allowed on HealthcareService"
+    );
+  });
+
+  test('"service" subextension is not allowed', () => {
+    const service = withPath(
+      {
+        ...baseService,
+        extension: [
+          {
+            url: 'https://medplum.com/fhir/StructureDefinition/SchedulingParameters',
+            extension: [
+              { url: 'duration', valueDuration: { unit: 'h', value: 2 } },
+              { url: 'service', valueReference: createReference(baseService) },
+            ],
+          },
+        ],
+      } satisfies HealthcareService,
+      'Path.HealthcareService'
+    );
+    expect(() => getHealthcareServiceSchedulingParameters(service)).toThrow(
+      "Scheduling parameter attribute 'service' is not allowed on HealthcareService"
+    );
+  });
+
+  test('with an ambiguous duration unit throws', () => {
+    const service = withPath(
+      {
+        ...baseService,
+        extension: [
+          {
+            url: 'https://medplum.com/fhir/StructureDefinition/SchedulingParameters',
+            extension: [{ url: 'duration', valueDuration: { unit: 'mo', value: 2 } }],
+          },
+        ],
+      } satisfies HealthcareService,
+      'Path.HealthcareService'
+    );
+    expect(() => getHealthcareServiceSchedulingParameters(service)).toThrow('Got unhandled duration unit "mo"');
+  });
+
+  test('ignores invalid availability entries', () => {
+    // check missing endTime: entry is dropped
+    const serviceWithMissingEnd = withPath(
+      {
+        ...baseService,
+        availableTime: [
+          { daysOfWeek: ['mon'], availableStartTime: '09:00:00' },
+          { daysOfWeek: ['tue'], availableStartTime: '09:00:00', availableEndTime: '17:00:00' },
+        ],
+      } satisfies HealthcareService,
+      'Path.HealthcareService'
+    );
+    expect(getHealthcareServiceSchedulingParameters(serviceWithMissingEnd).flatten().availability).toMatchObject([
+      { dayOfWeek: ['tue'], availableStartTime: '09:00:00', availableEndTime: '17:00:00' },
+    ]);
+
+    // check missing startTime: entry is dropped
+    const serviceWithMissingStart = withPath(
+      {
+        ...baseService,
+        availableTime: [
+          { daysOfWeek: ['mon'], availableEndTime: '17:00:00' },
+          { daysOfWeek: ['tue'], availableStartTime: '09:00:00', availableEndTime: '17:00:00' },
+        ],
+      } satisfies HealthcareService,
+      'Path.HealthcareService'
+    );
+    expect(getHealthcareServiceSchedulingParameters(serviceWithMissingStart).flatten().availability).toMatchObject([
+      { dayOfWeek: ['tue'], availableStartTime: '09:00:00', availableEndTime: '17:00:00' },
+    ]);
+
+    // check missing daysOfWeek: entry is included with empty dayOfWeek
+    const serviceWithMissingDays = withPath(
+      {
+        ...baseService,
+        availableTime: [{ availableStartTime: '09:00:00', availableEndTime: '17:00:00' }],
+      } satisfies HealthcareService,
+      'Path.HealthcareService'
+    );
+    expect(getHealthcareServiceSchedulingParameters(serviceWithMissingDays).flatten().availability).toMatchObject([
+      { dayOfWeek: [], availableStartTime: '09:00:00', availableEndTime: '17:00:00' },
+    ]);
+  });
+
+  test.each(['duration', 'bufferBefore', 'bufferAfter', 'alignmentInterval', 'alignmentOffset'])(
+    'Multiple subextensions of url "%s"',
+    (attribute) => {
+      const service = withPath(
+        {
+          ...baseService,
+          availableTime: [
+            {
+              daysOfWeek: ['mon', 'tue'],
+              availableStartTime: '09:00:00',
+              availableEndTime: '17:00:00',
+            },
+            {
+              daysOfWeek: ['thu'],
+              allDay: true,
+            },
+          ],
+          extension: [
+            {
+              url: 'https://medplum.com/fhir/StructureDefinition/SchedulingParameters',
+              extension: [
+                { url: 'duration', valueDuration: { unit: 'h', value: 2 } },
+                { url: attribute, valueDuration: { unit: 'min', value: 10 } },
+                { url: attribute, valueDuration: { unit: 'min', value: 20 } },
+              ],
+            },
+          ],
+        } satisfies HealthcareService,
+        'Path.HealthcareService'
+      );
+
+      expect(() => getHealthcareServiceSchedulingParameters(service)).toThrow(
+        `Scheduling parameter attribute '${attribute}' has too many values`
+      );
+    }
+  );
+
+  test('rejects a slotCapacity below 1', () => {
+    const service = withPath(
+      {
+        ...baseService,
+        extension: [
+          {
+            url: 'https://medplum.com/fhir/StructureDefinition/SchedulingParameters',
+            extension: [{ url: 'slotCapacity', valuePositiveInt: 0 }],
+          },
+        ],
+      },
+      'Path.HealthcareService'
+    );
+    expect(() => getHealthcareServiceSchedulingParameters(service)).toThrow('valuePositiveInt must be an integer >= 1');
+  });
+
+  test('rejects an unknown alignmentAnchor', () => {
+    const service = withPath(
+      {
+        ...baseService,
+        extension: [
+          {
+            url: 'https://medplum.com/fhir/StructureDefinition/SchedulingParameters',
+            extension: [{ url: 'alignmentAnchor', valueCode: 'noon' }],
+          },
+        ],
+      },
+      'Path.HealthcareService'
+    );
+    expect(() => getHealthcareServiceSchedulingParameters(service)).toThrow("Invalid alignmentAnchor 'noon'");
+  });
+});
+
+describe('getScheduleSchedulingParameters', () => {
+  const project = {
+    resourceType: 'Project',
+    id: generateId(),
+  } satisfies Project;
 
   const practitioner: Practitioner = {
     resourceType: 'Practitioner',
@@ -17,243 +348,213 @@ describe('parseSchedulingParametersExtensions', () => {
     meta: { project: project.id },
   };
 
+  const baseService = {
+    resourceType: 'HealthcareService',
+    id: 'hs-12345',
+    meta: { project: project.id },
+  } satisfies HealthcareService;
+
+  const baseSchedule = {
+    resourceType: 'Schedule',
+    actor: [createReference(practitioner)],
+    serviceType: toServiceTypeCodeableConcepts(baseService),
+  } satisfies Schedule;
+
+  test('with no extension', () => {
+    const service = withPath(baseService, 'Path.HealthcareService');
+    const schedule = withPath(baseSchedule, 'Path.Schedule');
+    expect(() => getScheduleSchedulingParameters(schedule, service)).toThrow();
+  });
+
   test('minimally specified extension sets default values', () => {
-    const schedule: Schedule = {
-      resourceType: 'Schedule',
-      meta: { project: project.id },
-      actor: [createReference(practitioner)],
-      extension: [
-        {
-          url: 'https://medplum.com/fhir/StructureDefinition/SchedulingParameters',
-          extension: [
-            // duration is required to have exactly one entry
-            { url: 'duration', valueDuration: { unit: 'h', value: 2 } },
-            // availability is required to have at least one entry
-            {
-              url: 'availability',
-              valueTiming: {
-                repeat: {
-                  dayOfWeek: ['mon'],
-                  timeOfDay: ['09:00:00'],
-                  duration: 8,
-                  durationUnit: 'h',
-                },
-              },
-            },
-          ],
-        },
-      ],
-    };
-
-    expect(parseSchedulingParametersExtensions(schedule)).toMatchObject([
+    const service = withPath(
       {
-        availability: [
+        ...baseService,
+        extension: [
           {
-            dayOfWeek: ['mon'],
-            timeOfDay: ['09:00:00'],
-            duration: 480,
+            url: 'https://medplum.com/fhir/StructureDefinition/SchedulingParameters',
+            extension: [{ url: 'duration', valueDuration: { unit: 'h', value: 2 } }],
           },
         ],
-        bufferBefore: 0,
-        bufferAfter: 0,
-        alignmentInterval: 60,
-        alignmentOffset: 0,
-        duration: 120,
-        serviceType: [],
-        timezone: undefined,
       },
-    ]);
-  });
+      'Path.HealthcareService'
+    );
+    const schedule = withPath(baseSchedule, 'Path.Schedule');
 
-  test('with all the options', () => {
-    const schedule: Schedule = {
-      resourceType: 'Schedule',
-      meta: { project: project.id },
-      actor: [createReference(practitioner)],
-      extension: [
+    expect(getScheduleSchedulingParameters(schedule, service).flatten()).toMatchObject({
+      availability: [
         {
-          url: 'https://medplum.com/fhir/StructureDefinition/SchedulingParameters',
-          extension: [
-            { url: 'alignmentInterval', valueDuration: { unit: 'min', value: 30 } },
-            { url: 'alignmentOffset', valueDuration: { unit: 'min', value: 5 } },
-            { url: 'bufferAfter', valueDuration: { unit: 'min', value: 15 } },
-            { url: 'bufferBefore', valueDuration: { unit: 'min', value: 10 } },
-            {
-              url: 'serviceType',
-              valueCodeableConcept: { coding: [{ code: 'new-patient', system: 'http://example.com' }] },
-            },
-            {
-              url: 'serviceType',
-              valueCodeableConcept: { coding: [{ code: 'office-visit', system: 'http://example.com' }] },
-            },
-            { url: 'duration', valueDuration: { unit: 'h', value: 2 } },
-            { url: 'timezone', valueCode: 'America/Phoenix' },
-            {
-              url: 'availability',
-              valueTiming: {
-                repeat: {
-                  dayOfWeek: ['mon'],
-                  timeOfDay: ['09:00:00'],
-                  duration: 8,
-                  durationUnit: 'h',
-                },
-              },
-            },
-            {
-              url: 'availability',
-              valueTiming: {
-                repeat: {
-                  dayOfWeek: ['tue', 'thu'],
-                  timeOfDay: ['12:00:00'],
-                  duration: 90,
-                  durationUnit: 'min',
-                },
-              },
-            },
-          ],
+          dayOfWeek: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'],
+          availableStartTime: '00:00:00',
+          availableEndTime: '00:00:00',
         },
       ],
-    };
+      bufferBefore: 0,
+      bufferAfter: 0,
+      alignmentInterval: 60,
+      alignmentOffset: 0,
+      alignmentTimezone: 'Etc/UTC',
+      duration: 120,
+      service: { reference: 'HealthcareService/hs-12345' },
+      slotCapacity: 1,
+    });
+  });
 
-    expect(parseSchedulingParametersExtensions(schedule)).toMatchObject([
+  test('maximally specified extension in service gets inherited', () => {
+    const service = withPath(
       {
-        availability: [
+        ...baseService,
+        availableTime: [
           {
-            dayOfWeek: ['mon'],
-            timeOfDay: ['09:00:00'],
-            duration: 480,
-          },
-          {
-            dayOfWeek: ['tue', 'thu'],
-            timeOfDay: ['12:00:00'],
-            duration: 90,
+            daysOfWeek: ['mon', 'tue'],
+            availableStartTime: '09:00:00',
+            availableEndTime: '17:00:00',
           },
         ],
-        bufferBefore: 10,
-        bufferAfter: 15,
-        alignmentInterval: 30,
-        alignmentOffset: 5,
-        duration: 120,
-        serviceType: [
-          { coding: [{ code: 'new-patient', system: 'http://example.com' }] },
-          { coding: [{ code: 'office-visit', system: 'http://example.com' }] },
-        ],
-        timezone: 'America/Phoenix',
-      },
-    ]);
-  });
 
-  test('missing required availability', () => {
-    const schedule: Schedule = {
-      resourceType: 'Schedule',
-      meta: { project: project.id },
-      actor: [createReference(practitioner)],
-      extension: [
-        {
-          url: 'https://medplum.com/fhir/StructureDefinition/SchedulingParameters',
-          extension: [{ url: 'duration', valueDuration: { unit: 'h', value: 2 } }],
-        },
-      ],
-    };
-
-    expect(() => parseSchedulingParametersExtensions(schedule)).toThrow(
-      "Required scheduling parameter attribute 'availability' is missing"
-    );
-  });
-
-  test('missing required duration', () => {
-    const schedule: Schedule = {
-      resourceType: 'Schedule',
-      meta: { project: project.id },
-      actor: [createReference(practitioner)],
-      extension: [
-        {
-          url: 'https://medplum.com/fhir/StructureDefinition/SchedulingParameters',
-          extension: [
-            {
-              url: 'availability',
-              valueTiming: {
-                repeat: {
-                  dayOfWeek: ['tue', 'thu'],
-                  timeOfDay: ['12:00:00'],
-                  duration: 90,
-                  durationUnit: 'min',
-                },
-              },
-            },
-          ],
-        },
-      ],
-    };
-
-    expect(() => parseSchedulingParametersExtensions(schedule)).toThrow(
-      "Required scheduling parameter attribute 'duration' is missing"
-    );
-  });
-
-  test.each(['duration', 'bufferBefore', 'bufferAfter', 'alignmentInterval', 'alignmentOffset'])(
-    'Multiple extension parameters of type "%s"',
-    (attribute) => {
-      const schedule: Schedule = {
-        resourceType: 'Schedule',
-        meta: { project: project.id },
-        actor: [createReference(practitioner)],
         extension: [
           {
             url: 'https://medplum.com/fhir/StructureDefinition/SchedulingParameters',
             extension: [
-              { url: attribute, valueDuration: { unit: 'min', value: 10 } },
-              { url: attribute, valueDuration: { unit: 'min', value: 10 } },
               { url: 'duration', valueDuration: { unit: 'h', value: 2 } },
+              { url: 'bufferBefore', valueDuration: { unit: 'min', value: 10 } },
+              { url: 'bufferAfter', valueDuration: { unit: 'min', value: 20 } },
+              { url: 'alignmentInterval', valueDuration: { unit: 'min', value: 30 } },
+              { url: 'alignmentOffset', valueDuration: { unit: 'min', value: 15 } },
+              { url: 'alignmentTimezone', valueCode: 'America/Los_Angeles' },
+              { url: 'timezone', valueCode: 'America/Phoenix' },
+              { url: 'slotCapacity', valuePositiveInt: 3 },
+            ],
+          },
+        ],
+      } satisfies HealthcareService,
+      'Path.HealthcareService'
+    );
+    const schedule = withPath(baseSchedule, 'Path.Schedule');
+
+    expect(getScheduleSchedulingParameters(schedule, service).flatten()).toMatchObject({
+      availability: [
+        {
+          dayOfWeek: ['mon', 'tue'],
+          availableStartTime: '09:00:00',
+          availableEndTime: '17:00:00',
+        },
+      ],
+      bufferBefore: 10,
+      bufferAfter: 20,
+      alignmentInterval: 30,
+      alignmentOffset: 15,
+      alignmentTimezone: 'America/Los_Angeles',
+      duration: 120,
+      service: { reference: 'HealthcareService/hs-12345' },
+      timezone: 'America/Phoenix',
+      slotCapacity: 3,
+    });
+  });
+
+  test('maximally specified extension in schedule overrides service settings', () => {
+    const service = withPath(
+      {
+        ...baseService,
+        availableTime: [
+          {
+            daysOfWeek: ['mon', 'tue'],
+            availableStartTime: '09:00:00',
+            availableEndTime: '17:00:00',
+          },
+        ],
+        extension: [
+          {
+            url: 'https://medplum.com/fhir/StructureDefinition/SchedulingParameters',
+            extension: [
+              { url: 'duration', valueDuration: { unit: 'h', value: 2 } },
+              { url: 'bufferBefore', valueDuration: { unit: 'min', value: 10 } },
+              { url: 'bufferAfter', valueDuration: { unit: 'min', value: 20 } },
+              { url: 'alignmentInterval', valueDuration: { unit: 'min', value: 30 } },
+              { url: 'alignmentOffset', valueDuration: { unit: 'min', value: 15 } },
+              { url: 'alignmentTimezone', valueCode: 'America/Los_Angeles' },
+              { url: 'alignmentAnchor', valueCode: 'availability-start' },
+              { url: 'timezone', valueCode: 'America/Phoenix' },
+              { url: 'slotCapacity', valuePositiveInt: 4 },
+            ],
+          },
+        ],
+      } satisfies HealthcareService,
+      'Path.HealthcareService'
+    );
+    const schedule = withPath(
+      {
+        ...baseSchedule,
+        extension: [
+          {
+            url: 'https://medplum.com/fhir/StructureDefinition/SchedulingParameters',
+            extension: [
+              { url: 'service', valueReference: createReference(service) },
+              { url: 'duration', valueDuration: { unit: 'h', value: 3 } },
+              { url: 'bufferBefore', valueDuration: { unit: 'min', value: 12 } },
+              { url: 'bufferAfter', valueDuration: { unit: 'min', value: 24 } },
+              { url: 'alignmentInterval', valueDuration: { unit: 'min', value: 45 } },
+              { url: 'alignmentOffset', valueDuration: { unit: 'min', value: 5 } },
+              { url: 'alignmentTimezone', valueCode: 'America/Chicago' },
+              { url: 'alignmentAnchor', valueCode: 'midnight' },
+              { url: 'timezone', valueCode: 'America/New_York' },
+              { url: 'slotCapacity', valuePositiveInt: 5 },
               {
                 url: 'availability',
-                valueTiming: {
-                  repeat: {
-                    dayOfWeek: ['tue', 'thu'],
-                    timeOfDay: ['12:00:00'],
-                    duration: 90,
-                    durationUnit: 'min',
+                extension: [
+                  {
+                    url: 'availableTime',
+                    extension: [
+                      { url: 'daysOfWeek', valueCode: 'wed' },
+                      { url: 'availableStartTime', valueTime: '08:00:00' },
+                      { url: 'availableEndTime', valueTime: '16:00:00' },
+                    ],
                   },
-                },
+                ],
+              },
+              {
+                url: 'availability',
+                extension: [
+                  {
+                    url: 'availableTime',
+                    extension: [
+                      { url: 'daysOfWeek', valueCode: 'thu' },
+                      { url: 'daysOfWeek', valueCode: 'fri' },
+                      { url: 'allDay', valueBoolean: true },
+                    ],
+                  },
+                ],
               },
             ],
           },
         ],
-      };
+      },
+      'Path.Schedule'
+    );
 
-      expect(() => parseSchedulingParametersExtensions(schedule)).toThrow(
-        `Scheduling parameter attribute '${attribute}' has too many values`
-      );
-    }
-  );
-
-  test('with an ambiguous duration unit', () => {
-    const unit = 'm'; // 'm' is "month" which is ambiguous (anywhere from 28 - 31 days)
-    const schedule: Schedule = {
-      resourceType: 'Schedule',
-      meta: { project: project.id },
-      actor: [createReference(practitioner)],
-      extension: [
+    expect(getScheduleSchedulingParameters(schedule, service).flatten()).toMatchObject({
+      availability: [
         {
-          url: 'https://medplum.com/fhir/StructureDefinition/SchedulingParameters',
-          extension: [
-            { url: 'duration', valueDuration: { unit, value: 1 } },
-            {
-              url: 'availability',
-              valueTiming: {
-                repeat: {
-                  dayOfWeek: ['tue', 'thu'],
-                  timeOfDay: ['12:00:00'],
-                  duration: 90,
-                  durationUnit: 'min',
-                },
-              },
-            },
-          ],
+          dayOfWeek: ['wed'],
+          availableStartTime: '08:00:00',
+          availableEndTime: '16:00:00',
+        },
+        {
+          dayOfWeek: ['thu', 'fri'],
+          availableStartTime: '00:00:00',
+          availableEndTime: '00:00:00',
         },
       ],
-    };
-
-    expect(() => parseSchedulingParametersExtensions(schedule)).toThrow(`Got unhandled unit "m"`);
+      bufferBefore: 12,
+      bufferAfter: 24,
+      alignmentInterval: 45,
+      alignmentOffset: 5,
+      alignmentTimezone: 'America/Chicago',
+      alignmentAnchor: 'midnight',
+      duration: 180,
+      service: { reference: 'HealthcareService/hs-12345' },
+      timezone: 'America/New_York',
+      slotCapacity: 5,
+    });
   });
 });

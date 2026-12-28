@@ -1,23 +1,25 @@
 // SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
 // SPDX-License-Identifier: Apache-2.0
 import type { ProfileResource, WithId } from '@medplum/core';
-import { ContentType, encodeBase64Url, getReferenceString } from '@medplum/core';
-import type { Practitioner, Project, ProjectMembership } from '@medplum/fhirtypes';
+import { encodeBase64Url, getReferenceString } from '@medplum/core';
+import type { ClientApplication, Practitioner, Project, ProjectMembership } from '@medplum/fhirtypes';
 import { randomUUID } from 'crypto';
 import express from 'express';
-import fetch from 'node-fetch';
+import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import request from 'supertest';
+import { vi } from 'vitest';
 import { inviteUser } from '../admin/invite';
 import { initApp, shutdownApp } from '../app';
-import { loadTestConfig } from '../config/loader';
+import { getConfig, loadTestConfig } from '../config/loader';
+import type { MedplumExternalAuthConfig } from '../config/types';
 import type { SystemRepository } from '../fhir/repo';
 import { getProjectSystemRepo } from '../fhir/repo';
-import { createTestProject } from '../test.setup';
-
-jest.mock('node-fetch');
+import { addTestUser, createTestProject } from '../test.setup';
+import { mockFetchJson } from '../test.setup.fetch';
 
 // RFC 7662 - External auth
 
+const fetchMock = vi.spyOn(globalThis, 'fetch');
 describe('External auth', () => {
   const app = express();
   const npi = randomUUID();
@@ -49,7 +51,7 @@ describe('External auth', () => {
       firstName: 'Test',
       lastName: 'Person',
     });
-    systemRepo = getProjectSystemRepo(project);
+    systemRepo = await getProjectSystemRepo(project);
 
     // Add NPI identifier to the practitioner
     practitioner = await systemRepo.updateResource<ProfileResource>({
@@ -73,7 +75,7 @@ describe('External auth', () => {
 
   test('Not a JWT', async () => {
     const res = await request(app).get(`/oauth2/userinfo`).set('Authorization', 'Bearer opaque_string');
-    expect(res.status).toBe(401);
+    expect(res).toHaveStatus(401);
   });
 
   test('Missing issuer', async () => {
@@ -81,7 +83,7 @@ describe('External auth', () => {
     const res = await request(app)
       .get(`/oauth2/userinfo`)
       .set('Authorization', 'Bearer ' + jwt);
-    expect(res.status).toBe(401);
+    expect(res).toHaveStatus(401);
   });
 
   test('Unknown issuer', async () => {
@@ -89,7 +91,7 @@ describe('External auth', () => {
     const res = await request(app)
       .get(`/oauth2/userinfo`)
       .set('Authorization', 'Bearer ' + jwt);
-    expect(res.status).toBe(401);
+    expect(res).toHaveStatus(401);
   });
 
   test('Missing fhirUser and sub', async () => {
@@ -97,15 +99,254 @@ describe('External auth', () => {
     const res = await request(app)
       .get(`/oauth2/userinfo`)
       .set('Authorization', 'Bearer ' + jwt);
-    expect(res.status).toBe(401);
+    expect(res).toHaveStatus(401);
+  });
+
+  test('Rejects provider without a verification URL', async () => {
+    await withExternalAuthProviders(
+      [
+        {
+          issuer: 'https://external-auth.example.com',
+          identityProvider: { issuer: 'https://external-auth.example.com' },
+        },
+      ],
+      async () => {
+        const jwt = createFakeJwt({
+          iss: 'https://external-auth.example.com',
+          sub: externalSub,
+          nonce: randomUUID(),
+        });
+        const res = await request(app)
+          .get('/oauth2/userinfo')
+          .set('Authorization', 'Bearer ' + jwt);
+        expect(res).toHaveStatus(401);
+      }
+    );
+  });
+
+  test('Project-scoped request maps an identity-less token to the issuer client', async () => {
+    const keyPair = await generateKeyPair('ES256');
+    const publicJwk = await exportJWK(keyPair.publicKey);
+    const jwksUrl = 'https://external-auth.example.com/.well-known/project-jwks.json';
+    const { client, project } = await createTestProject({
+      withClient: true,
+      client: {
+        identityProvider: {
+          issuer: 'https://external-auth.example.com',
+          jwksUrl,
+        },
+      },
+    });
+    await withExternalAuthProviders(undefined, async () => {
+      const jwt = await new SignJWT({ nonce: randomUUID() })
+        .setProtectedHeader({ alg: 'ES256' })
+        .setIssuer('https://external-auth.example.com')
+        .setAudience('https://api.example.com')
+        .setSubject('external-client-subject')
+        .setIssuedAt()
+        .setExpirationTime('2h')
+        .sign(keyPair.privateKey);
+
+      fetchMock.mockClear();
+      const noAudienceResponse = await request(app)
+        .get(`/projects/${project.id}/oauth2/userinfo`)
+        .set('Authorization', 'Bearer ' + jwt);
+      expect(noAudienceResponse).toHaveStatus(401);
+      expect(fetchMock).not.toHaveBeenCalled();
+
+      const projectRepo = await getProjectSystemRepo(project);
+      await projectRepo.updateResource({
+        ...client,
+        identityProvider: { ...client.identityProvider, audience: 'https://api.example.com' },
+      });
+      fetchMock.mockImplementationOnce(() => mockFetchJson({ keys: [publicJwk] }));
+      const res = await request(app)
+        .get(`/projects/${project.id}/oauth2/userinfo`)
+        .set('Authorization', 'Bearer ' + jwt);
+
+      expect(res).toHaveStatus(200);
+      expect(res.body.sub).toBe(client.id);
+    });
+  });
+
+  test('Project-scoped client token honors on-behalf-of and extended mode', async () => {
+    const keyPair = await generateKeyPair('ES256');
+    const publicJwk = await exportJWK(keyPair.publicKey);
+    const { client, project } = await createTestProject({
+      withClient: true,
+      membership: { admin: true },
+      client: {
+        identityProvider: {
+          issuer: 'https://external-auth.example.com',
+          jwksUrl: 'https://external-auth.example.com/.well-known/obo-jwks.json',
+          audience: 'https://api.example.com',
+        },
+      },
+    });
+    const { profile } = await addTestUser(project);
+    await withExternalAuthProviders(undefined, async () => {
+      fetchMock.mockImplementationOnce(() => mockFetchJson({ keys: [publicJwk] }));
+
+      const jwt = await new SignJWT({ nonce: randomUUID() })
+        .setProtectedHeader({ alg: 'ES256' })
+        .setIssuer('https://external-auth.example.com')
+        .setAudience('https://api.example.com')
+        .setIssuedAt()
+        .setExpirationTime('2h')
+        .sign(keyPair.privateKey);
+      const res = await request(app)
+        .post(`/projects/${project.id}/fhir/R4/Patient`)
+        .set('Authorization', 'Bearer ' + jwt)
+        .set('X-Medplum', 'extended')
+        .set('X-Medplum-On-Behalf-Of', getReferenceString(profile))
+        .send({ resourceType: 'Patient' });
+
+      expect(res).toHaveStatus(201);
+      expect(res.body.meta.project).toBe(project.id);
+      expect(res.body.meta.author.reference).toBe(getReferenceString(client));
+      expect(res.body.meta.onBehalfOf.reference).toBe(getReferenceString(profile));
+    });
+  });
+
+  test('Identity-less token cache is scoped by URL project', async () => {
+    const keyPair = await generateKeyPair('ES256');
+    const publicJwk = await exportJWK(keyPair.publicKey);
+    const identityProvider = {
+      issuer: 'https://external-auth.example.com',
+      jwksUrl: 'https://external-auth.example.com/.well-known/cache-jwks.json',
+      audience: 'https://api.example.com',
+    };
+    const first = await createTestProject({ withClient: true, client: { identityProvider } });
+    const second = await createTestProject({ withClient: true, client: { identityProvider } });
+    await withExternalAuthProviders(undefined, async () => {
+      fetchMock
+        .mockImplementationOnce(() => mockFetchJson({ keys: [publicJwk] }))
+        .mockImplementationOnce(() => mockFetchJson({ keys: [publicJwk] }));
+
+      const jwt = await new SignJWT({ nonce: randomUUID() })
+        .setProtectedHeader({ alg: 'ES256' })
+        .setIssuer('https://external-auth.example.com')
+        .setAudience('https://api.example.com')
+        .setIssuedAt()
+        .setExpirationTime('2h')
+        .sign(keyPair.privateKey);
+      const firstResponse = await request(app)
+        .get(`/projects/${first.project.id}/oauth2/userinfo`)
+        .set('Authorization', 'Bearer ' + jwt);
+      const secondResponse = await request(app)
+        .get(`/projects/${second.project.id}/oauth2/userinfo`)
+        .set('Authorization', 'Bearer ' + jwt);
+
+      expect(firstResponse).toHaveStatus(200);
+      expect(firstResponse.body.sub).toBe(first.client.id);
+      expect(secondResponse).toHaveStatus(200);
+      expect(secondResponse.body.sub).toBe(second.client.id);
+    });
+  });
+
+  test('Global provider resolves an identity-less token to the project client', async () => {
+    const { client, project } = await createTestProject({
+      withClient: true,
+      client: {
+        identityProvider: {
+          issuer: 'https://external-auth.example.com',
+          jwksUrl: 'https://external-auth.example.com/.well-known/jwks.json',
+          audience: 'https://api.example.com',
+        },
+      },
+    });
+
+    // The server-wide provider verifies the token, but only the client's audience binds it to this project
+    for (const aud of [undefined, 'https://other.example.com']) {
+      fetchMock.mockImplementationOnce(() => mockFetchJson({ ok: true }));
+      const jwt = createFakeJwt({ iss: 'https://external-auth.example.com', aud, nonce: randomUUID() });
+      const res = await request(app)
+        .get(`/projects/${project.id}/oauth2/userinfo`)
+        .set('Authorization', 'Bearer ' + jwt);
+      expect(res).toHaveStatus(401);
+    }
+
+    fetchMock.mockImplementationOnce(() => mockFetchJson({ ok: true }));
+    const jwt = createFakeJwt({
+      iss: 'https://external-auth.example.com',
+      aud: ['https://other.example.com', 'https://api.example.com'],
+      nonce: randomUUID(),
+    });
+    const res = await request(app)
+      .get(`/projects/${project.id}/oauth2/userinfo`)
+      .set('Authorization', 'Bearer ' + jwt);
+
+    expect(res).toHaveStatus(200);
+    expect(res.body.sub).toBe(client.id);
+  });
+
+  test('Global provider rejects an identity-less token for a client bound to a subject', async () => {
+    const { project } = await createTestProject({
+      withClient: true,
+      membership: { externalId: 'system:serviceaccount:prod:' + randomUUID() },
+      client: {
+        identityProvider: {
+          issuer: 'https://external-auth.example.com',
+          userInfoUrl: 'https://external-auth.example.com/oauth2/userinfo',
+        },
+      },
+    });
+    fetchMock.mockImplementationOnce(() => mockFetchJson({ ok: true }));
+
+    const jwt = createFakeJwt({ iss: 'https://external-auth.example.com', nonce: randomUUID() });
+    const res = await request(app)
+      .get(`/projects/${project.id}/oauth2/userinfo`)
+      .set('Authorization', 'Bearer ' + jwt);
+
+    expect(res).toHaveStatus(401);
+  });
+
+  test('Rejects ambiguous project clients for an external issuer', async () => {
+    const keyPair = await generateKeyPair('ES256');
+    const publicJwk = await exportJWK(keyPair.publicKey);
+    const identityProvider = {
+      issuer: 'https://ambiguous.example.com',
+      jwksUrl: 'https://ambiguous.example.com/.well-known/jwks.json',
+      audience: 'https://api.example.com',
+    };
+    const { client, project } = await createTestProject({ withClient: true, client: { identityProvider } });
+    const projectRepo = await getProjectSystemRepo(project);
+    const duplicate = await projectRepo.createResource<ClientApplication>({
+      resourceType: 'ClientApplication',
+      meta: { project: project.id },
+      name: 'Duplicate external issuer',
+      identityProvider,
+    });
+
+    await withExternalAuthProviders(undefined, async () => {
+      const jwt = await new SignJWT({ nonce: randomUUID() })
+        .setProtectedHeader({ alg: 'ES256' })
+        .setIssuer('https://ambiguous.example.com')
+        .setAudience('https://api.example.com')
+        .setIssuedAt()
+        .setExpirationTime('2h')
+        .sign(keyPair.privateKey);
+      const res = await request(app)
+        .get(`/projects/${project.id}/oauth2/userinfo`)
+        .set('Authorization', 'Bearer ' + jwt);
+      expect(res).toHaveStatus(401);
+
+      // Any other identity provider setting makes a client ineligible
+      await projectRepo.updateResource({
+        ...duplicate,
+        identityProvider: { ...identityProvider, tokenUrl: 'https://ambiguous.example.com/oauth2/token' },
+      });
+      fetchMock.mockImplementationOnce(() => mockFetchJson({ keys: [publicJwk] }));
+      const resolved = await request(app)
+        .get(`/projects/${project.id}/oauth2/userinfo`)
+        .set('Authorization', 'Bearer ' + jwt);
+      expect(resolved).toHaveStatus(200);
+      expect(resolved.body.sub).toBe(client.id);
+    });
   });
 
   test('Remote call to userinfo fails', async () => {
-    (fetch as unknown as jest.Mock).mockImplementationOnce(() => ({
-      status: 401,
-      headers: { get: () => ContentType.JSON },
-      json: () => ({ ok: false }),
-    }));
+    fetchMock.mockImplementationOnce(() => mockFetchJson({ ok: false }, { status: 401 }));
 
     const jwt = createFakeJwt({
       iss: 'https://external-auth.example.com',
@@ -114,15 +355,11 @@ describe('External auth', () => {
     const res = await request(app)
       .get(`/oauth2/userinfo`)
       .set('Authorization', 'Bearer ' + jwt);
-    expect(res.status).toBe(401);
+    expect(res).toHaveStatus(401);
   });
 
   test('Profile not found', async () => {
-    (fetch as unknown as jest.Mock).mockImplementationOnce(() => ({
-      status: 200,
-      headers: { get: () => ContentType.JSON },
-      json: () => ({ ok: true }),
-    }));
+    fetchMock.mockImplementationOnce(() => mockFetchJson({ ok: true }));
 
     const jwt = createFakeJwt({
       iss: 'https://external-auth.example.com',
@@ -131,15 +368,11 @@ describe('External auth', () => {
     const res = await request(app)
       .get(`/oauth2/userinfo`)
       .set('Authorization', 'Bearer ' + jwt);
-    expect(res.status).toBe(401);
+    expect(res).toHaveStatus(401);
   });
 
   test('Profile without membership', async () => {
-    (fetch as unknown as jest.Mock).mockImplementationOnce(() => ({
-      status: 200,
-      headers: { get: () => ContentType.JSON },
-      json: () => ({ ok: true }),
-    }));
+    fetchMock.mockImplementationOnce(() => mockFetchJson({ ok: true }));
 
     // Create a Practitioner profile that is not a member of the project
     const p2 = await systemRepo.createResource<Practitioner>({ resourceType: 'Practitioner' });
@@ -150,15 +383,11 @@ describe('External auth', () => {
     const res = await request(app)
       .get(`/oauth2/userinfo`)
       .set('Authorization', 'Bearer ' + jwt);
-    expect(res.status).toBe(401);
+    expect(res).toHaveStatus(401);
   });
 
   test('Success by reference', async () => {
-    (fetch as unknown as jest.Mock).mockImplementationOnce(() => ({
-      status: 200,
-      headers: { get: () => ContentType.JSON },
-      json: () => ({ ok: true }),
-    }));
+    fetchMock.mockImplementationOnce(() => mockFetchJson({ ok: true }));
 
     const jwt = createFakeJwt({
       iss: 'https://external-auth.example.com',
@@ -169,21 +398,40 @@ describe('External auth', () => {
     const res = await request(app)
       .get(`/oauth2/userinfo`)
       .set('Authorization', 'Bearer ' + jwt);
-    expect(res.status).toBe(200);
+    expect(res).toHaveStatus(200);
 
     // Call it again to ensure caching works
     const res2 = await request(app)
       .get(`/oauth2/userinfo`)
       .set('Authorization', 'Bearer ' + jwt);
-    expect(res2.status).toBe(200);
+    expect(res2).toHaveStatus(200);
+  });
+
+  test('Login is listed as a session', async () => {
+    fetchMock.mockImplementationOnce(() => mockFetchJson({ ok: true }));
+
+    // Use a fresh user, so that only this login is in the list
+    const { profile } = await inviteUser({
+      project: testProject,
+      resourceType: 'Practitioner',
+      firstName: 'Session',
+      lastName: 'User',
+    });
+
+    const jwt = createFakeJwt({
+      iss: 'https://external-auth.example.com',
+      fhirUser: getReferenceString(profile),
+    });
+    const res = await request(app)
+      .get(`/auth/me`)
+      .set('Authorization', 'Bearer ' + jwt);
+    expect(res).toHaveStatus(200);
+    expect(res.body.security.sessions).toHaveLength(1);
+    expect(res.body.security.sessions[0].authMethod).toStrictEqual('external');
   });
 
   test('Success by search string', async () => {
-    (fetch as unknown as jest.Mock).mockImplementationOnce(() => ({
-      status: 200,
-      headers: { get: () => ContentType.JSON },
-      json: () => ({ ok: true }),
-    }));
+    fetchMock.mockImplementationOnce(() => mockFetchJson({ ok: true }));
 
     const jwt = createFakeJwt({
       iss: 'https://external-auth.example.com',
@@ -192,15 +440,11 @@ describe('External auth', () => {
     const res = await request(app)
       .get(`/oauth2/userinfo`)
       .set('Authorization', 'Bearer ' + jwt);
-    expect(res.status).toBe(200);
+    expect(res).toHaveStatus(200);
   });
 
   test('Success by absolute URL', async () => {
-    (fetch as unknown as jest.Mock).mockImplementationOnce(() => ({
-      status: 200,
-      headers: { get: () => ContentType.JSON },
-      json: () => ({ ok: true }),
-    }));
+    fetchMock.mockImplementationOnce(() => mockFetchJson({ ok: true }));
 
     const jwt = createFakeJwt({
       iss: 'https://external-auth.example.com',
@@ -209,15 +453,11 @@ describe('External auth', () => {
     const res = await request(app)
       .get(`/oauth2/userinfo`)
       .set('Authorization', 'Bearer ' + jwt);
-    expect(res.status).toBe(200);
+    expect(res).toHaveStatus(200);
   });
 
   test('Success by ext.fhirUser', async () => {
-    (fetch as unknown as jest.Mock).mockImplementationOnce(() => ({
-      status: 200,
-      headers: { get: () => ContentType.JSON },
-      json: () => ({ ok: true }),
-    }));
+    fetchMock.mockImplementationOnce(() => mockFetchJson({ ok: true }));
 
     const jwt = createFakeJwt({
       iss: 'https://external-auth.example.com',
@@ -226,15 +466,11 @@ describe('External auth', () => {
     const res = await request(app)
       .get(`/oauth2/userinfo`)
       .set('Authorization', 'Bearer ' + jwt);
-    expect(res.status).toBe(200);
+    expect(res).toHaveStatus(200);
   });
 
   test('Success by sub claim', async () => {
-    (fetch as unknown as jest.Mock).mockImplementationOnce(() => ({
-      status: 200,
-      headers: { get: () => ContentType.JSON },
-      json: () => ({ ok: true }),
-    }));
+    fetchMock.mockImplementationOnce(() => mockFetchJson({ ok: true }));
 
     const jwt = createFakeJwt({
       iss: 'https://external-auth.example.com',
@@ -245,15 +481,128 @@ describe('External auth', () => {
     const res = await request(app)
       .get(`/oauth2/userinfo`)
       .set('Authorization', 'Bearer ' + jwt);
-    expect(res.status).toBe(200);
+    expect(res).toHaveStatus(200);
+  });
+
+  test('Success by JWKS verification', async () => {
+    const keyPair = await generateKeyPair('ES256');
+    const publicJwk = await exportJWK(keyPair.publicKey);
+    const jwksUrl = 'https://external-auth.example.com/.well-known/jwks.json';
+
+    await withExternalAuthProviders(
+      [
+        {
+          issuer: 'https://external-auth.example.com',
+          identityProvider: {
+            issuer: 'https://external-auth.example.com',
+            jwksUrl,
+          },
+        },
+      ],
+      async () => {
+        fetchMock.mockImplementationOnce(() => mockFetchJson({ keys: [publicJwk] }));
+
+        const jwt = await new SignJWT({
+          nonce: randomUUID(),
+        })
+          .setProtectedHeader({ alg: 'ES256' })
+          .setIssuer('https://external-auth.example.com')
+          .setSubject(externalSub)
+          .setIssuedAt()
+          .setExpirationTime('2h')
+          .sign(keyPair.privateKey);
+
+        const res = await request(app)
+          .get(`/oauth2/userinfo`)
+          .set('Authorization', 'Bearer ' + jwt);
+        expect(res.status).toBe(200);
+        expect(fetchMock).toHaveBeenCalledWith(jwksUrl, expect.anything());
+      }
+    );
+  });
+
+  test('JWKS verification enforces configured audience', async () => {
+    const keyPair = await generateKeyPair('ES256');
+    const publicJwk = await exportJWK(keyPair.publicKey);
+    const jwksUrl = 'https://external-auth.example.com/.well-known/audience-jwks.json';
+
+    await withExternalAuthProviders(
+      [
+        {
+          issuer: 'https://external-auth.example.com',
+          identityProvider: {
+            issuer: 'https://external-auth.example.com',
+            audience: 'medplum-client',
+            jwksUrl,
+          },
+        },
+      ],
+      async () => {
+        fetchMock.mockImplementation(() => mockFetchJson({ keys: [publicJwk] }));
+
+        const createJwt = (audience: string): Promise<string> =>
+          new SignJWT({ nonce: randomUUID() })
+            .setProtectedHeader({ alg: 'ES256' })
+            .setIssuer('https://external-auth.example.com')
+            .setAudience(audience)
+            .setSubject(externalSub)
+            .setIssuedAt()
+            .setExpirationTime('2h')
+            .sign(keyPair.privateKey);
+
+        const rejected = await request(app)
+          .get('/oauth2/userinfo')
+          .set('Authorization', 'Bearer ' + (await createJwt('other-client')));
+        expect(rejected).toHaveStatus(401);
+
+        const accepted = await request(app)
+          .get('/oauth2/userinfo')
+          .set('Authorization', 'Bearer ' + (await createJwt('medplum-client')));
+        expect(accepted).toHaveStatus(200);
+      }
+    );
+  });
+
+  test('Client membership externalId binds the token subject', async () => {
+    const keyPair = await generateKeyPair('ES256');
+    const publicJwk = await exportJWK(keyPair.publicKey);
+    const boundSub = 'system:serviceaccount:prod:' + randomUUID();
+    const { project } = await createTestProject({
+      withClient: true,
+      membership: { externalId: boundSub },
+      client: {
+        identityProvider: {
+          issuer: 'https://external-auth.example.com',
+          jwksUrl: 'https://external-auth.example.com/.well-known/bound-jwks.json',
+          audience: 'https://api.example.com',
+        },
+      },
+    });
+    await withExternalAuthProviders(undefined, async () => {
+      fetchMock.mockImplementation(() => mockFetchJson({ keys: [publicJwk] }));
+
+      const createJwt = (sub?: string): Promise<string> => {
+        const jwt = new SignJWT({ nonce: randomUUID() })
+          .setProtectedHeader({ alg: 'ES256' })
+          .setIssuer('https://external-auth.example.com')
+          .setAudience('https://api.example.com')
+          .setIssuedAt()
+          .setExpirationTime('2h');
+        return (sub ? jwt.setSubject(sub) : jwt).sign(keyPair.privateKey);
+      };
+      const getUserInfo = async (sub?: string): Promise<request.Response> =>
+        request(app)
+          .get(`/projects/${project.id}/oauth2/userinfo`)
+          .set('Authorization', 'Bearer ' + (await createJwt(sub)));
+
+      expect(await getUserInfo(boundSub)).toHaveStatus(200);
+      expect(await getUserInfo('system:serviceaccount:prod:other')).toHaveStatus(401);
+      expect(await getUserInfo()).toHaveStatus(401);
+    });
   });
 
   test('Sub claim with caching', async () => {
-    (fetch as unknown as jest.Mock).mockImplementationOnce(() => ({
-      status: 200,
-      headers: { get: () => ContentType.JSON },
-      json: () => ({ ok: true }),
-    }));
+    fetchMock.mockImplementationOnce(() => mockFetchJson({ ok: true }));
 
     const jwt = createFakeJwt({
       iss: 'https://external-auth.example.com',
@@ -262,21 +611,43 @@ describe('External auth', () => {
     const res = await request(app)
       .get(`/oauth2/userinfo`)
       .set('Authorization', 'Bearer ' + jwt);
-    expect(res.status).toBe(200);
+    expect(res).toHaveStatus(200);
 
     // Call again - should use cache (no second fetch mock needed)
     const res2 = await request(app)
       .get(`/oauth2/userinfo`)
       .set('Authorization', 'Bearer ' + jwt);
-    expect(res2.status).toBe(200);
+    expect(res2).toHaveStatus(200);
+  });
+
+  test('Cached login does not outlive the token', async () => {
+    fetchMock.mockImplementationOnce(() => mockFetchJson({ ok: true }));
+
+    const jwt = createFakeJwt({
+      iss: 'https://external-auth.example.com',
+      sub: externalSub,
+      nonce: randomUUID(),
+      exp: Math.floor(Date.now() / 1000) + 300,
+    });
+    const res = await request(app)
+      .get(`/oauth2/userinfo`)
+      .set('Authorization', 'Bearer ' + jwt);
+    expect(res).toHaveStatus(200);
+
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.advanceTimersByTime(301 * 1000);
+      const res2 = await request(app)
+        .get(`/oauth2/userinfo`)
+        .set('Authorization', 'Bearer ' + jwt);
+      expect(res2).toHaveStatus(401);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test('Sub claim with unknown externalId', async () => {
-    (fetch as unknown as jest.Mock).mockImplementationOnce(() => ({
-      status: 200,
-      headers: { get: () => ContentType.JSON },
-      json: () => ({ ok: true }),
-    }));
+    fetchMock.mockImplementationOnce(() => mockFetchJson({ ok: true }));
 
     const jwt = createFakeJwt({
       iss: 'https://external-auth.example.com',
@@ -285,15 +656,11 @@ describe('External auth', () => {
     const res = await request(app)
       .get(`/oauth2/userinfo`)
       .set('Authorization', 'Bearer ' + jwt);
-    expect(res.status).toBe(401);
+    expect(res).toHaveStatus(401);
   });
 
   test('Sub claim with remote userinfo failure', async () => {
-    (fetch as unknown as jest.Mock).mockImplementationOnce(() => ({
-      status: 401,
-      headers: { get: () => ContentType.JSON },
-      json: () => ({ ok: false }),
-    }));
+    fetchMock.mockImplementationOnce(() => mockFetchJson({ ok: false }, { status: 401 }));
 
     // Use a unique nonce to avoid cache hits from prior tests
     const jwt = createFakeJwt({
@@ -304,15 +671,11 @@ describe('External auth', () => {
     const res = await request(app)
       .get(`/oauth2/userinfo`)
       .set('Authorization', 'Bearer ' + jwt);
-    expect(res.status).toBe(401);
+    expect(res).toHaveStatus(401);
   });
 
   test('fhirUser takes precedence over sub', async () => {
-    (fetch as unknown as jest.Mock).mockImplementationOnce(() => ({
-      status: 200,
-      headers: { get: () => ContentType.JSON },
-      json: () => ({ ok: true }),
-    }));
+    fetchMock.mockImplementationOnce(() => mockFetchJson({ ok: true }));
 
     // JWT has both fhirUser and sub; fhirUser should be used
     // Use a unique nonce to avoid cache hits from prior tests
@@ -325,7 +688,7 @@ describe('External auth', () => {
     const res = await request(app)
       .get(`/oauth2/userinfo`)
       .set('Authorization', 'Bearer ' + jwt);
-    expect(res.status).toBe(200);
+    expect(res).toHaveStatus(200);
   });
 
   test('Sub claim with inactive membership', async () => {
@@ -342,11 +705,7 @@ describe('External auth', () => {
       active: false,
     });
 
-    (fetch as unknown as jest.Mock).mockImplementationOnce(() => ({
-      status: 200,
-      headers: { get: () => ContentType.JSON },
-      json: () => ({ ok: true }),
-    }));
+    fetchMock.mockImplementationOnce(() => mockFetchJson({ ok: true }));
 
     const jwt = createFakeJwt({
       iss: 'https://external-auth.example.com',
@@ -355,7 +714,7 @@ describe('External auth', () => {
     const res = await request(app)
       .get(`/oauth2/userinfo`)
       .set('Authorization', 'Bearer ' + jwt);
-    expect(res.status).toBe(401);
+    expect(res).toHaveStatus(401);
   });
 
   test('Sub claim with duplicate externalId returns 401', async () => {
@@ -378,11 +737,7 @@ describe('External auth', () => {
       externalId: duplicateSub,
     });
 
-    (fetch as unknown as jest.Mock).mockImplementationOnce(() => ({
-      status: 200,
-      headers: { get: () => ContentType.JSON },
-      json: () => ({ ok: true }),
-    }));
+    fetchMock.mockImplementationOnce(() => mockFetchJson({ ok: true }));
 
     const jwt = createFakeJwt({
       iss: 'https://external-auth.example.com',
@@ -391,10 +746,24 @@ describe('External auth', () => {
     const res = await request(app)
       .get(`/oauth2/userinfo`)
       .set('Authorization', 'Bearer ' + jwt);
-    expect(res.status).toBe(401);
+    expect(res).toHaveStatus(401);
   });
 });
 
 function createFakeJwt(claims: Record<string, unknown>): string {
   return `header.${encodeBase64Url(JSON.stringify(claims))}.signature`;
+}
+
+async function withExternalAuthProviders(
+  externalAuthProviders: MedplumExternalAuthConfig[] | undefined,
+  fn: () => Promise<void>
+): Promise<void> {
+  const savedExternalAuthProviders = getConfig().externalAuthProviders;
+  getConfig().externalAuthProviders = externalAuthProviders;
+
+  try {
+    await fn();
+  } finally {
+    getConfig().externalAuthProviders = savedExternalAuthProviders;
+  }
 }

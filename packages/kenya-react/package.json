@@ -1,6 +1,6 @@
 {
   "name": "@medplum/kenya-react",
-  "version": "5.1.1",
+  "version": "5.3.1",
   "private": true,
   "description": "Afiax Kenya country-pack React components shared by the admin app, Afiax Provider and My Afiax",
   "license": "AGPL-3.0-only",
@@ -19,18 +19,18 @@
   },
   "scripts": {
     "lint": "eslint .",
-    "test": "jest",
+    "test": "vitest run",
     "sync-design-system": "node scripts/sync-design-system.mjs"
   },
   "dependencies": {
-    "jsqr": "^1.4.0"
+    "jsqr": "1.4.0"
   },
   "peerDependencies": {
     "@mantine/core": "^8.3.15",
     "@mantine/notifications": "^8.3.15",
-    "@medplum/core": "5.1.1",
-    "@medplum/fhirtypes": "5.1.1",
-    "@medplum/react": "5.1.1",
+    "@medplum/core": "5.3.1",
+    "@medplum/fhirtypes": "5.3.1",
+    "@medplum/react": "5.3.1",
     "@tabler/icons-react": "^3.37.1",
     "react": "^18.0.0 || ^19.0.0"
   }

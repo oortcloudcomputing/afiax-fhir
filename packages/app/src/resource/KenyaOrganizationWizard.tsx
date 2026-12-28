@@ -40,7 +40,7 @@ function extractMessage(resp: LookupResponse): FacilityMessage | undefined {
     return r.message;
   }
   if ('facility_name' in r || 'found' in r) {
-    return r as FacilityMessage;
+    return r;
   }
   return undefined;
 }

@@ -4,6 +4,8 @@ import type { Project } from '@medplum/fhirtypes';
 import { MockClient } from '@medplum/mock';
 import { act, fireEvent, renderAppRoutes, screen } from '../test-utils/render';
 import type { KenyaStaffRoleOption } from './KenyaStaffRoleSelect';
+import type { MockInstance } from 'vitest';
+import { vi } from 'vitest';
 
 const kenyaProject = {
   resourceType: 'Project',
@@ -40,11 +42,11 @@ function signedIn(): MockClient {
   return medplum;
 }
 
-function kenyaClient(): { medplum: MockClient; postSpy: jest.SpyInstance } {
+function kenyaClient(): { medplum: MockClient; postSpy: MockInstance } {
   const medplum = signedIn();
-  jest.spyOn(medplum, 'getProject').mockReturnValue(kenyaProject);
+  vi.spyOn(medplum, 'getProject').mockReturnValue(kenyaProject);
   const realPost = medplum.post.bind(medplum);
-  const postSpy = jest.spyOn(medplum, 'post').mockImplementation(((url: string | URL, body: unknown) => {
+  const postSpy = vi.spyOn(medplum, 'post').mockImplementation(((url: string | URL, body: unknown) => {
     const path = url.toString();
     if (path.includes('/kenya/staff-roles')) {
       return Promise.resolve(roles);

@@ -1,6 +1,6 @@
 {
   "name": "@medplum/cdk",
-  "version": "5.1.1",
+  "version": "5.3.1",
   "description": "Medplum CDK Infra as Code",
   "homepage": "https://www.medplum.com/",
   "bugs": {
@@ -23,16 +23,17 @@
     "clean": "rimraf dist cdk.out",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
-    "test": "jest --runInBand"
+    "test": "vitest run"
   },
   "dependencies": {
-    "@aws-sdk/types": "3.973.4",
-    "@medplum/core": "5.1.1",
-    "aws-cdk-lib": "2.240.0",
-    "cdk": "2.1108.0",
-    "cdk-nag": "2.37.55",
+    "@aws-sdk/client-ecr": "3.1189.0",
+    "@aws-sdk/types": "3.975.2",
+    "@medplum/core": "5.3.1",
+    "aws-cdk-lib": "2.278.0",
+    "cdk": "2.1150.0",
+    "cdk-nag": "3.1.0",
     "cdk-serverless-clamscan": "2.13.46",
-    "constructs": "10.5.1",
+    "constructs": "10.8.1",
     "object-hash": "3.0.0"
   },
   "devDependencies": {

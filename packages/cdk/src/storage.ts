@@ -13,7 +13,8 @@ import {
 } from 'aws-cdk-lib';
 import { ServerlessClamscan } from 'cdk-serverless-clamscan';
 import { Construct } from 'constructs';
-import { grantBucketAccessToOriginAccessIdentity } from './oai';
+import { addGuardDutyMalwareProtectionReadGate, buildGuardDutyMalwareProtection } from './guardduty';
+import { acknowledgeImportedBucketPolicyWarning, grantBucketAccessToOriginAccessIdentity } from './oai';
 import { buildWaf } from './waf';
 
 /**
@@ -41,7 +42,15 @@ export class Storage extends Construct {
         encryption: s3.BucketEncryption.S3_MANAGED,
         enforceSSL: true,
         versioned: true,
+        lifecycleRules: buildBotInputLifecycleRules(config.storageBotInputExpirationDays),
       });
+
+      if (config.guardDutyMalwareProtectionEnabled) {
+        buildGuardDutyMalwareProtection(this, 'StorageGuardDuty', {
+          bucket: this.storageBucket,
+          onDemandOnly: config.guardDutyMalwareProtectionOnDemandOnly,
+        });
+      }
 
       if (config.clamscanEnabled) {
         // ClamAV serverless scan
@@ -84,7 +93,7 @@ export class Storage extends Construct {
             {
               header: 'Permissions-Policy',
               value:
-                'accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=(), interest-cohort=()',
+                'accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()',
               override: true,
             },
           ],
@@ -144,6 +153,14 @@ export class Storage extends Construct {
         this.originAccessIdentity
       );
 
+      if (config.guardDutyMalwareProtectionEnabled) {
+        addGuardDutyMalwareProtectionReadGate(
+          this.storageBucket,
+          [this.originAccessIdentity.grantPrincipal],
+          config.guardDutyMalwareProtectionOnDemandOnly
+        );
+      }
+
       // CloudFront distribution
       this.distribution = new cloudfront.Distribution(this, 'StorageDistribution', {
         defaultBehavior: {
@@ -162,6 +179,7 @@ export class Storage extends Construct {
           : undefined,
         logFilePrefix: config.storageLoggingPrefix,
       });
+      acknowledgeImportedBucketPolicyWarning(this.distribution);
 
       // DNS
       if (!config.skipDns) {
@@ -177,4 +195,32 @@ export class Storage extends Construct {
       }
     }
   }
+}
+
+/**
+ * Lifecycle rules that delete the bot inputs the server writes under `bot/` when `storeBotInput` is enabled.
+ * The bucket is versioned, so expiring an object only adds a delete marker; the noncurrent version is removed a day
+ * later, and the second rule removes the delete marker once it is the only version left.
+ * @param expirationDays - Days after creation to expire bot inputs; undefined disables the rules.
+ * @returns The lifecycle rules, or undefined when disabled.
+ */
+function buildBotInputLifecycleRules(expirationDays: number | undefined): s3.LifecycleRule[] | undefined {
+  if (expirationDays === undefined) {
+    return undefined;
+  }
+  // Must match the key prefix in writeBotInputToStorage (packages/server/src/bots/utils.ts)
+  const prefix = 'bot/';
+  return [
+    {
+      id: 'ExpireBotInput',
+      prefix,
+      expiration: Duration.days(expirationDays),
+      noncurrentVersionExpiration: Duration.days(1),
+    },
+    {
+      id: 'ExpireBotInputDeleteMarkers',
+      prefix,
+      expiredObjectDeleteMarker: true,
+    },
+  ];
 }

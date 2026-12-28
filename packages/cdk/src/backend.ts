@@ -48,20 +48,22 @@ export class BackEnd extends Construct {
   taskDefinition: ecs.FargateTaskDefinition;
   logGroup?: logs.ILogGroup;
   logDriver: ecs.LogDriver;
+  loggingBucket?: s3.IBucket;
+  loadBalancerSecurityGroup?: ec2.ISecurityGroup;
   serviceContainer: ecs.ContainerDefinition;
   fargateSecurityGroup: ec2.SecurityGroup;
   fargateService: ecs.FargateService;
-  targetGroup: elbv2.ApplicationTargetGroup;
   loadBalancer: elbv2.ApplicationLoadBalancer;
-  waf: wafv2.CfnWebACL;
-  wafAssociation: wafv2.CfnWebACLAssociation;
+  mtlsLoadBalancer?: elbv2.ApplicationLoadBalancer;
   dnsRecord?: route53.ARecord;
+  mtlsDnsRecord?: route53.ARecord;
   regionParameter: ssm.StringParameter;
   databaseSecretsParameter: ssm.StringParameter;
   databaseProxyEndpointParameter?: ssm.StringParameter;
   redisSecretsParameter: ssm.StringParameter;
   botLambdaRoleParameter: ssm.StringParameter;
   workersParameter?: ssm.StringParameter;
+  blockedEmailDomainsParameter?: ssm.StringParameter;
   rdsClusterParameterGroup?: rds.ParameterGroup;
   rdsWriterParameterGroup?: rds.ParameterGroup;
   rdsReaderParameterGroup?: rds.ParameterGroup;
@@ -93,6 +95,23 @@ export class BackEnd extends Construct {
             trafficType: ec2.FlowLogTrafficType.ALL,
           },
         },
+      });
+    }
+
+    // Private subnets only: public subnets don't route through NAT, so the endpoint would only
+    // change the source IP their S3 requests arrive from.
+    if (config.s3GatewayEndpointEnabled) {
+      this.vpc.addGatewayEndpoint('S3GatewayEndpoint', {
+        service: ec2.GatewayVpcEndpointAwsService.S3,
+        subnets: [{ subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS }],
+      });
+    }
+
+    // Private DNS makes every client in the VPC resolve these services to the endpoints.
+    for (const service of config.vpcInterfaceEndpoints ?? []) {
+      this.vpc.addInterfaceEndpoint(`${service}InterfaceEndpoint`, {
+        service: new ec2.InterfaceVpcEndpointAwsService(service),
+        subnets: { subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS },
       });
     }
 
@@ -359,7 +378,13 @@ export class BackEnd extends Construct {
         // https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazons3.html
         new iam.PolicyStatement({
           effect: iam.Effect.ALLOW,
-          actions: ['s3:GetObject', 's3:PutObject', 's3:DeleteObject'],
+          actions: [
+            's3:GetObject',
+            's3:PutObject',
+            's3:DeleteObject',
+            // Binary $scan reads GuardDuty scan result tags and marks pending scans
+            ...(config.guardDutyMalwareProtectionEnabled ? ['s3:GetObjectTagging', 's3:PutObjectTagging'] : []),
+          ],
           resources: [`arn:aws:s3:::${config.storageBucketName}/*`],
         }),
 
@@ -382,8 +407,18 @@ export class BackEnd extends Construct {
             'lambda:UpdateFunctionCode',
             'lambda:UpdateFunctionConfiguration',
             'lambda:InvokeFunction',
+            'lambda:ListVersionsByFunction',
+            'lambda:DeleteFunction',
           ],
           resources: [`arn:aws:lambda:${region}:${accountNumber}:function:medplum-bot-lambda-*`],
+        }),
+
+        // Lambda: List functions
+        // https://docs.aws.amazon.com/lambda/latest/dg/permissions-user-function.html
+        new iam.PolicyStatement({
+          effect: iam.Effect.ALLOW,
+          actions: ['lambda:ListFunctions'],
+          resources: ['*'],
         }),
 
         // Lambda layers: List layer versions
@@ -435,6 +470,35 @@ export class BackEnd extends Construct {
         }),
       ],
     });
+
+    if (config.guardDutyMalwareProtectionEnabled) {
+      // Binary $scan: request on-demand scans
+      // https://docs.aws.amazon.com/guardduty/latest/ug/malware-protection-s3-on-demand.html
+      this.taskRolePolicies.addStatements(
+        new iam.PolicyStatement({
+          effect: iam.Effect.ALLOW,
+          actions: ['guardduty:SendObjectMalwareScan'],
+          resources: ['*'],
+        })
+      );
+    }
+
+    if (config.bedrockEnabled) {
+      // Every model: which projects may use Bedrock is set per project, by the aiProvider system setting.
+      // https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-prereq.html
+      // The OpenAI-format Responses API also checks InvokeModel on a Bedrock project, such as project/default.
+      this.taskRolePolicies.addStatements(
+        new iam.PolicyStatement({
+          effect: iam.Effect.ALLOW,
+          actions: ['bedrock:InvokeModel', 'bedrock:InvokeModelWithResponseStream'],
+          resources: [
+            'arn:aws:bedrock:*::foundation-model/*',
+            `arn:aws:bedrock:*:${accountNumber}:inference-profile/*`,
+            `arn:aws:bedrock:*:${accountNumber}:project/*`,
+          ],
+        })
+      );
+    }
 
     // Task Role
     this.taskRole = new iam.Role(this, 'TaskExecutionRole', {
@@ -513,7 +577,8 @@ export class BackEnd extends Construct {
       desiredCount: config.desiredServerCount,
       securityGroups: [this.fargateSecurityGroup],
       healthCheckGracePeriod: Duration.minutes(5),
-      minHealthyPercent: 50, // 50% is the default; make it explicit
+      minHealthyPercent: 100, // 50% is the default
+      circuitBreaker: { enable: true, rollback: true },
     });
 
     // Add autoscaling
@@ -522,24 +587,13 @@ export class BackEnd extends Construct {
     // Add dependencies - make sure Fargate service is created after RDS and Redis
     this.addServiceDependencies(this.fargateService, purposeRedisClusters);
 
-    // Load Balancer Target Group
-    this.targetGroup = new elbv2.ApplicationTargetGroup(this, 'TargetGroup', {
-      vpc: this.vpc,
-      port: config.apiPort,
-      protocol: elbv2.ApplicationProtocol.HTTP,
-      healthCheck: {
-        path: '/healthcheck',
-        interval: Duration.seconds(30),
-        timeout: Duration.seconds(3),
-        healthyThresholdCount: 2,
-        unhealthyThresholdCount: 5,
-      },
-      targets: [this.fargateService],
-    });
+    // Load Balancer logging
+    if (config.loadBalancerLoggingBucket) {
+      this.loggingBucket = s3.Bucket.fromBucketName(this, 'LoggingBucket', config.loadBalancerLoggingBucket);
+    }
 
-    let loadBalancerSecurityGroup: ec2.ISecurityGroup | undefined = undefined;
     if (config.loadBalancerSecurityGroupId) {
-      loadBalancerSecurityGroup = ec2.SecurityGroup.fromSecurityGroupId(
+      this.loadBalancerSecurityGroup = ec2.SecurityGroup.fromSecurityGroupId(
         this,
         'LoadBalancerSecurityGroup',
         config.loadBalancerSecurityGroupId
@@ -547,50 +601,41 @@ export class BackEnd extends Construct {
     }
 
     // Load Balancer
-    this.loadBalancer = new elbv2.ApplicationLoadBalancer(this, 'LoadBalancer', {
-      vpc: this.vpc,
-      internetFacing: config.apiInternetFacing !== false, // default true
-      http2Enabled: true,
-      securityGroup: loadBalancerSecurityGroup,
-    });
+    const loadBalancingAlgorithm = resolveLoadBalancingAlgorithmType(config.loadBalancerAlgorithm);
+    const sslPolicy = (config.loadBalancerSslPolicy as elbv2.SslPolicy | undefined) ?? elbv2.SslPolicy.RECOMMENDED_TLS;
 
-    if (config.loadBalancerLoggingBucket) {
-      // Load Balancer logging
-      this.loadBalancer.logAccessLogs(
-        s3.Bucket.fromBucketName(this, 'LoggingBucket', config.loadBalancerLoggingBucket),
-        config.loadBalancerLoggingPrefix
-      );
-    }
-
-    // HTTPS Listener
-    // Forward to the target group
-    this.loadBalancer.addListener('HttpsListener', {
-      port: 443,
-      certificates: [
-        {
-          certificateArn: config.apiSslCertArn,
-        },
-      ],
-      sslPolicy: elbv2.SslPolicy.RECOMMENDED_TLS,
-      defaultAction: elbv2.ListenerAction.forward([this.targetGroup]),
-    });
-
-    // WAF
-    this.waf = buildWaf(
-      this,
-      'BackEndWAF',
-      `${config.stackName}-BackEndWAF`,
-      'REGIONAL',
+    this.loadBalancer = this.createLoadBalancer(
+      config.stackName,
+      '',
+      config.apiPort,
+      config.apiInternetFacing !== false,
+      config.apiSslCertArn,
+      sslPolicy,
+      config.loadBalancerLoggingPrefix,
       config.apiWafIpSetArn,
       config.wafLogGroupName,
-      config.wafLogGroupCreate
+      config.wafLogGroupCreate,
+      undefined,
+      loadBalancingAlgorithm
     );
 
-    // Create an association between the load balancer and the WAF
-    this.wafAssociation = new wafv2.CfnWebACLAssociation(this, 'LoadBalancerAssociation', {
-      resourceArn: this.loadBalancer.loadBalancerArn,
-      webAclArn: this.waf.attrArn,
-    });
+    // Optional mTLS Load Balancer
+    if (config.mtlsSslCertArn) {
+      this.mtlsLoadBalancer = this.createLoadBalancer(
+        config.stackName,
+        'Mtls',
+        config.apiPort,
+        config.mtlsInternetFacing !== false,
+        config.mtlsSslCertArn,
+        sslPolicy,
+        config.loadBalancerLoggingPrefix,
+        config.mtlsWafIpSetArn,
+        config.wafLogGroupName,
+        config.wafLogGroupCreate,
+        { mutualAuthenticationMode: elbv2.MutualAuthenticationMode.PASS_THROUGH },
+        loadBalancingAlgorithm
+      );
+    }
 
     if (this.rdsCluster) {
       // Grant RDS access to the fargate group
@@ -645,6 +690,14 @@ export class BackEnd extends Construct {
         target: route53.RecordTarget.fromAlias(new targets.LoadBalancerTarget(this.loadBalancer)),
         zone: zone,
       });
+
+      if (this.mtlsLoadBalancer) {
+        this.mtlsDnsRecord = new route53.ARecord(this, 'MtlsLoadBalancerAliasRecord', {
+          recordName: config.mtlsDomainName,
+          target: route53.RecordTarget.fromAlias(new targets.LoadBalancerTarget(this.mtlsLoadBalancer)),
+          zone: zone,
+        });
+      }
     }
 
     // SSM Parameters
@@ -685,6 +738,15 @@ export class BackEnd extends Construct {
       stringValue: this.botLambdaRole.roleArn,
     });
 
+    if (config.blockedEmailDomains) {
+      this.blockedEmailDomainsParameter = new ssm.StringParameter(this, 'BlockedEmailDomains', {
+        tier: ssm.ParameterTier.STANDARD,
+        parameterName: `/medplum/${name}/blockedEmailDomains`,
+        description: 'Blocked email domains',
+        stringValue: config.blockedEmailDomains,
+      });
+    }
+
     // Workers configuration
     if (config.workers) {
       this.workersParameter = new ssm.StringParameter(this, 'WorkersParameter', {
@@ -714,7 +776,7 @@ export class BackEnd extends Construct {
   ): ecs.ContainerImage {
     // Pull out the image name and tag from the image URI if it's an ECR image
     const ecrImageUriRegex = new RegExp(
-      `^${config.accountNumber}\\.dkr\\.ecr\\.${config.region}\\.amazonaws\\.com/(.*)[:@](.*)$`
+      `^${config.accountNumber}\\.dkr\\.ecr\\.${config.region}\\.amazonaws\\.com/([^:@]+)[:@](.+)$`
     );
     const nameTagMatches = ecrImageUriRegex.exec(imageName);
     const serverImageName = nameTagMatches?.[1];
@@ -885,7 +947,8 @@ export class BackEnd extends Construct {
       desiredCount: service.desiredCount,
       securityGroups: [this.fargateSecurityGroup],
       healthCheckGracePeriod: Duration.minutes(5),
-      minHealthyPercent: 50,
+      minHealthyPercent: 100, // 50% is the default
+      circuitBreaker: { enable: true, rollback: true },
     });
 
     // Add dependencies - same as primary service
@@ -928,7 +991,7 @@ export class BackEnd extends Construct {
     const cluster = new elasticache.CfnReplicationGroup(this, `${id}Cluster`, {
       engine: options.engine ?? 'Redis',
       engineVersion: options.engineVersion ?? '6.x',
-      cacheNodeType: options.nodeType ?? 'cache.t2.medium',
+      cacheNodeType: options.nodeType ?? 'cache.t4g.medium',
       replicationGroupDescription: `${id}ReplicationGroup`,
       authToken: password.secretValueFromJson('password').toString(),
       transitEncryptionEnabled: true,
@@ -958,6 +1021,111 @@ export class BackEnd extends Construct {
     secrets.applyRemovalPolicy(RemovalPolicy.RETAIN);
 
     return { securityGroup, password, cluster, secrets };
+  }
+
+  /**
+   * Creates an Application Load Balancer with an HTTPS listener and a target group pointing to the Fargate service.
+   * @param stackName - The name of the stack, used for naming the WAF.
+   * @param namePrefix - Prefix for construct IDs to avoid collisions (e.g., 'Mtls' for the mTLS load balancer).
+   * @param port - The port for the target group health checks and Fargate container (default: config.apiPort).
+   * @param internetFacing - Whether the load balancer is internet-facing (default: config.apiInternetFacing).
+   * @param certificateArn - The ARN of the SSL certificate for the HTTPS listener.
+   * @param sslPolicy - The ELB security policy for the HTTPS listener.
+   * @param loadBalancerLoggingPrefix - Optional prefix for load balancer access log object keys.
+   * @param wafIpSetArn - Optional WAF IP set ARN.
+   * @param wafLogGroupName - Optional WAF log group name.
+   * @param wafLogGroupCreate - Optional WAF log group create flag.
+   * @param mutualAuthentication - Optional mutual authentication configuration for the HTTPS listener.
+   * @param loadBalancingAlgorithmType - Optional target group load balancing algorithm.
+   * @returns The created Application Load Balancer.
+   */
+  private createLoadBalancer(
+    stackName: string,
+    namePrefix: string,
+    port: number,
+    internetFacing: boolean,
+    certificateArn: string,
+    sslPolicy: elbv2.SslPolicy,
+    loadBalancerLoggingPrefix: string | undefined,
+    wafIpSetArn: string | undefined,
+    wafLogGroupName: string | undefined,
+    wafLogGroupCreate: boolean | undefined,
+    mutualAuthentication?: elbv2.MutualAuthentication,
+    loadBalancingAlgorithmType?: elbv2.TargetGroupLoadBalancingAlgorithmType
+  ): elbv2.ApplicationLoadBalancer {
+    const targetGroup = new elbv2.ApplicationTargetGroup(this, `${namePrefix}TargetGroup`, {
+      vpc: this.vpc,
+      port,
+      protocol: elbv2.ApplicationProtocol.HTTP,
+      healthCheck: {
+        path: '/healthcheck',
+        interval: Duration.seconds(30),
+        timeout: Duration.seconds(3),
+        healthyThresholdCount: 2,
+        unhealthyThresholdCount: 5,
+      },
+      loadBalancingAlgorithmType,
+      targets: [this.fargateService],
+    });
+
+    const loadBalancer = new elbv2.ApplicationLoadBalancer(this, `${namePrefix}LoadBalancer`, {
+      vpc: this.vpc,
+      internetFacing,
+      http2Enabled: true,
+      securityGroup: this.loadBalancerSecurityGroup,
+    });
+
+    if (this.loggingBucket) {
+      loadBalancer.logAccessLogs(this.loggingBucket, loadBalancerLoggingPrefix);
+    }
+
+    loadBalancer.addListener(`${namePrefix}HttpsListener`, {
+      port: 443,
+      certificates: [{ certificateArn }],
+      sslPolicy,
+      defaultAction: elbv2.ListenerAction.forward([targetGroup]),
+      mutualAuthentication,
+    });
+
+    // WAF
+    const waf = buildWaf(
+      this,
+      `${namePrefix}BackEndWAF`,
+      `${stackName}-${namePrefix}BackEndWAF`,
+      'REGIONAL',
+      wafIpSetArn,
+      wafLogGroupName,
+      wafLogGroupCreate
+    );
+
+    // Create an association between the load balancer and the WAF
+    const wafAssociation = new wafv2.CfnWebACLAssociation(this, `${namePrefix}LoadBalancerAssociation`, {
+      resourceArn: loadBalancer.loadBalancerArn,
+      webAclArn: waf.attrArn,
+    });
+    assert.ok(wafAssociation, 'Failed to create WAF association');
+
+    return loadBalancer;
+  }
+}
+
+function resolveLoadBalancingAlgorithmType(
+  value: string | undefined
+): elbv2.TargetGroupLoadBalancingAlgorithmType | undefined {
+  if (!value) {
+    return undefined;
+  }
+  switch (value) {
+    case 'round_robin':
+      return elbv2.TargetGroupLoadBalancingAlgorithmType.ROUND_ROBIN;
+    case 'least_outstanding_requests':
+      return elbv2.TargetGroupLoadBalancingAlgorithmType.LEAST_OUTSTANDING_REQUESTS;
+    case 'weighted_random':
+      return elbv2.TargetGroupLoadBalancingAlgorithmType.WEIGHTED_RANDOM;
+    default:
+      throw new Error(
+        `Invalid loadBalancerAlgorithm '${value}'. Expected one of: round_robin, least_outstanding_requests, weighted_random`
+      );
   }
 }
 

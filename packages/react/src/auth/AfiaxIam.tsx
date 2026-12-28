@@ -70,7 +70,7 @@ export async function startAfiaxIamSignIn(
   loginRequest: Partial<BaseLoginRequest> = {},
   replace = false
 ): Promise<void> {
-  const request = await medplum.ensureCodeChallenge(loginRequest as BaseLoginRequest);
+  const request = await medplum.ensureCodeChallenge(loginRequest);
   const state = JSON.stringify({
     ...request,
     domain: method.domain,

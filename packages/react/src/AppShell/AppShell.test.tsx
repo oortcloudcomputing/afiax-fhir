@@ -2,65 +2,72 @@
 // SPDX-License-Identifier: Apache-2.0
 import { MockClient } from '@medplum/mock';
 import { MedplumProvider } from '@medplum/react-hooks';
-import { MemoryRouter } from 'react-router';
 import { Logo } from '../Logo/Logo';
-import { act, fireEvent, render, screen } from '../test-utils/render';
+import { MedplumLink } from '../MedplumLink/MedplumLink';
+import { act, fireEvent, render, screen, selectAutocompleteOption } from '../test-utils/render';
+import type { AppShellAnnouncement } from './AnnouncementBanners';
+import type { AppShellProps } from './AppShell';
 import { getAppName } from '../utils/app';
 import { AppShell } from './AppShell';
 
 const medplum = new MockClient();
-const navigateMock = jest.fn();
+const navigateMock = vi.fn();
 
-async function setup(layoutVersion: 'v1' | 'v2' = 'v1'): Promise<void> {
+async function setup(
+  layoutVersion: 'v1' | 'v2' = 'v1',
+  announcements?: AppShellAnnouncement[],
+  extraProps?: Partial<Pick<AppShellProps, 'navbarSearchHidden' | 'navbarHeader'>>
+): Promise<void> {
   // Reset localStorage before each test
   localStorage.clear();
 
   await act(async () => {
     render(
-      <MemoryRouter>
-        <MedplumProvider medplum={medplum} navigate={navigateMock}>
-          <AppShell
-            logo={<Logo size={24} />}
-            version="test.version"
-            layoutVersion={layoutVersion}
-            menus={[
-              {
-                title: 'Menu 1',
-                links: [
-                  { label: 'Link 1', href: '/link1' },
-                  { label: 'Link 2', href: '/link2' },
-                  { label: 'Link 3', href: '/link3' },
-                ],
-              },
-              {
-                title: 'Menu 2',
-                links: [
-                  { label: 'Link 4', href: '/link4' },
-                  { label: 'Link 5', href: '/link5' },
-                  { label: 'Link 6', href: '/link6' },
-                ],
-              },
-            ]}
-          >
-            Your application here
-          </AppShell>
-        </MedplumProvider>
-      </MemoryRouter>
+      <MedplumProvider medplum={medplum} navigate={navigateMock}>
+        <AppShell
+          logo={<Logo size={24} />}
+          navbarSearchHidden={extraProps?.navbarSearchHidden}
+          navbarHeader={extraProps?.navbarHeader}
+          version="test.version"
+          layoutVersion={layoutVersion}
+          announcements={announcements}
+          menus={[
+            {
+              title: 'Menu 1',
+              links: [
+                { label: 'Link 1', href: '/link1' },
+                { label: 'Link 2', href: '/link2' },
+                { label: 'Link 3', href: '/link3' },
+              ],
+            },
+            {
+              title: 'Menu 2',
+              links: [
+                { label: 'Link 4', href: '/link4' },
+                { label: 'Link 5', href: '/link5' },
+                { label: 'Link 6', href: '/link6' },
+              ],
+            },
+          ]}
+        >
+          Your application here
+        </AppShell>
+      </MedplumProvider>
     );
   });
 }
 
 describe('AppShell v1', () => {
   beforeEach(() => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     navigateMock.mockClear();
   });
 
   afterEach(async () => {
     await act(async () => {
-      jest.runOnlyPendingTimers();
+      vi.runOnlyPendingTimers();
     });
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   test('Renders', async () => {
@@ -99,45 +106,44 @@ describe('AppShell v1', () => {
 
     const input = screen.getByPlaceholderText('Resource Type');
 
-    // Enter random text
     await act(async () => {
       fireEvent.change(input, { target: { value: 'Different' } });
     });
 
+    await selectAutocompleteOption(input, 'Test');
+  });
+
+  test('Dismissible announcement', async () => {
+    await setup('v1', [
+      {
+        id: 'maintenance',
+        message: 'Expected system maintenance tonight',
+        dismissible: true,
+      },
+    ]);
+
+    expect(screen.getByText('Expected system maintenance tonight')).toBeInTheDocument();
+
     await act(async () => {
-      fireEvent.change(input, { target: { value: 'Test' } });
+      fireEvent.click(screen.getByLabelText('Dismiss announcement'));
     });
 
-    // Wait for the drop down
-    await act(async () => {
-      jest.advanceTimersByTime(1000);
-    });
-
-    // Press the down arrow
-    await act(async () => {
-      fireEvent.keyDown(input, { key: 'ArrowDown', code: 'ArrowDown' });
-    });
-
-    // Press "Enter"
-    await act(async () => {
-      fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' });
-    });
-
-    expect(navigateMock).toHaveBeenCalledWith('/test-code');
+    expect(screen.queryByText('Expected system maintenance tonight')).not.toBeInTheDocument();
+    expect(localStorage['appShellDismissedAnnouncements']).toBe(JSON.stringify(['maintenance']));
   });
 });
 
 describe('AppShell v2', () => {
   beforeEach(() => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     navigateMock.mockClear();
   });
 
   afterEach(async () => {
     await act(async () => {
-      jest.runOnlyPendingTimers();
+      vi.runOnlyPendingTimers();
     });
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   test('Renders v2', async () => {
@@ -200,6 +206,33 @@ describe('AppShell v2', () => {
     expect(menuTitle.getAttribute('data-opened')).toBeNull();
   });
 
+  test('Settings-style navbar with back link and no search', async () => {
+    await setup('v2', undefined, {
+      navbarSearchHidden: true,
+      navbarHeader: <MedplumLink to="/Task?status=ready">Back to app</MedplumLink>,
+    });
+    expect(screen.queryByLabelText('Medplum Logo')).not.toBeInTheDocument();
+    expect(screen.queryByText('Search')).not.toBeInTheDocument();
+    expect(screen.getByText('Link 1')).toBeInTheDocument();
+
+    const headerSection = screen.getByText('Back to app').parentElement as HTMLElement;
+    expect(headerSection).not.toHaveAttribute('data-opened');
+    await act(async () => {
+      fireEvent.click(screen.getByLabelText('Open Sidebar'));
+    });
+    expect(headerSection).toHaveAttribute('data-opened', 'true');
+
+    await act(async () => {
+      fireEvent.click(screen.getByText('Back to app'));
+    });
+    expect(navigateMock).toHaveBeenCalledWith('/Task?status=ready');
+
+    await act(async () => {
+      fireEvent.keyDown(document.documentElement, { key: 'k', code: 'KeyK', ctrlKey: true });
+    });
+    expect(await screen.findByPlaceholderText(/Start typing to search/i)).toBeInTheDocument();
+  });
+
   test('Spotlight search', async () => {
     await setup('v2');
 
@@ -248,5 +281,18 @@ describe('AppShell v2', () => {
     });
 
     expect(navigateMock).toHaveBeenCalledWith('/Patient/123');
+  });
+
+  test('Persistent announcement', async () => {
+    await setup('v2', [
+      {
+        message: 'Warning: logged in as super admin',
+        color: 'red',
+        role: 'alert',
+      },
+    ]);
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Warning: logged in as super admin');
+    expect(screen.queryByLabelText('Dismiss announcement')).not.toBeInTheDocument();
   });
 });

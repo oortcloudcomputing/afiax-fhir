@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
 // SPDX-License-Identifier: Apache-2.0
 import type { QueryResult } from 'pg';
-import type { SqlFunctionDefinition } from '../fhir/sql';
-import type { ColumnDefinition, DbClient, IndexDefinition, IndexType } from './types';
+import type { PgQueryable, SqlFunctionDefinition } from '../fhir/sql';
+import type { ColumnDefinition, IndexDefinition, IndexType } from './types';
 import { IndexTypes } from './types';
 
 export const TableNameAbbreviations: Record<string, string | undefined> = {
@@ -190,7 +190,7 @@ export function normalizeColumnType(colType: string): string {
 }
 
 export async function getColumns(
-  db: DbClient,
+  db: PgQueryable,
   tableName: string
 ): Promise<(ColumnDefinition & { primaryKey: boolean; notNull: boolean })[]> {
   // https://stackoverflow.com/questions/8146448/get-the-default-values-of-table-columns-in-postgres
@@ -227,7 +227,7 @@ export async function getColumns(
   }));
 }
 
-export async function getFunctionDefinition(db: DbClient, name: string): Promise<SqlFunctionDefinition | undefined> {
+export async function getFunctionDefinition(db: PgQueryable, name: string): Promise<SqlFunctionDefinition | undefined> {
   let result: QueryResult<{ pg_get_functiondef: string }>;
   try {
     result = await db.query(`SELECT pg_catalog.pg_get_functiondef($1::regproc::oid);`, [name]);
@@ -254,9 +254,16 @@ export function parseIndexDefinition(indexdef: string): IndexDefinition {
     indexdef = indexdef.substring(0, whereMatch.index);
   }
 
-  // parse but ignore WITH clause since we don't want to consider any index settings in the official schema
+  // Only fastupdate is tracked; other storage parameters are ignored so that manual tuning doesn't cause schema drift
+  let fastupdate: boolean | undefined;
   const withMatch = / WITH \((.+)\)$/.exec(indexdef);
   if (withMatch) {
+    for (const option of withMatch[1].split(',')) {
+      const [key, value] = option.split('=').map((s) => s.trim().replaceAll("'", ''));
+      if (key === 'fastupdate') {
+        fastupdate = parseReloptionBoolean(value, indexdef);
+      }
+    }
     indexdef = indexdef.substring(0, withMatch.index);
   }
 
@@ -316,7 +323,30 @@ export function parseIndexDefinition(indexdef: string): IndexDefinition {
     indexDef.include = include;
   }
 
+  if (fastupdate !== undefined) {
+    indexDef.fastupdate = fastupdate;
+  }
+
   return indexDef;
+}
+
+/**
+ * Parses a boolean storage parameter the way Postgres' `parse_bool` does. Postgres stores the value as written,
+ * so `WITH (fastupdate = ye)` is reported back as `fastupdate=ye`.
+ * @param value - The raw storage parameter value.
+ * @param indexdef - The full index definition, for error messages.
+ * @returns The parsed boolean.
+ */
+function parseReloptionBoolean(value: string | undefined, indexdef: string): boolean {
+  const v = value?.toLowerCase() ?? '';
+  const isPrefixOf = (word: string, minLength = 1): boolean => v.length >= minLength && word.startsWith(v);
+  if (isPrefixOf('true') || isPrefixOf('yes') || isPrefixOf('on', 2) || v === '1') {
+    return true;
+  }
+  if (isPrefixOf('false') || isPrefixOf('no') || isPrefixOf('off', 2) || v === '0') {
+    return false;
+  }
+  throw new Error(`Could not parse boolean storage parameter value "${value}" from ${indexdef}`);
 }
 
 function expandAbbreviations(name: string, abbreviations: Record<string, string | undefined>): string {

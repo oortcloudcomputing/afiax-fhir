@@ -2,19 +2,21 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Condition, Project, Task } from '@medplum/fhirtypes';
 import { applyIdsrNotificationExtension, handleKenyaIdsrNotification } from './idsr';
+import type { Mock } from 'vitest';
+import { vi } from 'vitest';
 
-jest.mock('../../util/auditevent', () => ({
-  ...jest.requireActual('../../util/auditevent'),
-  createAuditEvent: jest.fn(() => ({ resourceType: 'AuditEvent', entity: [] })),
-  logAuditEvent: jest.fn(),
+vi.mock('../../util/auditevent', async () => ({
+  ...(await vi.importActual('../../util/auditevent')),
+  createAuditEvent: vi.fn(() => ({ resourceType: 'AuditEvent', entity: [] })),
+  logAuditEvent: vi.fn(),
   AuditEventOutcome: { Success: '0', MajorFailure: '12' },
   RestfulOperationType: { code: 'rest', system: 'http://terminology.hl7.org/CodeSystem/audit-event-type' },
   OperationInteraction: { code: 'operation', system: 'http://hl7.org/fhir/restful-interaction' },
 }));
 
 // Delivery to KHIS is tested in idsr-delivery.test.ts
-jest.mock('./idsr-delivery', () => ({
-  deliverKenyaIdsrNotification: jest.fn(async () => ({
+vi.mock('./idsr-delivery', () => ({
+  deliverKenyaIdsrNotification: vi.fn(async () => ({
     delivered: false,
     emailedTo: [],
     message: 'KHIS delivery failed: not configured. Will retry hourly.',
@@ -30,12 +32,12 @@ describe('handleKenyaIdsrNotification', () => {
 
   const mockProfile = { resourceType: 'Practitioner', reference: 'Practitioner/prac-1' } as any;
 
-  function buildCtx(createResource?: jest.Mock): any {
+  function buildCtx(createResource?: Mock): any {
     return {
       project: mockProject,
       profile: mockProfile,
       systemRepo: {
-        createResource: createResource ?? jest.fn(async (resource: any) => ({ ...resource, id: 'task-1' })),
+        createResource: createResource ?? vi.fn(async (resource: any) => ({ ...resource, id: 'task-1' })),
       },
     };
   }
@@ -52,7 +54,7 @@ describe('handleKenyaIdsrNotification', () => {
   }
 
   test('creates a pending Task for an immediately notifiable condition', async () => {
-    const createResource = jest.fn(async (resource: any) => ({ ...resource, id: 'task-1' }));
+    const createResource = vi.fn(async (resource: any) => ({ ...resource, id: 'task-1' }));
     const ctx = buildCtx(createResource);
     const condition = buildCondition([{ code: '1A00' }]); // Cholera (ICD-11)
 
@@ -85,7 +87,7 @@ describe('handleKenyaIdsrNotification', () => {
   });
 
   test('returns error and creates AuditEvent when Task creation fails', async () => {
-    const createResource = jest
+    const createResource = vi
       .fn()
       .mockRejectedValueOnce(new Error('DB write failed'))
       .mockResolvedValueOnce({ resourceType: 'AuditEvent', id: 'ae-1' }); // AuditEvent succeeds

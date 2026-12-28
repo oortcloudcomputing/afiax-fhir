@@ -1,6 +1,5 @@
 // SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
 // SPDX-License-Identifier: AGPL-3.0-only
-import { jest } from '@jest/globals';
 import type { Claim, Patient, Project } from '@medplum/fhirtypes';
 import type { Response as NodeFetchResponse } from 'node-fetch';
 import fetch from 'node-fetch';
@@ -13,9 +12,11 @@ import {
   getKenyaErpNextCredentials,
   hasKenyaErpNextCredentials,
 } from './erpnext';
+import type { MockedFunction } from 'vitest';
+import { vi } from 'vitest';
 
-jest.mock('node-fetch');
-const mockFetch = fetch as jest.MockedFunction<typeof fetch>;
+vi.mock('node-fetch');
+const mockFetch = fetch as MockedFunction<typeof fetch>;
 
 function makeProject(overrides: Partial<Project> = {}): Project {
   return {
@@ -130,7 +131,7 @@ describe('ensureErpNextCustomer', () => {
   };
 
   afterEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   it('returns existing customer when found by FHIR patient ID', async () => {
@@ -210,7 +211,7 @@ describe('createErpNextSalesInvoice', () => {
   };
 
   afterEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   it('returns existing invoice when found by FHIR claim ID', async () => {
@@ -281,7 +282,7 @@ describe('createErpNextSalesInvoice', () => {
 
 describe('createErpNextPaymentEntry', () => {
   afterEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   it('creates a submitted Payment Entry into the mode of payment account', async () => {

@@ -17576,12 +17576,6 @@
             "documentation" : "External identifier for the value set"
           },
           {
-            "name" : "code",
-            "definition" : "http://hl7.org/fhir/SearchParameter/ValueSet-code",
-            "type" : "token",
-            "documentation" : "This special parameter searches for codes in the value set. See additional notes on the ValueSet resource"
-          },
-          {
             "name" : "context-type-value",
             "definition" : "http://hl7.org/fhir/SearchParameter/conformance-context-type-value",
             "type" : "composite",
@@ -184012,6 +184006,34 @@
             "identity" : "rim",
             "map" : ".scopingRole.Organization"
           }]
+        },
+        {
+          "id" : "HealthcareService.offeredIn",
+          "path" : "HealthcareService.offeredIn",
+          "short" : "The service within which this service is offered",
+          "definition" : "When the HealthcareService is representing a specific, schedulable service, the availableIn property can refer to a generic service.",
+          "comment" : "For example, if there is a generic Radiology service that offers CT Scans, MRIs, etc.  You could have HealthcareService resources for the CT Scans and MRIs, which have an offeredIn reference to the Radiology HealthcareService.\n\nThis field was backported from FHIR R5 and is nonstandard in FHIR R4.",
+          "min" : 0,
+          "max" : "*",
+          "base" : {
+            "path" : "HealthcareService.offeredIn",
+            "min" : 0,
+            "max" : "*"
+          },
+          "type" : [{
+            "code" : "Reference",
+            "targetProfile" : ["http://hl7.org/fhir/StructureDefinition/HealthcareService"]
+          }],
+          "constraint" : [{
+            "key" : "ele-1",
+            "severity" : "error",
+            "human" : "All FHIR elements must have a @value or children",
+            "expression" : "hasValue() or (children().count() > id.count())",
+            "source" : "http://hl7.org/fhir/StructureDefinition/Element"
+          }],
+          "mustSupport" : false,
+          "isModifier" : false,
+          "isSummary" : false
         },
         {
           "id" : "HealthcareService.category",

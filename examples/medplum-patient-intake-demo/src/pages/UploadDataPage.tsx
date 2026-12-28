@@ -27,7 +27,7 @@ export function UploadDataPage(): JSX.Element {
   const medplum = useMedplum();
   const profile = useMedplumProfile();
   const navigate = useNavigate();
-  const [pageDisabled, setPageDisabled] = useState<boolean>(false);
+  const [pageDisabled, setPageDisabled] = useState(false);
 
   const { questionnaire } = useContext(IntakeQuestionnaireContext);
 
@@ -192,8 +192,7 @@ async function uploadExampleBots(
     const botName = (entry?.resource as Bot)?.name as string;
     const distUrl = (entry.resource as Bot).executableCode?.url;
     const distBinaryEntry = exampleBotData.entry?.find((e: any) => e.fullUrl === distUrl) as
-      | BundleEntry<Binary>
-      | undefined;
+      BundleEntry<Binary> | undefined;
     if (!distBinaryEntry) {
       throw new Error('Error finding Bundle entry with fullUrl: ' + distUrl);
     }

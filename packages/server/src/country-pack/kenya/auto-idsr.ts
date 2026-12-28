@@ -65,7 +65,7 @@ export function maybeAutoTriggerIdsr(ctx: AuthenticatedRequestContext, method: s
       // Use systemRepo so this succeeds even when the caller's repo has limited scope.
       try {
         const fresh = await ctx.systemRepo.readResource<Condition>('Condition', condition.id);
-        const stamped = applyIdsrNotificationExtension(fresh as Condition & { id: string }, idsrResult);
+        const stamped = applyIdsrNotificationExtension(fresh, idsrResult);
         await ctx.systemRepo.updateResource(stamped);
       } catch {
         // Extension stamping is best-effort. The Task has already been created,

@@ -4,8 +4,10 @@ import type { Organization, Project } from '@medplum/fhirtypes';
 import fetch from 'node-fetch';
 import { clearKenyaHieTokenCache } from './afyalink';
 import { verifyKenyaFacilityAuthority } from './verify-facility-authority';
+import type { Mock } from 'vitest';
+import { vi } from 'vitest';
 
-jest.mock('node-fetch');
+vi.mock('node-fetch');
 
 // A Facility Registry record as GET /facilities/search returns it (trimmed).
 const licensedFacility = {
@@ -35,9 +37,9 @@ describe('verifyKenyaFacilityAuthority', () => {
             resourceType: 'Project',
             id: 'project-1',
             setting: [{ name: 'countryPack', valueString: 'kenya' }],
-          } as Project),
+          }),
         systemRepo: {
-          readResource: jest.fn(
+          readResource: vi.fn(
             async () =>
               ({
                 resourceType: 'Project',
@@ -48,7 +50,7 @@ describe('verifyKenyaFacilityAuthority', () => {
                   { name: 'kenyaHieClientId', valueString: 'client-id' },
                   { name: 'kenyaHieClientSecret', valueString: 'client-secret' },
                 ],
-              }) as Project
+              })
           ),
         },
       } as any,
@@ -56,21 +58,21 @@ describe('verifyKenyaFacilityAuthority', () => {
   }
 
   beforeEach(() => {
-    (fetch as unknown as jest.Mock).mockReset();
+    (fetch as unknown as Mock).mockReset();
     clearKenyaHieTokenCache();
   });
 
   test('returns verified when facility authority identifier is present', async () => {
-    (fetch as unknown as jest.Mock)
+    (fetch as unknown as Mock)
       .mockResolvedValueOnce({
         ok: true,
         status: 200,
-        text: jest.fn(async () => JSON.stringify({ access_token: 'jwt-token', expires_in: 3600 })),
+        text: vi.fn(async () => JSON.stringify({ access_token: 'jwt-token', expires_in: 3600 })),
       })
       .mockResolvedValueOnce({
         ok: true,
         status: 200,
-        text: jest.fn(async () => JSON.stringify([licensedFacility])),
+        text: vi.fn(async () => JSON.stringify([licensedFacility])),
       });
 
     await expect(
@@ -108,16 +110,16 @@ describe('verifyKenyaFacilityAuthority', () => {
   });
 
   test('returns inactive when the organization is inactive', async () => {
-    (fetch as unknown as jest.Mock)
+    (fetch as unknown as Mock)
       .mockResolvedValueOnce({
         ok: true,
         status: 200,
-        text: jest.fn(async () => JSON.stringify({ access_token: 'jwt-token', expires_in: 3600 })),
+        text: vi.fn(async () => JSON.stringify({ access_token: 'jwt-token', expires_in: 3600 })),
       })
       .mockResolvedValueOnce({
         ok: true,
         status: 200,
-        text: jest.fn(async () => JSON.stringify([licensedFacility])),
+        text: vi.fn(async () => JSON.stringify([licensedFacility])),
       });
 
     await expect(
@@ -136,16 +138,16 @@ describe('verifyKenyaFacilityAuthority', () => {
   });
 
   test('returns unverified when the facility licence is not active', async () => {
-    (fetch as unknown as jest.Mock)
+    (fetch as unknown as Mock)
       .mockResolvedValueOnce({
         ok: true,
         status: 200,
-        text: jest.fn(async () => JSON.stringify({ access_token: 'jwt-token', expires_in: 3600 })),
+        text: vi.fn(async () => JSON.stringify({ access_token: 'jwt-token', expires_in: 3600 })),
       })
       .mockResolvedValueOnce({
         ok: true,
         status: 200,
-        text: jest.fn(async () => JSON.stringify([{ ...licensedFacility, facilityLicenseStatus: 'EXPIRED' }])),
+        text: vi.fn(async () => JSON.stringify([{ ...licensedFacility, facilityLicenseStatus: 'EXPIRED' }])),
       });
 
     await expect(
@@ -167,16 +169,16 @@ describe('verifyKenyaFacilityAuthority', () => {
   });
 
   test('returns unverified when AfyaLink facility is not found', async () => {
-    (fetch as unknown as jest.Mock)
+    (fetch as unknown as Mock)
       .mockResolvedValueOnce({
         ok: true,
         status: 200,
-        text: jest.fn(async () => JSON.stringify({ access_token: 'jwt-token', expires_in: 3600 })),
+        text: vi.fn(async () => JSON.stringify({ access_token: 'jwt-token', expires_in: 3600 })),
       })
       .mockResolvedValueOnce({
         ok: true,
         status: 200,
-        text: jest.fn(async () => '[]'),
+        text: vi.fn(async () => '[]'),
       });
 
     await expect(

@@ -15,8 +15,17 @@
 // PaymentReconciliation in afiax-services.
 
 import type { WithId } from '@medplum/core';
+import type { Repository } from '../../fhir/repo';
 import { badRequest, createReference, getReferenceString, OperationOutcomeError, Operator } from '@medplum/core';
-import type { Claim, ClaimResponse, Invoice, Organization, PaymentNotice, PaymentReconciliation, Reference } from '@medplum/fhirtypes';
+import type {
+  Claim,
+  ClaimResponse,
+  Invoice,
+  Organization,
+  PaymentNotice,
+  PaymentReconciliation,
+  Reference,
+} from '@medplum/fhirtypes';
 import type { AuthenticatedRequestContext } from '../../context';
 import { KenyaClaimInvoiceSystem } from './claim-from-invoice';
 import { KenyaInvoiceCurrency } from './invoice';
@@ -101,123 +110,136 @@ export async function recordKenyaShaRemittance(
     }
   }
 
-  return ctx.repo.withTransaction(async () => {
-    const duplicate = await ctx.repo.searchOne<PaymentReconciliation>({
-      resourceType: 'PaymentReconciliation',
-      filters: [{ code: 'identifier', operator: Operator.EQUALS, value: `${KenyaShaPaymentReferenceSystem}|${paymentReference}` }],
-    });
-    if (duplicate && duplicate.status === 'active') {
-      throw new OperationOutcomeError(
-        badRequest(`SHA payment ${paymentReference} is already recorded (${getReferenceString(duplicate)})`)
-      );
-    }
-
-    // Read and check every claim before writing anything
-    const claims: WithId<Claim>[] = [];
-    let insurer: Reference<Organization> | undefined;
-    for (const line of input.lines) {
-      const claim = await ctx.repo.readReference<Claim>(line.claim);
-      if (claim.status !== 'active' || (claim.use ?? 'claim') !== 'claim') {
-        throw new OperationOutcomeError(badRequest(`${getReferenceString(claim)} is not an active claim`));
-      }
-      if (!claim.identifier?.some((i) => i.system === KenyaClaimInvoiceSystem)) {
-        throw new OperationOutcomeError(badRequest(`${getReferenceString(claim)} was not made from a bill`));
-      }
-      if (insurer && claim.insurer?.reference !== insurer.reference) {
-        throw new OperationOutcomeError(badRequest('All claims in one SHA payment must have the same insurer'));
-      }
-      insurer = claim.insurer as Reference<Organization>;
-      const outstandingCents = toCents(claim.total?.value ?? 0) - toCents(shaPaidOnClaim(claim));
-      if (toCents(line.amount) > outstandingCents) {
-        throw new OperationOutcomeError(
-          badRequest(
-            `${getReferenceString(claim)}: SHA's payment (KES ${line.amount}) is more than what SHA still owes on it (KES ${fromCents(outstandingCents)})`
-          )
-        );
-      }
-      claims.push(claim);
-    }
-
-    const responses = new Map<string, WithId<ClaimResponse>>();
-    for (const claim of claims) {
-      const response = await ctx.repo.searchOne<ClaimResponse>({
-        resourceType: 'ClaimResponse',
-        filters: [{ code: 'request', operator: Operator.EQUALS, value: getReferenceString(claim) }],
-        sortRules: [{ code: '_lastUpdated', descending: true }],
-      });
-      if (response) {
-        responses.set(getReferenceString(claim), response);
-      }
-    }
-
-    const totalCents = input.lines.reduce((sum, l) => sum + toCents(l.amount), 0);
-    const reconciliation = await ctx.repo.createResource<PaymentReconciliation>({
-      resourceType: 'PaymentReconciliation',
-      identifier: [{ system: KenyaShaPaymentReferenceSystem, value: paymentReference }],
-      status: 'active',
-      created: now.toISOString(),
-      paymentIssuer: insurer,
-      requestor: ctx.profile as PaymentReconciliation['requestor'],
-      outcome: 'complete',
-      disposition: `SHA payment ${paymentReference}`,
-      paymentDate: input.paymentDate,
-      paymentAmount: { value: fromCents(totalCents), currency: KenyaInvoiceCurrency },
-      paymentIdentifier: { system: KenyaShaPaymentReferenceSystem, value: paymentReference },
-      detail: input.lines.map((line, i) => {
-        const claim = claims[i];
-        const response = responses.get(getReferenceString(claim));
-        return {
-          type: { coding: [{ system: 'http://terminology.hl7.org/CodeSystem/payment-type', code: 'payment', display: 'Payment' }] },
-          request: createReference(claim),
-          ...(response ? { response: createReference(response) } : {}),
-          date: input.paymentDate,
-          amount: { value: line.amount, currency: KenyaInvoiceCurrency },
-        };
-      }),
-    });
-
-    const results: KenyaShaRemittanceClaimResult[] = [];
-    for (const [i, claim] of claims.entries()) {
-      const paidCents = toCents(shaPaidOnClaim(claim)) + toCents(input.lines[i].amount);
-      const updated = await ctx.repo.updateResource<Claim>({
-        ...claim,
-        extension: [
-          ...(claim.extension ?? []).filter((e) => e.url !== KenyaShaPaidExtension),
-          { url: KenyaShaPaidExtension, valueMoney: { value: fromCents(paidCents), currency: KenyaInvoiceCurrency } },
+  return ctx.repo.withTransaction(
+    async (repo) => {
+      const duplicate = await repo.searchOne<PaymentReconciliation>({
+        resourceType: 'PaymentReconciliation',
+        filters: [
+          {
+            code: 'identifier',
+            operator: Operator.EQUALS,
+            value: `${KenyaShaPaymentReferenceSystem}|${paymentReference}`,
+          },
         ],
       });
-      const outstanding = fromCents(toCents(claim.total?.value ?? 0) - paidCents);
-      const invoice = await settleBillIfPaid(ctx, updated);
-      results.push({ claim: updated, paid: fromCents(paidCents), outstanding, invoice });
-    }
-    return { reconciliation, claims: results };
-  });
+      if (duplicate?.status === 'active') {
+        throw new OperationOutcomeError(
+          badRequest(`SHA payment ${paymentReference} is already recorded (${getReferenceString(duplicate)})`)
+        );
+      }
+
+      // Read and check every claim before writing anything
+      const claims: WithId<Claim>[] = [];
+      let insurer: Reference<Organization> | undefined;
+      for (const line of input.lines) {
+        const claim = await repo.readReference<Claim>(line.claim);
+        if (claim.status !== 'active' || (claim.use ?? 'claim') !== 'claim') {
+          throw new OperationOutcomeError(badRequest(`${getReferenceString(claim)} is not an active claim`));
+        }
+        if (!claim.identifier?.some((i) => i.system === KenyaClaimInvoiceSystem)) {
+          throw new OperationOutcomeError(badRequest(`${getReferenceString(claim)} was not made from a bill`));
+        }
+        if (insurer && claim.insurer?.reference !== insurer.reference) {
+          throw new OperationOutcomeError(badRequest('All claims in one SHA payment must have the same insurer'));
+        }
+        insurer = claim.insurer;
+        const outstandingCents = toCents(claim.total?.value ?? 0) - toCents(shaPaidOnClaim(claim));
+        if (toCents(line.amount) > outstandingCents) {
+          throw new OperationOutcomeError(
+            badRequest(
+              `${getReferenceString(claim)}: SHA's payment (KES ${line.amount}) is more than what SHA still owes on it (KES ${fromCents(outstandingCents)})`
+            )
+          );
+        }
+        claims.push(claim);
+      }
+
+      const responses = new Map<string, WithId<ClaimResponse>>();
+      for (const claim of claims) {
+        const response = await repo.searchOne<ClaimResponse>({
+          resourceType: 'ClaimResponse',
+          filters: [{ code: 'request', operator: Operator.EQUALS, value: getReferenceString(claim) }],
+          sortRules: [{ code: '_lastUpdated', descending: true }],
+        });
+        if (response) {
+          responses.set(getReferenceString(claim), response);
+        }
+      }
+
+      const totalCents = input.lines.reduce((sum, l) => sum + toCents(l.amount), 0);
+      const reconciliation = await repo.createResource<PaymentReconciliation>({
+        resourceType: 'PaymentReconciliation',
+        identifier: [{ system: KenyaShaPaymentReferenceSystem, value: paymentReference }],
+        status: 'active',
+        created: now.toISOString(),
+        paymentIssuer: insurer,
+        requestor: ctx.profile as PaymentReconciliation['requestor'],
+        outcome: 'complete',
+        disposition: `SHA payment ${paymentReference}`,
+        paymentDate: input.paymentDate,
+        paymentAmount: { value: fromCents(totalCents), currency: KenyaInvoiceCurrency },
+        paymentIdentifier: { system: KenyaShaPaymentReferenceSystem, value: paymentReference },
+        detail: input.lines.map((line, i) => {
+          const claim = claims[i];
+          const response = responses.get(getReferenceString(claim));
+          return {
+            type: {
+              coding: [
+                { system: 'http://terminology.hl7.org/CodeSystem/payment-type', code: 'payment', display: 'Payment' },
+              ],
+            },
+            request: createReference(claim),
+            ...(response ? { response: createReference(response) } : {}),
+            date: input.paymentDate,
+            amount: { value: line.amount, currency: KenyaInvoiceCurrency },
+          };
+        }),
+      });
+
+      const results: KenyaShaRemittanceClaimResult[] = [];
+      for (const [i, claim] of claims.entries()) {
+        const paidCents = toCents(shaPaidOnClaim(claim)) + toCents(input.lines[i].amount);
+        const updated = await repo.updateResource<Claim>({
+          ...claim,
+          extension: [
+            ...(claim.extension ?? []).filter((e) => e.url !== KenyaShaPaidExtension),
+            { url: KenyaShaPaidExtension, valueMoney: { value: fromCents(paidCents), currency: KenyaInvoiceCurrency } },
+          ],
+        });
+        const outstanding = fromCents(toCents(claim.total?.value ?? 0) - paidCents);
+        const invoice = await settleBillIfPaid(repo, updated);
+        results.push({ claim: updated, paid: fromCents(paidCents), outstanding, invoice });
+      }
+      return { reconciliation, claims: results };
+    },
+    { resourceTypes: ['Claim', 'ClaimResponse', 'PaymentReconciliation'], source: 'kenya.sha-remittance' }
+  );
 }
 
 /**
  * Marks the claim's bill "balanced" when SHA's payments and the patient's cover it.
- * @param ctx - The caller's context.
+ * @param repo - The transaction's repository.
  * @param claim - The claim, with its SHA-paid total updated.
  * @returns The bill, if it was found.
  */
 async function settleBillIfPaid(
-  ctx: Pick<AuthenticatedRequestContext, 'repo'>,
+  repo: Repository,
   claim: WithId<Claim>
 ): Promise<WithId<Invoice> | undefined> {
   const billRef = claim.identifier?.find((i) => i.system === KenyaClaimInvoiceSystem)?.value;
   if (!billRef?.startsWith('Invoice/')) {
     return undefined;
   }
-  const invoice = await ctx.repo.readReference<Invoice>({ reference: billRef });
+  const invoice = await repo.readReference<Invoice>({ reference: billRef });
   if (invoice.status !== 'issued') {
     return invoice;
   }
-  const payments = await ctx.repo.searchResources<PaymentNotice>({
+  const payments = await repo.searchResources<PaymentNotice>({
     resourceType: 'PaymentNotice',
     filters: [{ code: 'request', operator: Operator.EQUALS, value: billRef }],
     count: 1000,
   });
-  const claimsForBill = await ctx.repo.searchResources<Claim>({
+  const claimsForBill = await repo.searchResources<Claim>({
     resourceType: 'Claim',
     filters: [{ code: 'identifier', operator: Operator.EQUALS, value: `${KenyaClaimInvoiceSystem}|${billRef}` }],
   });
@@ -226,7 +248,7 @@ async function settleBillIfPaid(
     .reduce((sum, c) => sum + toCents(c.id === claim.id ? shaPaidOnClaim(claim) : shaPaidOnClaim(c)), 0);
   const coveredCents = shaCents + toCents(paidOnInvoice(payments));
   if (coveredCents >= toCents(invoice.totalGross?.value ?? 0)) {
-    return ctx.repo.updateResource<Invoice>({ ...invoice, status: 'balanced' });
+    return repo.updateResource<Invoice>({ ...invoice, status: 'balanced' });
   }
   return invoice;
 }

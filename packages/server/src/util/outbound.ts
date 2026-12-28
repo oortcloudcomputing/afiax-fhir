@@ -156,38 +156,12 @@ export function customerUrlOptions(url: string): Pick<RequestInit, 'agent' | 're
 }
 
 /**
- * Returns the extra fetch options for a download from a customer's URL. File hosts often redirect,
- * so redirects are followed, and every address on the way is checked.
- * @param url - The URL.
- * @returns The options to add to the fetch call.
- * @throws If the address is not allowed.
+ * Returns true if a subscription calls one of Afiax's own internal endpoints.
+ * @param value - The subscription endpoint.
+ * @param internalUrls - The `internalSubscriptionUrls` setting.
+ * @returns True if the setting allows the address.
  */
-export function customerDownloadOptions(url: string): Pick<RequestInit, 'agent'> {
-  assertCustomerUrl(url);
-  return {
-    // node-fetch calls this for the first request and again for each redirect
-    agent: (hop) => {
-      assertCustomerUrl(hop.href);
-      return customerAgent;
-    },
-  };
-}
-
-/**
- * Returns the extra fetch options for a rest-hook subscription.
- * @param url - The subscription endpoint.
- * @param internalUrls - Afiax's own internal endpoints, from the `internalSubscriptionUrls` setting.
- * @returns The options to add to the fetch call.
- * @throws If the address is neither public nor one of Afiax's own.
- */
-export function subscriptionOptions(
-  url: string,
-  internalUrls: string | undefined
-): Pick<RequestInit, 'agent' | 'redirect'> {
-  return isInternalSubscriptionUrl(url, internalUrls) ? { redirect: 'error' } : customerUrlOptions(url);
-}
-
-function isInternalSubscriptionUrl(value: string, internalUrls: string | undefined): boolean {
+export function isInternalSubscriptionUrl(value: string, internalUrls: string | undefined): boolean {
   if (!internalUrls || !URL.canParse(value)) {
     return false;
   }

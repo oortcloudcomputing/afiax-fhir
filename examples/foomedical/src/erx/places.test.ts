@@ -1,12 +1,13 @@
 // SPDX-FileCopyrightText: Copyright Oortcloud Computing Limited
 // SPDX-License-Identifier: AGPL-3.0-only
 import { mapTilerPlaces } from './places';
+import { vi } from 'vitest';
 
-jest.mock('../config', () => ({ MEDPLUM_MAPTILER_KEY: 'test-key' }));
+vi.mock('../config', () => ({ MEDPLUM_MAPTILER_KEY: 'test-key' }));
 
 describe('Place search', () => {
   test('asks MapTiler for places in Kenya, Nairobi first, and reads the matches', async () => {
-    const fetchFn = jest.fn().mockResolvedValue({
+    const fetchFn = vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({
         features: [
@@ -15,7 +16,7 @@ describe('Place search', () => {
         ],
       }),
     });
-    const search = mapTilerPlaces(fetchFn as unknown as typeof fetch);
+    const search = mapTilerPlaces(fetchFn);
     await expect(search?.('Yaya centre')).resolves.toEqual([
       { label: 'Yaya Centre, Kilimani, Nairobi', position: { lat: -1.2925, lng: 36.7876 } },
     ]);
@@ -30,8 +31,8 @@ describe('Place search', () => {
   });
 
   test('does not search for fewer than 3 letters, and gives nothing when MapTiler fails', async () => {
-    const fetchFn = jest.fn().mockResolvedValue({ ok: false, json: async () => ({}) });
-    const search = mapTilerPlaces(fetchFn as unknown as typeof fetch);
+    const fetchFn = vi.fn().mockResolvedValue({ ok: false, json: async () => ({}) });
+    const search = mapTilerPlaces(fetchFn);
     await expect(search?.('Ya')).resolves.toEqual([]);
     expect(fetchFn).not.toHaveBeenCalled();
     await expect(search?.('Yaya')).resolves.toEqual([]);

@@ -77,7 +77,7 @@ function rewriteReference<T extends Reference | undefined>(reference: T, referen
   if (!fullUrl) {
     return reference;
   }
-  return { ...reference, reference: fullUrl } as T;
+  return { ...reference, reference: fullUrl };
 }
 
 /**

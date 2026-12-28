@@ -52,7 +52,7 @@ export const initKenyaSurveillanceWorker: WorkerInitializer = (config, options?:
   if (options?.workerEnabled !== false) {
     worker = new Worker<KenyaSurveillanceJobData>(queueName, execKenyaSurveillanceJob, {
       ...defaultOptions,
-      ...getWorkerBullmqConfig(config, 'kenya-surveillance'),
+      ...getWorkerBullmqConfig(config, 'kenya-surveillance', defaultOptions),
     });
     worker.on('failed', (job, err) => globalLogger.error('Kenya surveillance job failed', { job: job?.name, err }));
 
@@ -99,7 +99,7 @@ export async function execKenyaSurveillanceJob(job: Job<KenyaSurveillanceJobData
       if (job.data.job === 'idsr-weekly') {
         await runWeeklyIdsrForProject(project);
       } else {
-        const result = await retryFailedKenyaIdsrDeliveries(buildKenyaJobContext(project));
+        const result = await retryFailedKenyaIdsrDeliveries(await buildKenyaJobContext(project));
         if (result.retried > 0) {
           globalLogger.info('IDSR delivery retry', { project: project.id, ...result });
         }
@@ -130,7 +130,7 @@ export async function runWeeklyIdsrForProject(project: WithId<Project>, now: Dat
     return [];
   }
 
-  const ctx = buildKenyaJobContext(project);
+  const ctx = await buildKenyaJobContext(project);
   const lastWeek = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
   const period = toKhisWeekPeriod(lastWeek);
 

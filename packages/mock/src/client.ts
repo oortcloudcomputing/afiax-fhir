@@ -30,6 +30,7 @@ import type {
   Binary,
   Bot,
   Device,
+  Project,
   Reference,
   Resource,
   SearchParameter,
@@ -37,6 +38,7 @@ import type {
   Subscription,
   UserConfiguration,
 } from '@medplum/fhirtypes';
+import { MOCK_ALICE_PRACTITIONER_ID } from './constants';
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 /** @ts-ignore */
 import type { CustomTableLayout, TDocumentDefinitions, TFontDictionary } from 'pdfmake/interfaces';
@@ -102,9 +104,25 @@ export interface MockClientOptions extends Pick<
    */
   readonly profile?: ReturnType<MedplumClient['getProfile']> | null;
   /**
+   * Override the active project returned by `getProject()`. Defaults to `TestProject`,
+   * which has all features enabled. Specifying null results in `getProject()` returning
+   * undefined, as if there were no active project.
+   */
+  readonly project?: Project | null;
+  /**
    * Override the `MockFetchClient` used by this `MockClient`.
    */
   readonly mockFetchOverride?: MockFetchOverrideOptions;
+  /**
+   * Whether to seed the mock repository with default example data (Homer Simpson, Dr. Alice Smith,
+   * the example message thread, `TestProject`, etc.) on first request. Defaults to `true`.
+   *
+   * Set to `false` to start with an empty repository, e.g. to avoid this example data colliding with
+   * a test's own fixtures. Note that `getProfile()`/`getProject()` still return their defaults
+   * (`DrAliceSmith`/`TestProject`) even when seeding is skipped, since those come from in-memory
+   * client state rather than the repository.
+   */
+  readonly seedDefaultData?: boolean;
 }
 
 /**
@@ -116,6 +134,15 @@ export type MockFetchOverrideOptions = {
   repo: MemoryRepository;
 };
 
+/** Test-only helpers exposed on `MockClient.mock`. */
+export interface MockClientTestMethods {
+  withSeeding: <T>(fn: () => T | Promise<T>) => Promise<T>;
+  setProfile: (profile: ProfileResource | undefined) => void;
+  setProject: (project: Project | undefined) => void;
+  setAgentAvailable: (value: boolean) => void;
+  setSubscriptionManager: (subManager: MockSubscriptionManager) => void;
+}
+
 export class MockClient extends MedplumClient {
   readonly router: FhirRouter;
   readonly repo: MemoryRepository;
@@ -124,6 +151,7 @@ export class MockClient extends MedplumClient {
   activeLoginOverride?: LoginState;
   private agentAvailable = true;
   private profile: ReturnType<MedplumClient['getProfile']>;
+  private project: Project | undefined;
   subManager: MockSubscriptionManager | undefined;
 
   constructor(clientOptions?: MockClientOptions) {
@@ -134,13 +162,11 @@ export class MockClient extends MedplumClient {
     let client: MockFetchClient;
 
     if (clientOptions?.mockFetchOverride) {
-      if (
-        !(
-          clientOptions.mockFetchOverride?.router &&
-          clientOptions.mockFetchOverride?.repo &&
-          clientOptions.mockFetchOverride?.client
-        )
-      ) {
+      if (!(
+        clientOptions.mockFetchOverride?.router &&
+        clientOptions.mockFetchOverride?.repo &&
+        clientOptions.mockFetchOverride?.client
+      )) {
         throw new Error('mockFetchOverride must specify all fields: client, repo, router');
       }
       router = clientOptions.mockFetchOverride.router;
@@ -149,7 +175,10 @@ export class MockClient extends MedplumClient {
     } else {
       router = new FhirRouter();
       repo = new MemoryRepository();
-      client = new MockFetchClient(router, repo, baseUrl, clientOptions?.debug);
+      client = new MockFetchClient(router, repo, baseUrl, {
+        debug: clientOptions?.debug,
+        seedDefaultData: clientOptions?.seedDefaultData,
+      });
     }
 
     super({
@@ -174,7 +203,37 @@ export class MockClient extends MedplumClient {
     this.client = client;
     // if null is specified, treat it as if no one is logged in
     this.profile = clientOptions?.profile === null ? undefined : (clientOptions?.profile ?? DrAliceSmith);
+    // if null is specified, treat it as if there is no active project
+    this.project = clientOptions?.project === null ? undefined : (clientOptions?.project ?? TestProject);
     this.debug = !!clientOptions?.debug;
+  }
+
+  // A container for functions that mutate this mock client's state; we keep these
+  // methods in this extra namespace to make clear that these are not part of the
+  // normal MedplumClient API.
+  get mock(): MockClientTestMethods {
+    return {
+      withSeeding: <T>(fn: () => T | Promise<T>): Promise<T> => {
+        return this.repo.withSeeding(fn);
+      },
+      setProfile: (profile: ProfileResource | undefined): void => {
+        this.profile = profile;
+        this.dispatchEvent({ type: 'change' });
+      },
+      setProject: (project: Project | undefined): void => {
+        this.project = project;
+        this.dispatchEvent({ type: 'change' });
+      },
+      setAgentAvailable: (value: boolean): void => {
+        this.agentAvailable = value;
+      },
+      setSubscriptionManager: (subManager: MockSubscriptionManager): void => {
+        if (this.subManager) {
+          this.subManager.closeWebSocket();
+        }
+        this.subManager = subManager;
+      },
+    };
   }
 
   clear(): void {
@@ -182,12 +241,24 @@ export class MockClient extends MedplumClient {
     this.activeLoginOverride = undefined;
   }
 
+  /**
+   * Run a function in "seeding" mode, allowing it to set metadata like
+   * `versionId` that normally would be dropped.
+   *
+   * @deprecated - Use `.mock.withSeeding()` instead. Will be removed in Medplum v6.
+   * @param fn - The callback to run in "seeding" mode
+   * @returns The return value from `fn`
+   */
   withSeeding<T>(fn: () => T | Promise<T>): Promise<T> {
-    return this.repo.withSeeding(fn);
+    return this.mock.withSeeding(fn);
   }
 
   getProfile(): ProfileResource | undefined {
     return this.profile;
+  }
+
+  getProject(): Project | undefined {
+    return this.project;
   }
 
   getUserConfiguration(): WithId<UserConfiguration> | undefined {
@@ -218,9 +289,13 @@ export class MockClient extends MedplumClient {
     this.activeLoginOverride = activeLoginOverride;
   }
 
+  /**
+   * Overrides the active profile.
+   * @deprecated - Use `.mock.setProfile()` instead. Will be removed in Medplum v6.
+   * @param profile - The profile to set as active for this client
+   */
   setProfile(profile: ProfileResource | undefined): void {
-    this.profile = profile;
-    this.dispatchEvent({ type: 'change' });
+    this.mock.setProfile(profile);
   }
 
   getActiveLogin(): LoginState | undefined {
@@ -357,8 +432,14 @@ round-trip min/avg/max/stddev = 10.977/14.975/23.159/4.790 ms
     return undefined;
   }
 
+  /**
+   * Updates internal test state used by `pushToAgent` mocking.
+   *
+   * @deprecated - Use `.mock.setAgentAvailable()` instead. Will be removed in Medplum v6.
+   * @param value - boolean
+   */
   setAgentAvailable(value: boolean): void {
-    this.agentAvailable = value;
+    this.mock.setAgentAvailable(value);
   }
 
   getSubscriptionManager(): MockSubscriptionManager {
@@ -370,11 +451,14 @@ round-trip min/avg/max/stddev = 10.977/14.975/23.159/4.790 ms
     return this.subManager;
   }
 
+  /**
+   * Sets a MockSubscriptionManager that this MockClient should use.
+   *
+   * @deprecated - Use `.mock.setSubscriptionManager()` instead. Will be removed in Medplum v6.
+   * @param subManager - A MockSubscriptionManager to attach to this MockClient
+   */
   setSubscriptionManager(subManager: MockSubscriptionManager): void {
-    if (this.subManager) {
-      this.subManager.closeWebSocket();
-    }
-    this.subManager = subManager;
+    this.mock.setSubscriptionManager(subManager);
   }
 
   subscribeToCriteria(criteria: string, subscriptionProps?: Partial<Subscription>): SubscriptionEmitter {
@@ -390,19 +474,27 @@ round-trip min/avg/max/stddev = 10.977/14.975/23.159/4.790 ms
   }
 }
 
+/** Options for constructing a `MockFetchClient`. */
+export interface MockFetchClientOptions {
+  debug?: boolean;
+  seedDefaultData?: boolean;
+}
+
 export class MockFetchClient {
   readonly router: FhirRouter;
   readonly repo: MemoryRepository;
   readonly baseUrl: string;
   readonly debug: boolean;
+  readonly seedDefaultData: boolean;
   initialized = false;
   initPromise?: Promise<void>;
 
-  constructor(router: FhirRouter, repo: MemoryRepository, baseUrl: string, debug = false) {
+  constructor(router: FhirRouter, repo: MemoryRepository, baseUrl: string, options?: MockFetchClientOptions) {
     this.router = router;
     this.repo = repo;
     this.baseUrl = baseUrl;
-    this.debug = debug;
+    this.debug = options?.debug ?? false;
+    this.seedDefaultData = options?.seedDefaultData ?? true;
   }
 
   async mockFetch(url: string, options: any): Promise<Partial<Response>> {
@@ -586,6 +678,8 @@ export class MockFetchClient {
     if (path.startsWith('auth/mfa/status')) {
       return {
         enrolled: false,
+        enrolledMethods: [],
+        allowedMethods: ['totp'],
         enrollUri: 'otpauth://totp/medplum.com:alice.smith%40example',
       };
     }
@@ -726,7 +820,7 @@ export class MockFetchClient {
           login_id: '123',
         }),
         refresh_token: createFakeJwt({ client_id: 123 }),
-        profile: { reference: 'Practitioner/123' },
+        profile: { reference: `Practitioner/${MOCK_ALICE_PRACTITIONER_ID}` },
       };
     }
 
@@ -734,6 +828,24 @@ export class MockFetchClient {
   }
 
   private async initMockRepo(): Promise<void> {
+    if (this.seedDefaultData) {
+      await this.seedDefaultResources();
+    }
+
+    for (const structureDefinition of StructureDefinitionList as StructureDefinition[]) {
+      structureDefinition.kind = 'resource';
+      structureDefinition.url = 'http://hl7.org/fhir/StructureDefinition/' + structureDefinition.name;
+      loadDataType(structureDefinition);
+      await this.repo.createResource(structureDefinition);
+    }
+
+    for (const searchParameter of SearchParameterList) {
+      indexSearchParameter(searchParameter as SearchParameter);
+      await this.repo.createResource(searchParameter as SearchParameter);
+    }
+  }
+
+  private async seedDefaultResources(): Promise<void> {
     await this.repo.withSeeding(async () => {
       const defaultResources = [
         HomerSimpsonPreviousVersion,
@@ -796,21 +908,9 @@ export class MockFetchClient {
       for (const resource of updateResources) {
         await this.repo.updateResource(resource);
       }
+
+      makeDrAliceSmithSlots().forEach((slot) => this.repo.createResource(slot));
     });
-
-    for (const structureDefinition of StructureDefinitionList as StructureDefinition[]) {
-      structureDefinition.kind = 'resource';
-      structureDefinition.url = 'http://hl7.org/fhir/StructureDefinition/' + structureDefinition.name;
-      loadDataType(structureDefinition);
-      await this.repo.createResource(structureDefinition);
-    }
-
-    for (const searchParameter of SearchParameterList) {
-      indexSearchParameter(searchParameter as SearchParameter);
-      await this.repo.createResource(searchParameter as SearchParameter);
-    }
-
-    makeDrAliceSmithSlots().forEach((slot) => this.repo.createResource(slot));
   }
 
   private async mockFhirHandler(method: HttpMethod, url: string, options: any): Promise<Resource> {

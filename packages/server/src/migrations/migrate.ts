@@ -8,18 +8,21 @@ import {
   getResourceTypes,
   indexSearchParameterBundle,
   indexStructureDefinitionBundle,
+  isString,
   SearchParameterType,
 } from '@medplum/core';
 import { readJson, SEARCH_PARAMETER_BUNDLE_FILES } from '@medplum/definitions';
 import type { Bundle, ResourceType, SearchParameter } from '@medplum/fhirtypes';
 import assert from 'node:assert';
+import type { PoolClient } from 'pg';
 import { escapeIdentifier } from 'pg';
 import { systemResourceProjectId } from '../constants';
 import { getStandardAndDerivedSearchParameters } from '../fhir/lookups/util';
 import type { ColumnSearchParameterImplementation, SearchParameterImplementation } from '../fhir/searchparameter';
 import { getSearchParameterImplementation } from '../fhir/searchparameter';
-import type { SqlFunctionDefinition } from '../fhir/sql';
-import { getSearchParamColumnType, TokenArrayToTextFn } from '../fhir/sql';
+import type { PgQueryable, SqlFunctionDefinition } from '../fhir/sql';
+import { getSearchParamColumnType, MedplumUnaccentFn, TokenArrayToTextFn } from '../fhir/sql';
+import { globalLogger } from '../logger';
 import * as fns from './migrate-functions';
 import {
   ColumnNameAbbreviations,
@@ -34,7 +37,6 @@ import {
 import type {
   CheckConstraintDefinition,
   ColumnDefinition,
-  DbClient,
   IndexDefinition,
   IndexType,
   MigrationAction,
@@ -61,7 +63,7 @@ export function indexStructureDefinitionsAndSearchParameters(): void {
 }
 
 export type BuildMigrationOptions = {
-  dbClient: DbClient;
+  dbClient: PgQueryable;
   dropUnmatchedIndexes?: boolean;
   analyzeResourceTables?: boolean;
   writeSchema?: boolean;
@@ -164,12 +166,12 @@ async function buildStartDefinition(options: BuildMigrationOptions): Promise<Sch
   return { tables, functions };
 }
 
-async function getTableNames(db: DbClient): Promise<string[]> {
+async function getTableNames(db: PgQueryable): Promise<string[]> {
   const rs = await db.query("SELECT * FROM information_schema.tables WHERE table_schema='public'");
   return rs.rows.map((row) => row.table_name);
 }
 
-async function getTableDefinition(db: DbClient, name: string): Promise<TableDefinition> {
+async function getTableDefinition(db: PgQueryable, name: string): Promise<TableDefinition> {
   return {
     name,
     columns: await getColumns(db, name),
@@ -178,7 +180,7 @@ async function getTableDefinition(db: DbClient, name: string): Promise<TableDefi
   };
 }
 
-async function getIndexes(db: DbClient, tableName: string): Promise<IndexDefinition[]> {
+async function getIndexes(db: PgQueryable, tableName: string): Promise<IndexDefinition[]> {
   const rs = await db.query(`SELECT indexdef FROM pg_indexes WHERE schemaname='public' AND tablename=$1`, [tableName]);
   return rs.rows.map((row) => parseIndexDefinition(row.indexdef));
 }
@@ -188,7 +190,7 @@ export function parseIndexName(indexdef: string): string | undefined {
 }
 
 export async function getCheckConstraints(
-  db: DbClient,
+  db: PgQueryable,
   tableName: string
 ): Promise<(CheckConstraintDefinition & { valid: boolean })[]> {
   const rs = await db.query<{
@@ -286,6 +288,26 @@ export function buildCreateTables(result: SchemaDefinition, resourceType: Resour
     });
   }
 
+  if (resourceType === 'Task') {
+    tableDefinition.indexes.push({
+      indexNameSuffix: 'not_completed_idx',
+      indexType: 'gin',
+      columns: ['projectId', 'status', '___tag', '__code'],
+      where: "(deleted = false) AND (status <> 'completed'::text)",
+      fastupdate: false,
+    });
+  }
+
+  if (resourceType === 'Encounter') {
+    tableDefinition.indexes.push({
+      indexNameSuffix: 'unfinished_idx',
+      indexType: 'gin',
+      columns: ['projectId', 'status', '___tag', '__class', '__type'],
+      where: "(deleted = false) AND (status <> 'finished'::text)",
+      fastupdate: false,
+    });
+  }
+
   buildSearchColumns(tableDefinition, resourceType);
   buildSearchIndexes(tableDefinition, resourceType);
   result.tables.push(
@@ -316,7 +338,7 @@ export function buildCreateTables(result: SchemaDefinition, resourceType: Resour
   );
 }
 
-const IgnoredSearchParameters = new Set(['_id', '_lastUpdated', '_profile', '_compartment', '_source']);
+const IgnoredSearchParameters = new Set(['_id', '_lastUpdated', '_profile', '_compartment', '_source', '_project']);
 
 function buildSearchColumns(tableDefinition: TableDefinition, resourceType: string): void {
   for (const searchParam of getStandardAndDerivedSearchParameters(resourceType)) {
@@ -346,7 +368,7 @@ function buildSearchColumns(tableDefinition: TableDefinition, resourceType: stri
       tableDefinition.columns.push(column);
     }
 
-    for (const index of getSearchParameterIndexes(searchParam, impl)) {
+    for (const index of getSearchParameterIndexes(resourceType, searchParam, impl)) {
       const existing = tableDefinition.indexes.find((i) => indexDefinitionsEqual(i, index));
       if (existing) {
         continue;
@@ -364,6 +386,8 @@ function buildSearchColumns(tableDefinition: TableDefinition, resourceType: stri
   }
 }
 
+const dateTimeRangeTypes: readonly SearchParameterType[] = [SearchParameterType.DATETIME, SearchParameterType.PERIOD];
+const numericRangeTypes: readonly SearchParameterType[] = [SearchParameterType.NUMBER, SearchParameterType.QUANTITY];
 function getSearchParameterColumns(impl: SearchParameterImplementation): ColumnDefinition[] {
   switch (impl.searchStrategy) {
     case 'token-column': {
@@ -379,6 +403,31 @@ function getSearchParameterColumns(impl: SearchParameterImplementation): ColumnD
 
       return columns;
     }
+    case 'range-column':
+      if (impl.type === SearchParameterType.DATE) {
+        return [
+          { name: impl.rangeColumnName, type: impl.array ? 'DATEMULTIRANGE' : 'DATERANGE' },
+          { name: impl.sortColumnName, type: 'DATE' },
+          // Keep original column during migration
+          getColumnDefinition(impl as unknown as ColumnSearchParameterImplementation),
+        ];
+      } else if (dateTimeRangeTypes.includes(impl.type)) {
+        return [
+          { name: impl.rangeColumnName, type: impl.array ? 'TSTZMULTIRANGE' : 'TSTZRANGE' },
+          { name: impl.sortColumnName, type: 'TIMESTAMPTZ' },
+          // Keep original column during migration
+          getColumnDefinition(impl as unknown as ColumnSearchParameterImplementation),
+        ];
+      } else if (numericRangeTypes.includes(impl.type)) {
+        return [
+          { name: impl.rangeColumnName, type: impl.array ? 'NUMMULTIRANGE' : 'NUMRANGE' },
+          { name: impl.sortColumnName, type: 'NUMERIC' },
+          // Keep original column during migration
+          getColumnDefinition(impl as unknown as ColumnSearchParameterImplementation),
+        ];
+      } else {
+        throw new Error('Unsupported range column type: ' + impl.type);
+      }
     case 'column':
       return [getColumnDefinition(impl)];
     case 'lookup-table': {
@@ -392,13 +441,103 @@ function getSearchParameterColumns(impl: SearchParameterImplementation): ColumnD
   }
 }
 
+interface SearchParameterIndexVariant {
+  prefix?: string[];
+  suffix?: string[];
+  indexTypes?: IndexType[];
+}
+
+const Unmodified: SearchParameterIndexVariant = {};
+const ProjectScoped: SearchParameterIndexVariant = { prefix: ['projectId'] };
+
+/**
+ * Per-resource index variants, keyed by search parameter code. The listed variants replace the defaults
+ * from {@link getSearchParameterIndexVariants}, so include `Unmodified` to keep the plain indexes as well.
+ */
+const SearchParameterIndexVariants: Partial<Record<ResourceType, Record<string, SearchParameterIndexVariant[]>>> = {
+  Observation: {
+    subject: [Unmodified, { suffix: ['date'] }],
+    category: [ProjectScoped],
+    code: [ProjectScoped],
+    'value-quantity': [ProjectScoped],
+    status: [ProjectScoped],
+  },
+  Task: {
+    _tag: [ProjectScoped],
+    'authored-on': [ProjectScoped],
+    code: [ProjectScoped],
+    'due-date': [ProjectScoped],
+    priority: [ProjectScoped],
+    status: [{ prefix: ['projectId'], suffix: ['lastUpdated'] }],
+  },
+  Appointment: {
+    'appointment-type': [ProjectScoped],
+    status: [ProjectScoped],
+  },
+  Communication: {
+    category: [ProjectScoped],
+    medium: [ProjectScoped],
+    received: [ProjectScoped],
+    status: [ProjectScoped],
+    topic: [ProjectScoped],
+  },
+  DocumentReference: {
+    status: [ProjectScoped],
+    category: [ProjectScoped],
+    type: [ProjectScoped],
+  },
+  Encounter: {
+    status: [ProjectScoped],
+    class: [ProjectScoped],
+    _tag: [ProjectScoped],
+  },
+};
+
+function getSearchParameterIndexVariants(
+  resourceType: string,
+  searchParam: SearchParameter,
+  impl: SearchParameterImplementation
+): SearchParameterIndexVariant[] {
+  const override = SearchParameterIndexVariants[resourceType as ResourceType]?.[searchParam.code];
+  if (override) {
+    return override;
+  }
+  if (
+    (impl.searchStrategy === 'column' || impl.searchStrategy === 'range-column') &&
+    !impl.array &&
+    (searchParam.code === 'date' || searchParam.code === 'sent')
+  ) {
+    // Don't add Project scope to range indexes yet
+    return [Unmodified, { ...ProjectScoped, indexTypes: ['btree'] }];
+  }
+  return [Unmodified];
+}
+
+function applyIndexVariant(index: IndexDefinition, variant: SearchParameterIndexVariant): IndexDefinition {
+  assert(
+    !variant.suffix?.length || index.indexType === 'btree',
+    `Index suffix columns are only supported on btree indexes, got ${index.indexType}`
+  );
+  return { ...index, columns: [...(variant.prefix ?? EMPTY), ...index.columns, ...(variant.suffix ?? EMPTY)] };
+}
+
 function getSearchParameterIndexes(
+  resourceType: string,
   searchParam: SearchParameter,
   impl: SearchParameterImplementation
 ): IndexDefinition[] {
+  const baseIndexes = getBaseSearchParameterIndexes(impl);
+  return getSearchParameterIndexVariants(resourceType, searchParam, impl).flatMap((variant) =>
+    baseIndexes
+      .filter((index) => !variant.indexTypes || variant.indexTypes.includes(index.indexType))
+      .map((index) => applyIndexVariant(index, variant))
+  );
+}
+
+function getBaseSearchParameterIndexes(impl: SearchParameterImplementation): IndexDefinition[] {
   switch (impl.searchStrategy) {
-    case 'token-column': {
-      const indexes: IndexDefinition[] = [
+    case 'token-column':
+      return [
         { columns: [impl.tokenColumnName], indexType: 'gin' },
         {
           columns: [
@@ -410,22 +549,19 @@ function getSearchParameterIndexes(
           indexType: 'gin',
         },
       ];
-
-      return indexes;
-    }
-    case 'column': {
-      const indexes: IndexDefinition[] = [{ columns: [impl.columnName], indexType: impl.array ? 'gin' : 'btree' }];
-      if (!impl.array && (searchParam.code === 'date' || searchParam.code === 'sent')) {
-        indexes.push({ columns: ['projectId', impl.columnName], indexType: 'btree' });
-      }
-      return indexes;
-    }
-    case 'lookup-table': {
-      if (impl.sortColumnName) {
-        return [{ columns: [impl.sortColumnName], indexType: 'btree' }];
-      }
-      return [];
-    }
+    case 'range-column':
+      return [
+        // legacy index prior to range-column search strategy
+        { columns: [impl.columnName], indexType: impl.array ? 'gin' : 'btree' },
+        {
+          columns: [impl.rangeColumnName, impl.sortColumnName],
+          indexType: 'gist',
+        },
+      ];
+    case 'column':
+      return [{ columns: [impl.columnName], indexType: impl.array ? 'gin' : 'btree' }];
+    case 'lookup-table':
+      return impl.sortColumnName ? [{ columns: [impl.sortColumnName], indexType: 'btree' }] : [];
     default:
       throw new Error('Unexpected searchStrategy: ' + (impl as SearchParameterImplementation).searchStrategy);
   }
@@ -447,9 +583,14 @@ function buildSearchIndexes(result: TableDefinition, resourceType: ResourceType)
   }
 
   if (resourceType === 'User') {
+    result.indexes = result.indexes.filter((i) => !(i.columns.length === 1 && i.columns[0] === 'projectId'));
     result.indexes.push(
       { columns: ['project', 'email'], indexType: 'btree', unique: true },
-      { columns: ['project', 'externalId'], indexType: 'btree', unique: true }
+      { columns: ['project', 'externalId'], indexType: 'btree', unique: true },
+      {
+        columns: ['projectId', { expression: 'lower(email) text_pattern_ops', name: 'emailLowerPattern' }],
+        indexType: 'btree',
+      }
     );
   }
 
@@ -539,7 +680,7 @@ function buildIdentifierTable(result: SchemaDefinition): void {
 }
 
 function buildHumanNameTable(result: SchemaDefinition): void {
-  buildLookupTable(
+  const tableDefinition = buildLookupTable(
     result,
     'HumanName',
     ['name', 'given', 'family'],
@@ -576,6 +717,17 @@ function buildHumanNameTable(result: SchemaDefinition): void {
       },
     ]
   );
+
+  // Unscoped btree indexes stay for searches without a project filter; a multicolumn GIN index serves conditions
+  // on any subset of its columns, so the scoped GIN indexes replace the unscoped ones
+  tableDefinition.columns.push({ name: 'projectId', type: 'UUID', notNull: true });
+  tableDefinition.indexes = tableDefinition.indexes.flatMap((index) => {
+    if (index.columns[0] === 'resourceId') {
+      return [index];
+    }
+    const scoped = applyIndexVariant(index, ProjectScoped);
+    return index.indexType === 'gin' ? [scoped] : [index, scoped];
+  });
 }
 
 function buildLookupTable(
@@ -583,7 +735,7 @@ function buildLookupTable(
   tableName: string,
   columns: string[],
   additionalIndexes?: IndexDefinition[]
-): void {
+): TableDefinition {
   const tableDefinition: TableDefinition = {
     name: tableName,
     columns: [{ name: 'resourceId', type: 'UUID', notNull: true }],
@@ -600,17 +752,14 @@ function buildLookupTable(
   }
 
   result.tables.push(tableDefinition);
+  return tableDefinition;
 }
 
 function buildCodingTable(result: SchemaDefinition): void {
   result.tables.push({
     name: 'Coding',
     columns: [
-      {
-        name: 'id',
-        type: 'BIGSERIAL',
-        primaryKey: true,
-      },
+      { name: 'id', type: 'BIGSERIAL', primaryKey: true },
       { name: 'system', type: 'UUID', notNull: true },
       { name: 'code', type: 'TEXT', notNull: true },
       { name: 'display', type: 'TEXT' },
@@ -619,7 +768,6 @@ function buildCodingTable(result: SchemaDefinition): void {
       { name: 'language', type: 'TEXT' },
     ],
     indexes: [
-      { columns: ['id'], indexType: 'btree', unique: true },
       {
         columns: ['system', 'code'],
         indexType: 'btree',
@@ -638,7 +786,22 @@ function buildCodingTable(result: SchemaDefinition): void {
         indexType: 'btree',
         unique: true,
       },
+      // Accent- and normalization-insensitive substring matching on display, e.g. filter "systeme"  matching "Système"
+      {
+        columns: [
+          'system',
+          { expression: `${MedplumUnaccentFn.name}(display) gin_trgm_ops`, name: 'displayUnaccentTrgm' },
+        ],
+        indexType: 'gin',
+      },
       { columns: ['system', { expression: 'display gin_trgm_ops', name: 'displayTrgm' }], indexType: 'gin' },
+      // Supports case-insensitive prefix matching on code, e.g. LOWER(code) LIKE 'abc%' under non-C collations
+      // Partial on canonical rows only: this mirrors the primary_idx above and makes the index ~40% smaller
+      {
+        columns: ['system', { expression: 'lower(code) text_pattern_ops', name: 'codeLowerPattern' }],
+        indexType: 'btree',
+        where: `"synonymOf" IS NULL`,
+      },
     ],
   });
 }
@@ -653,7 +816,13 @@ function buildCodingPropertyTable(result: SchemaDefinition): void {
       { name: 'value', type: 'TEXT', notNull: true },
     ],
     indexes: [
-      { columns: ['target', 'property', 'coding'], indexType: 'btree', unique: false, where: 'target IS NOT NULL' },
+      {
+        columns: ['target', 'property', 'coding'],
+        indexType: 'btree',
+        unique: false,
+        where: '(target IS NOT NULL) AND (target > 0)',
+        indexNameOverride: 'Coding_Property_reverse_rel_lookup_idx',
+      },
       { columns: ['coding', 'property'], indexType: 'btree', unique: false, indexNameSuffix: '_idx' },
       {
         columns: ['property', 'value', 'coding', 'target'],
@@ -669,11 +838,7 @@ function buildCodeSystemPropertyTable(result: SchemaDefinition): void {
   result.tables.push({
     name: 'CodeSystem_Property',
     columns: [
-      {
-        name: 'id',
-        type: 'BIGSERIAL',
-        primaryKey: true,
-      },
+      { name: 'id', type: 'BIGSERIAL', primaryKey: true },
       { name: 'system', type: 'UUID', notNull: true },
       { name: 'code', type: 'TEXT', notNull: true },
       { name: 'type', type: 'TEXT', notNull: true },
@@ -701,10 +866,9 @@ function buildConceptMappingTable(result: SchemaDefinition): void {
     ],
     indexes: [
       {
-        indexNameOverride: 'ConceptMapping_map_source_target_idx',
+        indexNameOverride: 'ConceptMapping_map_forward_idx',
         indexType: 'btree',
         columns: ['conceptMap', 'sourceSystem', 'sourceCode', 'targetSystem', 'targetCode'],
-        unique: true,
       },
       {
         indexNameOverride: 'ConceptMapping_map_reverse_idx',
@@ -755,7 +919,7 @@ function buildDatabaseMigrationTable(result: SchemaDefinition): void {
 }
 
 export async function executeMigrationActions(
-  client: DbClient,
+  client: PoolClient,
   results: MigrationActionResult[],
   actions: MigrationAction[]
 ): Promise<void> {
@@ -822,6 +986,14 @@ export async function executeMigrationActions(
         await fns.query(client, results, getDropIndexQuery(action.indexName));
         break;
       }
+      case 'DROP_INVALID_INDEX': {
+        await fns.dropInvalidIndexConcurrently(client, results, action.schemaName, action.indexName);
+        break;
+      }
+      case 'REINDEX_CONCURRENTLY': {
+        await fns.reindexConcurrently(client, results, action.target, action.name);
+        break;
+      }
       case 'ADD_CONSTRAINT': {
         await fns.nonBlockingAddCheckConstraint(
           client,
@@ -857,7 +1029,9 @@ function writeSchema(b: FileBuilder, actions: MigrationAction[]): void {
   b.newLine();
 
   b.appendNoWrap(`CREATE EXTENSION IF NOT EXISTS btree_gin;`);
+  b.appendNoWrap(`CREATE EXTENSION IF NOT EXISTS btree_gist;`);
   b.appendNoWrap(`CREATE EXTENSION IF NOT EXISTS pg_trgm;`);
+  b.appendNoWrap(`CREATE EXTENSION IF NOT EXISTS pgstattuple;`);
   b.newLine();
 
   for (const action of actions) {
@@ -890,7 +1064,7 @@ export function writePostDeployActionsToBuilder(b: FileBuilder, actions: Migrati
   b.newLine();
   b.append('export const migration: CustomPostDeployMigration = {');
   b.append("  type: 'custom',");
-  b.append('  prepareJobData: (asyncJob) => prepareCustomMigrationJobData(asyncJob),');
+  b.append('  prepareJobData: prepareCustomMigrationJobData,');
   b.append('  run: async (repo, job, jobData) => runCustomMigration(repo, job, jobData, callback),');
   b.append('};');
   b.newLine();
@@ -982,6 +1156,18 @@ export function writeActionsToBuilder(b: FileBuilder, actions: MigrationAction[]
       case 'DROP_INDEX': {
         const query = getDropIndexQuery(action.indexName);
         b.appendNoWrap(`await fns.query(client, results, \`${query}\`);`);
+        break;
+      }
+      case 'DROP_INVALID_INDEX': {
+        b.appendNoWrap(
+          `await fns.dropInvalidIndexConcurrently(client, results, '${action.schemaName}', '${action.indexName}');`
+        );
+        break;
+      }
+      case 'REINDEX_CONCURRENTLY': {
+        b.appendNoWrap(
+          `await fns.reindexConcurrently(client, results, '${action.target}', ${JSON.stringify(action.name)});`
+        );
         break;
       }
       case 'ADD_CONSTRAINT': {
@@ -1154,7 +1340,7 @@ function getDropIndexQuery(indexName: string): string {
   return `DROP INDEX CONCURRENTLY IF EXISTS "${indexName}"`;
 }
 
-function generateIndexesActions(
+export function generateIndexesActions(
   startTable: TableDefinition,
   targetTable: TableDefinition,
   options: BuildMigrationOptions
@@ -1195,7 +1381,15 @@ function generateIndexesActions(
     assert(!seenIndexNames.has(indexName), new Error('Duplicate index name: ' + indexName, { cause: targetIndex }));
     seenIndexNames.add(indexName);
 
-    const startIndex = startTable.indexes.find((i) => indexDefinitionsEqual(i, targetIndex));
+    // A physical index can satisfy multiple structurally identical target declarations, such as a unique index
+    // declaration that duplicates a primary key. Preserve that compatibility while preferring the expected name.
+    const matchingStartIndexes = startTable.indexes.filter((i) => indexDefinitionsEqual(i, targetIndex));
+    // REINDEX CONCURRENTLY can leave a duplicate _ccnew/_ccold index behind after a failure. Prefer the expected
+    // name, then any established legacy name, so the temporary copy is the index classified as unmatched.
+    const startIndex =
+      matchingStartIndexes.find((i) => parseIndexName(i.indexdef ?? '') === indexName) ??
+      matchingStartIndexes.find((i) => !isConcurrentReindexTemporaryIndex(i)) ??
+      matchingStartIndexes[0];
     if (startIndex) {
       matchedIndexes.add(startIndex);
     } else {
@@ -1209,9 +1403,8 @@ function generateIndexesActions(
 
   for (const startIndex of startTable.indexes) {
     if (!matchedIndexes.has(startIndex)) {
-      console.log(
-        `[${startTable.name}] Existing index should not exist:`,
-        startIndex.indexdef || JSON.stringify(startIndex)
+      globalLogger.info(
+        `[${startTable.name}] Existing index should not exist: ${startIndex.indexdef || JSON.stringify(startIndex)}`
       );
       if (options?.dropUnmatchedIndexes) {
         const indexName = parseIndexName(startIndex.indexdef ?? '');
@@ -1223,7 +1416,11 @@ function generateIndexesActions(
   return actions;
 }
 
-function generateConstraintsActions(startTable: TableDefinition, targetTable: TableDefinition): PhasalMigration {
+function isConcurrentReindexTemporaryIndex(index: IndexDefinition): boolean {
+  return /_cc(?:new|old)\d*$/.test(parseIndexName(index.indexdef ?? '') ?? '');
+}
+
+export function generateConstraintsActions(startTable: TableDefinition, targetTable: TableDefinition): PhasalMigration {
   const actions: PhasalMigration = {
     preDeploy: [],
     postDeploy: [],
@@ -1254,9 +1451,8 @@ function generateConstraintsActions(startTable: TableDefinition, targetTable: Ta
 
   for (const startConstraint of startTable.constraints ?? EMPTY) {
     if (!matchedConstraints.has(startConstraint)) {
-      console.log(
-        `[${startTable.name}] Existing constraint should not exist:`,
-        startConstraint.expression || JSON.stringify(startConstraint)
+      globalLogger.info(
+        `[${startTable.name}] Existing constraint should not exist: ${startConstraint.expression || JSON.stringify(startConstraint)}`
       );
     }
   }
@@ -1272,13 +1468,19 @@ function getIndexName(tableName: string, index: IndexDefinition): string {
     return tableName + '_pkey';
   }
 
-  let indexName = applyAbbreviations(tableName, TableNameAbbreviations) + '_';
+  let columnNames = index.columns.map((c) => (typeof c === 'string' ? c : c.name));
+  let suffix = index.indexNameSuffix ?? 'idx';
 
-  indexName += index.columns
-    .map((c) => (typeof c === 'string' ? c : c.name))
-    .map((c) => applyAbbreviations(c, ColumnNameAbbreviations))
-    .join('_');
-  indexName += '_' + (index.indexNameSuffix ?? 'idx');
+  // Range indexes end with (value, valueSort); name them by the value column, after any prefix columns
+  const [value, sort] = index.columns.slice(-2);
+  if (index.columns.length >= 2 && isString(value) && isString(sort) && sort === `${value}Sort`) {
+    columnNames = columnNames.slice(0, -1);
+    suffix = 'sorted_idx';
+  }
+
+  let indexName = applyAbbreviations(tableName, TableNameAbbreviations) + '_';
+  indexName += columnNames.map((c) => applyAbbreviations(c, ColumnNameAbbreviations)).join('_');
+  indexName += '_' + suffix;
 
   assert(indexName.length <= 63, 'Index name too long: ' + indexName);
   return indexName;
@@ -1326,6 +1528,11 @@ function buildIndexSql(
     result += ')';
   }
 
+  if (index.fastupdate !== undefined) {
+    assert(index.indexType === 'gin', `fastupdate is only supported for GIN indexes: ${indexName}`);
+    result += ` WITH (fastupdate = ${index.fastupdate ? 'on' : 'off'})`;
+  }
+
   if (index.where) {
     result += ' WHERE (';
     result += index.where;
@@ -1336,6 +1543,11 @@ function buildIndexSql(
 }
 
 export function indexDefinitionsEqual(a: IndexDefinition, b: IndexDefinition): boolean {
+  // An unspecified fastupdate means "no opinion", so it only differs when both sides set it
+  if (a.fastupdate !== undefined && b.fastupdate !== undefined && a.fastupdate !== b.fastupdate) {
+    return false;
+  }
+
   const [aPrime, bPrime] = [a, b].map((d) => {
     return {
       ...d,
@@ -1348,6 +1560,7 @@ export function indexDefinitionsEqual(a: IndexDefinition, b: IndexDefinition): b
       indexNameOverride: undefined,
       indexNameSuffix: undefined,
       indexdef: undefined,
+      fastupdate: undefined,
     };
   });
 

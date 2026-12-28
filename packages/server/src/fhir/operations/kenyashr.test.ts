@@ -22,21 +22,23 @@ import {
 import { addTestUser, withTestContext } from '../../test.setup';
 import { getProjectSystemRepo } from '../repo';
 import { KenyaShrVisitExtension } from './kenyashr';
+import type { Mock } from 'vitest';
+import { vi } from 'vitest';
 
-jest.mock('../../country-pack/kenya/afyalink', () => ({
-  ...jest.requireActual('../../country-pack/kenya/afyalink'),
-  getKenyaAfyaLinkCredentials: jest.fn(),
+vi.mock('../../country-pack/kenya/afyalink', async () => ({
+  ...(await vi.importActual('../../country-pack/kenya/afyalink')),
+  getKenyaAfyaLinkCredentials: vi.fn(),
 }));
 
-jest.mock('../../country-pack/kenya/hie-shr', () => ({
-  ...jest.requireActual('../../country-pack/kenya/hie-shr'),
-  getKenyaShrOpenVisits: jest.fn(),
-  refreshKenyaShrVisit: jest.fn(),
-  requestKenyaShrConsent: jest.fn(),
-  verifyKenyaShrConsent: jest.fn(),
-  closeKenyaShrVisit: jest.fn(),
-  getKenyaShrPatientRecords: jest.fn(),
-  submitKenyaShrBundle: jest.fn(),
+vi.mock('../../country-pack/kenya/hie-shr', async () => ({
+  ...(await vi.importActual('../../country-pack/kenya/hie-shr')),
+  getKenyaShrOpenVisits: vi.fn(),
+  refreshKenyaShrVisit: vi.fn(),
+  requestKenyaShrConsent: vi.fn(),
+  verifyKenyaShrConsent: vi.fn(),
+  closeKenyaShrVisit: vi.fn(),
+  getKenyaShrPatientRecords: vi.fn(),
+  submitKenyaShrBundle: vi.fn(),
 }));
 
 const app = express();
@@ -65,25 +67,25 @@ describe('Encounter Shared Health Record operation (Kenya)', () => {
         password: 'password!@#',
       })
     );
-    project = await withTestContext(() =>
-      getProjectSystemRepo(registered.project).updateResource<Project>({
+    project = await withTestContext(async () =>
+      (await getProjectSystemRepo(registered.project)).updateResource<Project>({
         ...registered.project,
         setting: [{ name: 'countryPack', valueString: 'kenya' }],
       })
     );
-    (getKenyaAfyaLinkCredentials as jest.Mock).mockReturnValue(credentials);
-    patient = await withTestContext(() =>
-      getProjectSystemRepo(project).createResource<Patient>({
+    (getKenyaAfyaLinkCredentials as Mock).mockReturnValue(credentials);
+    patient = await withTestContext(async () =>
+      (await getProjectSystemRepo(project)).createResource<Patient>({
         resourceType: 'Patient',
         meta: { project: project.id },
         identifier: [{ system: KenyaClientRegistryIdSystem, value: CrId }],
       })
     );
     const clinician = await withTestContext(() =>
-      addTestUser(project, {
+      addTestUser(project, { accessPolicy: {
         resourceType: 'AccessPolicy',
         resource: [{ resourceType: 'Encounter' }, { resourceType: 'Patient' }, { resourceType: 'Practitioner' }],
-      })
+      } })
     );
     token = clinician.accessToken;
   });
@@ -93,8 +95,8 @@ describe('Encounter Shared Health Record operation (Kenya)', () => {
   });
 
   const newEncounter = (): Promise<WithId<Encounter>> =>
-    withTestContext(() =>
-      getProjectSystemRepo(project).createResource<Encounter>({
+    withTestContext(async () =>
+      (await getProjectSystemRepo(project)).createResource<Encounter>({
         resourceType: 'Encounter',
         meta: { project: project.id },
         status: 'in-progress',
@@ -132,20 +134,20 @@ describe('Encounter Shared Health Record operation (Kenya)', () => {
     ]);
     expect(noConsent.status).toBe(400);
 
-    (requestKenyaShrConsent as jest.Mock).mockResolvedValueOnce({
+    (requestKenyaShrConsent as Mock).mockResolvedValueOnce({
       consentId: 'VCR-1',
       consentStatus: 'Pending',
       otpRecord: 'r1',
     });
     const requested = await call(encounter.id, [{ name: 'action', valueCode: 'request-consent' }]);
     expect(requested.status).toBe(200);
-    expect((requestKenyaShrConsent as jest.Mock).mock.calls[0][1]).toMatchObject({
+    expect((requestKenyaShrConsent as Mock).mock.calls[0][1]).toMatchObject({
       crId: CrId,
       facilityFrCode: 'FID-47-105963-0',
       visitType: 'IP',
     });
 
-    (verifyKenyaShrConsent as jest.Mock).mockResolvedValueOnce({
+    (verifyKenyaShrConsent as Mock).mockResolvedValueOnce({
       consentId: 'VCR-1',
       consentStatus: 'Approved',
       visitId: 'v1',
@@ -160,7 +162,7 @@ describe('Encounter Shared Health Record operation (Kenya)', () => {
     expect(resultOf(verified)).toMatchObject({ visitId: 'v1', tokenIssued: true });
     expect(JSON.stringify(verified.body)).not.toContain('SECRET-TOKEN');
 
-    (getKenyaShrPatientRecords as jest.Mock).mockResolvedValueOnce({ resourceType: 'Bundle', type: 'searchset' });
+    (getKenyaShrPatientRecords as Mock).mockResolvedValueOnce({ resourceType: 'Bundle', type: 'searchset' });
     const records = await call(encounter.id, [
       { name: 'action', valueCode: 'records' },
       { name: 'resources', valueString: 'Condition,Observation' },
@@ -191,11 +193,11 @@ describe('Encounter Shared Health Record operation (Kenya)', () => {
     expect(otherPatient.status).toBe(400);
     expect(submitKenyaShrBundle).not.toHaveBeenCalled();
 
-    (closeKenyaShrVisit as jest.Mock).mockResolvedValueOnce({ consentId: 'VCR-1', otpRecord: 'close-r' });
+    (closeKenyaShrVisit as Mock).mockResolvedValueOnce({ consentId: 'VCR-1', otpRecord: 'close-r' });
     expect((await call(encounter.id, [{ name: 'action', valueCode: 'close' }])).status).toBe(200);
     expect(await shrValue(encounter.id, KenyaShrVisitExtension.closeOtpRecord)).toBe('close-r');
 
-    (verifyKenyaShrConsent as jest.Mock).mockResolvedValueOnce({ consentId: 'VCR-1', endDate: '2026-11-10' });
+    (verifyKenyaShrConsent as Mock).mockResolvedValueOnce({ consentId: 'VCR-1', endDate: '2026-11-10' });
     const closed = await call(encounter.id, [
       { name: 'action', valueCode: 'verify-close' },
       { name: 'otp', valueString: '55555' },
@@ -214,8 +216,8 @@ describe('Encounter Shared Health Record operation (Kenya)', () => {
 
   test('an open visit at the facility is reused with a refreshed token', async () => {
     const encounter = await newEncounter();
-    (getKenyaShrOpenVisits as jest.Mock).mockResolvedValueOnce(['open-1']);
-    (refreshKenyaShrVisit as jest.Mock).mockResolvedValueOnce({ consentToken: 'T2' });
+    (getKenyaShrOpenVisits as Mock).mockResolvedValueOnce(['open-1']);
+    (refreshKenyaShrVisit as Mock).mockResolvedValueOnce({ consentToken: 'T2' });
     const res = await call(encounter.id, [{ name: 'action', valueCode: 'open-visits' }]);
     expect(res.status).toBe(200);
     expect(resultOf(res)).toEqual({ visits: ['open-1'], adopted: 'open-1', tokenIssued: true });

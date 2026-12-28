@@ -1,13 +1,13 @@
 // SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
 // SPDX-License-Identifier: Apache-2.0
-import { ActionIcon, Anchor, Box, Checkbox, Divider, Flex, PasswordInput, Stack, Text, TextInput } from '@mantine/core';
+import { ActionIcon, Anchor, Box, Checkbox, Divider, Flex, Stack, Text, TextInput } from '@mantine/core';
 import type {
   BaseLoginRequest,
   GoogleCredentialResponse,
   GoogleLoginRequest,
   LoginAuthenticationResponse,
 } from '@medplum/core';
-import { locationUtils, normalizeOperationOutcome } from '@medplum/core';
+import { isNotFound, locationUtils, normalizeOperationOutcome, OperationOutcomeError } from '@medplum/core';
 import type { OperationOutcome } from '@medplum/fhirtypes';
 import { useMedplum } from '@medplum/react-hooks';
 import { IconPencil } from '@tabler/icons-react';
@@ -18,6 +18,7 @@ import { SubmitButton } from '../Form/SubmitButton';
 import { GoogleButton } from '../GoogleButton/GoogleButton';
 import { getGoogleClientId } from '../GoogleButton/GoogleButton.utils';
 import { OperationOutcomeAlert } from '../OperationOutcomeAlert/OperationOutcomeAlert';
+import { PasswordInput } from '../PasswordInput/PasswordInput';
 import { getErrorsForInput, getIssuesForExpression } from '../utils/outcomes';
 
 export interface AuthenticationFormProps extends BaseLoginRequest {
@@ -61,13 +62,24 @@ export function EmailForm(props: EmailFormProps): JSX.Element {
         return false;
       }
 
-      const state = JSON.stringify({
+      const loginRequest = {
         ...(await medplum.ensureCodeChallenge(baseLoginRequest)),
         domain: authMethod.domain,
-      });
-      const url = new URL(authMethod.authorizeUrl);
-      url.searchParams.set('state', state);
-      locationUtils.assign(url.toString());
+        returnTo: locationUtils.getLocation(),
+      };
+      let url: string;
+      try {
+        url = (await medplum.post('auth/external/start', loginRequest)).url;
+      } catch (err) {
+        // Servers without auth/external/start take the login request as JSON state
+        if (!(err instanceof OperationOutcomeError && isNotFound(err.outcome))) {
+          throw err;
+        }
+        const legacyUrl = new URL(authMethod.authorizeUrl);
+        legacyUrl.searchParams.set('state', JSON.stringify(loginRequest));
+        url = legacyUrl.toString();
+      }
+      locationUtils.assign(url);
       return true;
     },
     [medplum, baseLoginRequest]
@@ -163,7 +175,7 @@ export function PasswordForm(props: PasswordFormProps): JSX.Element {
   const issues = getIssuesForExpression(outcome, undefined);
 
   const handleSubmit = useCallback(
-    (formData: Record<string, string>) => {
+    (formData: Record<string, string>) =>
       medplum
         .startLogin({
           ...baseLoginRequest,
@@ -171,8 +183,7 @@ export function PasswordForm(props: PasswordFormProps): JSX.Element {
           remember: formData.remember === 'on',
         })
         .then(handleAuthResponse)
-        .catch((err: unknown) => setOutcome(normalizeOperationOutcome(err)));
-    },
+        .catch((err: unknown) => setOutcome(normalizeOperationOutcome(err))),
     [medplum, baseLoginRequest, handleAuthResponse]
   );
 

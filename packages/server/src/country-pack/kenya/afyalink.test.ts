@@ -14,8 +14,10 @@ import {
   searchAfyaLinkFacility,
   searchAfyaLinkPractitioner,
 } from './afyalink';
+import type { Mock } from 'vitest';
+import { vi } from 'vitest';
 
-jest.mock('node-fetch');
+vi.mock('node-fetch');
 
 const UatBase = 'https://ilm-dev.dha.go.ke/uat-middleware/api/v1';
 
@@ -27,7 +29,7 @@ function tokenResponse(token = 'access-token', expiresIn = 3600): Record<string,
   return jsonResponse(200, { access_token: token, expires_in: expiresIn, token_type: 'Bearer' });
 }
 
-const mockFetch = fetch as unknown as jest.Mock;
+const mockFetch = fetch as unknown as Mock;
 
 describe('Kenya HIE connector', () => {
   const project: Project = {

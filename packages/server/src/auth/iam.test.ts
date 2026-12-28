@@ -3,30 +3,31 @@
 import type { DomainConfiguration } from '@medplum/fhirtypes';
 import { randomUUID } from 'crypto';
 import express from 'express';
-import fetch from 'node-fetch';
 import request from 'supertest';
 import { initApp, shutdownApp } from '../app';
-import type { MedplumServerConfig } from '../config/types';
+import type { ServerConfig } from '../config/utils';
 import { loadTestConfig } from '../config/loader';
 import { getGlobalSystemRepo } from '../fhir/repo';
 import { withTestContext } from '../test.setup';
+import { mockFetchJson } from '../test.setup.fetch';
 import { AFIAX_IAM_DOMAIN } from './iam';
 import { registerNew } from './register';
+import { vi } from 'vitest';
 
-jest.mock('node-fetch');
+const fetchMock = vi.spyOn(globalThis, 'fetch');
 
 const app = express();
 // Afiax IAM serves any email domain: this one has no DomainConfiguration of its own
 const email = `iam-${randomUUID()}@gmail-test.example.com`;
 const PROVIDER = 'https://provider.example.com';
-let config: MedplumServerConfig;
+let config: ServerConfig;
 
 function tokens(claims: Record<string, unknown>): Record<string, string> {
   return { id_token: 'header.' + Buffer.from(JSON.stringify(claims), 'ascii').toString('base64') + '.signature' };
 }
 
 function mockIam(claims: Record<string, unknown>): void {
-  (fetch as unknown as jest.Mock).mockImplementation(() => ({ ok: true, status: 200, json: () => tokens(claims) }));
+  fetchMock.mockImplementation(() => mockFetchJson(tokens(claims)));
 }
 
 function callback(state: Record<string, unknown>): string {
@@ -54,7 +55,7 @@ describe('Afiax IAM', () => {
       const systemRepo = getGlobalSystemRepo();
       const existing = await systemRepo.searchOne<DomainConfiguration>({
         resourceType: 'DomainConfiguration',
-        filters: [{ code: 'domain', operator: 'exact' as never, value: AFIAX_IAM_DOMAIN }],
+        filters: [{ code: 'domain', operator: 'exact', value: AFIAX_IAM_DOMAIN }],
       });
       if (!existing) {
         await systemRepo.createResource<DomainConfiguration>({
@@ -111,7 +112,7 @@ describe('Afiax IAM', () => {
     mockIam({ email, email_verified: false });
     const res = await request(app).get(callback({ domain: AFIAX_IAM_DOMAIN }));
     expect(res.status).toBe(400);
-    expect(res.body.issue[0].details.text).toBe('Afiax IAM has not verified this email address');
+    expect(res.body.issue[0].details.text).toContain('unverified email address');
 
     mockIam({ email });
     const res2 = await request(app).get(callback({ domain: AFIAX_IAM_DOMAIN }));

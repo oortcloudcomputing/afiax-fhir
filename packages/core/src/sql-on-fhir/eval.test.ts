@@ -36,8 +36,6 @@ interface TestReport {
 const testsDir = __dirname + '/tests';
 const files = readdirSync(testsDir);
 const report: TestReport = {};
-let totalCount = 0;
-let passedCount = 0;
 
 describe('SQL on FHIR', () => {
   beforeAll(() => {
@@ -69,16 +67,26 @@ describe('SQL on FHIR', () => {
           passed = false;
         }
         report[file].tests.push({ name: title, result: { passed } });
-        totalCount++;
-        if (passed) {
-          passedCount++;
-        }
       }
     );
   });
 
   afterAll(() => {
     writeFileSync(__dirname + '/test_report.json', JSON.stringify(report, null, 2) + '\n', 'utf8');
-    console.log(`Passed ${passedCount} of ${totalCount} tests`);
+  });
+
+  test('column is null when its path resolves to nothing', () => {
+    const view: ViewDefinition = {
+      resource: 'MedicationRequest',
+      status: 'active',
+      select: [{ column: [{ name: 'med', path: 'medication.ofType(Reference).getReferenceKey(Medication)' }] }],
+    };
+    const resources = [
+      { resourceType: 'MedicationRequest', id: 'a', medicationReference: { reference: 'Medication/m1' } },
+      { resourceType: 'MedicationRequest', id: 'b', medicationCodeableConcept: { text: 'aspirin' } },
+      { resourceType: 'MedicationRequest', id: 'c', medicationReference: { reference: 'Medication/m3' } },
+    ] as Resource[];
+
+    expect(evalSqlOnFhir(view, resources)).toStrictEqual([{ med: 'm1' }, { med: null }, { med: 'm3' }]);
   });
 });

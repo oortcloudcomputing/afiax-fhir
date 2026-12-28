@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: Copyright Orangebot, Inc. and Medplum contributors
 // SPDX-License-Identifier: Apache-2.0
 import { CustomObjectsApi, KubeConfig, PatchStrategy, setHeaderOptions } from '@kubernetes/client-node';
-import fetch from 'node-fetch';
 import { getConfig } from '../../config/loader';
 import type { MedplumFissionConfig } from '../../config/types';
 import { getLogger } from '../../logger';
@@ -162,7 +161,13 @@ export async function deployFissionFunction(id: string, zipFile: Uint8Array): Pr
  * @param body - The request body to be sent to the function.
  * @returns A promise that resolves to the response body from the Fission function.
  */
-export async function executeFissionFunction(id: string, body: string): Promise<string> {
+export interface FissionFunctionResponse {
+  readonly ok: boolean;
+  readonly status: number;
+  readonly body: string;
+}
+
+export async function executeFissionFunction(id: string, body: string): Promise<FissionFunctionResponse> {
   const url = getFissionFunctionUrl(id);
   const response = await fetch(url, {
     method: 'POST',
@@ -170,11 +175,9 @@ export async function executeFissionFunction(id: string, body: string): Promise<
     body,
   });
 
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(`HTTP error! Status: ${response.status}, Message: ${errorText}`);
-  }
-
-  const data = await response.text();
-  return data;
+  return {
+    ok: response.ok,
+    status: response.status,
+    body: await response.text(),
+  };
 }

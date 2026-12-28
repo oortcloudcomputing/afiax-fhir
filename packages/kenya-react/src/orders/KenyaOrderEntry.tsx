@@ -235,7 +235,7 @@ export function KenyaOrderEntry(props: KenyaOrderEntryProps): JSX.Element {
         parameter.push({ name: 'dosageText', valueString: dosage.trim() });
       }
       parameter.push(
-        { name: 'doseValue', valueDecimal: dose as number },
+        { name: 'doseValue', valueDecimal: dose },
         { name: 'doseUnit', valueCode: doseUnit },
         { name: 'frequency', valueCode: frequency },
         { name: 'route', valueCode: route }

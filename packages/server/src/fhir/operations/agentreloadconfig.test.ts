@@ -22,6 +22,7 @@ import type { MockAgentResponseHandle } from './utils/agenttestutils';
 import {
   cleanupMockAgents,
   configMockAgents,
+  expectAgentOperationRequiresUpdate,
   expectBundleToContainOutcome,
   mockAgentResponse,
 } from './utils/agenttestutils';
@@ -63,7 +64,7 @@ describe('Agent/$reload-config', () => {
 
     const responses = await Promise.all(promises);
     for (let i = 0; i < NUM_DEFAULT_AGENTS; i++) {
-      expect(responses[i].status).toBe(201);
+      expect(responses[i]).toHaveStatus(201);
       agents[i] = responses[i].body;
     }
 
@@ -93,7 +94,7 @@ describe('Agent/$reload-config', () => {
       .get('/fhir/R4/Agent/$reload-config')
       .set('Authorization', 'Bearer ' + accessToken);
 
-    expect(res.status).toBe(200);
+    expect(res).toHaveStatus(200);
     const bundle = res.body as Bundle<Parameters>;
 
     for (const agent of agents) {
@@ -103,6 +104,17 @@ describe('Agent/$reload-config', () => {
     for (const handle of handles) {
       handle.cleanup();
     }
+  });
+
+  test('Reload config rejects _type in the Agent search', async () => {
+    const res = await request(app)
+      .get('/fhir/R4/Agent/$reload-config')
+      .query({ _type: 'Device' })
+      .set('Authorization', 'Bearer ' + accessToken);
+    expect(res).toHaveStatus(400);
+    expect(res.body.issue[0].details.text).toStrictEqual(
+      '_type, _include, and _revinclude are not supported when searching for Agent'
+    );
   });
 
   test('Reload config for Agent by ID', async () => {
@@ -117,10 +129,10 @@ describe('Agent/$reload-config', () => {
       .get(`/fhir/R4/Agent/${agents[0].id}/$reload-config`)
       .set('Authorization', 'Bearer ' + accessToken);
 
-    expect(res.status).toBe(200);
+    expect(res).toHaveStatus(200);
     const outcome = res.body as OperationOutcome;
 
-    expect(outcome).toMatchObject<OperationOutcome>(allOk);
+    expect(outcome).toMatchObject(allOk);
     cleanup();
   });
 
@@ -143,7 +155,7 @@ describe('Agent/$reload-config', () => {
       .get('/fhir/R4/Agent/$reload-config')
       .set('Authorization', 'Bearer ' + accessToken);
 
-    expect(res.status).toBe(200);
+    expect(res).toHaveStatus(200);
     const bundle = res.body as Bundle<Parameters>;
 
     for (let i = 0; i < agents.length; i++) {
@@ -159,7 +171,7 @@ describe('Agent/$reload-config', () => {
       .get(`/fhir/R4/Agent/${agents[0].id}/$reload-config`)
       .set('Authorization', 'Bearer ' + accessToken);
 
-    expect(res.status).toBe(400);
+    expect(res).toHaveStatus(400);
 
     const outcome = res.body as OperationOutcome;
     expect(outcome).toMatchObject(badRequest('Something is broken'));
@@ -191,7 +203,7 @@ describe('Agent/$reload-config', () => {
       .get('/fhir/R4/Agent/$reload-config')
       .set('Authorization', 'Bearer ' + accessToken);
 
-    expect(res.status).toBe(200);
+    expect(res).toHaveStatus(200);
     const bundle = res.body as Bundle<Parameters>;
 
     for (let i = 0; i < agents.length; i++) {
@@ -207,13 +219,22 @@ describe('Agent/$reload-config', () => {
       .get(`/fhir/R4/Agent/${agents[0].id}/$reload-config`)
       .set('Authorization', 'Bearer ' + accessToken);
 
-    expect(res.status).toBe(500);
+    expect(res).toHaveStatus(500);
 
     const outcome = res.body as OperationOutcome;
-    expect(outcome).toMatchObject<OperationOutcome>(serverError(new Error('Invalid response received from agent')));
+    expect(outcome).toMatchObject(serverError(new Error('Invalid response received from agent')));
 
     for (const handle of handles) {
       handle.cleanup();
     }
+  });
+
+  test('Requires update access to each Agent', async () => {
+    await expectAgentOperationRequiresUpdate<AgentReloadConfigRequest, AgentReloadConfigResponse>(
+      app,
+      'reload-config',
+      'agent:reloadconfig:request',
+      { type: 'agent:reloadconfig:response', statusCode: 200 }
+    );
   });
 });

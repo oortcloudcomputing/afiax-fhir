@@ -3,31 +3,33 @@
 import type { Claim, ClaimResponse, Task } from '@medplum/fhirtypes';
 import { KenyaShaBundleIdIdentifierSystem, getKenyaShaClaimsToken } from './sha';
 import { handleKenyaShaCallback } from './sha-callback-handler';
+import type { Mock } from 'vitest';
+import { vi } from 'vitest';
 
-jest.mock('../../fhir/repo', () => ({
-  getGlobalSystemRepo: jest.fn(),
-  getProjectSystemRepo: jest.fn(),
+vi.mock('../../fhir/repo', () => ({
+  getGlobalSystemRepo: vi.fn(),
+  getProjectSystemRepo: vi.fn(),
 }));
 
-jest.mock('./sync-to-erpnext', () => ({
-  syncErpNextShaPayment: jest.fn().mockResolvedValue(undefined),
-  syncErpNextInvoice: jest.fn().mockResolvedValue(undefined),
+vi.mock('./sync-to-erpnext', () => ({
+  syncErpNextShaPayment: vi.fn().mockResolvedValue(undefined),
+  syncErpNextInvoice: vi.fn().mockResolvedValue(undefined),
 }));
 
-jest.mock('./sha', () => ({
-  ...jest.requireActual('./sha'),
-  getKenyaShaClaimsCredentials: jest.fn(() => ({ baseUrl: 'https://sha.example', accessKey: 'ak', secretKey: 'sk' })),
-  checkKenyaShaClaimStatus: jest.fn(),
+vi.mock('./sha', async () => ({
+  ...(await vi.importActual('./sha')),
+  getKenyaShaClaimsCredentials: vi.fn(() => ({ baseUrl: 'https://sha.example', accessKey: 'ak', secretKey: 'sk' })),
+  checkKenyaShaClaimStatus: vi.fn(),
 }));
 
-jest.mock('../../logger', () => ({
-  globalLogger: { info: jest.fn(), warn: jest.fn(), error: jest.fn() },
+vi.mock('../../logger', () => ({
+  globalLogger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
-const { getGlobalSystemRepo, getProjectSystemRepo } = jest.requireMock('../../fhir/repo');
+const { getGlobalSystemRepo, getProjectSystemRepo } = (await import('../../fhir/repo')) as any;
 
-const { checkKenyaShaClaimStatus }: { checkKenyaShaClaimStatus: jest.Mock } = jest.requireMock('./sha');
-const { syncErpNextShaPayment }: { syncErpNextShaPayment: jest.Mock } = jest.requireMock('./sync-to-erpnext');
+const { checkKenyaShaClaimStatus }: { checkKenyaShaClaimStatus: Mock } = (await import('./sha')) as any;
+const { syncErpNextShaPayment }: { syncErpNextShaPayment: Mock } = (await import('./sync-to-erpnext')) as any;
 
 const PROJECT_ID = 'project-sha-1';
 const BUNDLE_ID = 'sha-bundle-uuid-001';
@@ -60,10 +62,10 @@ const baseClaim: Claim & { id: string } = {
 function makeSystemRepo(
   claim: Claim | undefined,
   existingClaimResponse: ClaimResponse | undefined = undefined
-): Record<'readResource' | 'searchOne' | 'search' | 'createResource' | 'updateResource', jest.Mock> {
+): Record<'readResource' | 'searchOne' | 'search' | 'createResource' | 'updateResource', Mock> {
   return {
-    readResource: jest.fn(async () => baseProject),
-    searchOne: jest.fn(async ({ resourceType }: { resourceType: string }) => {
+    readResource: vi.fn(async () => baseProject),
+    searchOne: vi.fn(async ({ resourceType }: { resourceType: string }) => {
       if (resourceType === 'Claim') {
         return claim;
       }
@@ -72,12 +74,12 @@ function makeSystemRepo(
       }
       return undefined;
     }),
-    search: jest.fn(async () => ({
+    search: vi.fn(async () => ({
       resourceType: 'Bundle',
       entry: [],
     })),
-    createResource: jest.fn(async (r: unknown) => ({ ...(r as object), id: 'cr-1' })),
-    updateResource: jest.fn(async (r: unknown) => r),
+    createResource: vi.fn(async (r: unknown) => ({ ...(r as object), id: 'cr-1' })),
+    updateResource: vi.fn(async (r: unknown) => r),
   };
 }
 
@@ -90,7 +92,7 @@ async function signedAuth(): Promise<string> {
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
+  vi.clearAllMocks();
 });
 
 describe('handleKenyaShaCallback', () => {
@@ -189,7 +191,7 @@ describe('handleKenyaShaCallback', () => {
 
   test('returns error when project does not exist', async () => {
     const globalRepo = {
-      readResource: jest.fn(async () => {
+      readResource: vi.fn(async () => {
         throw new Error('Not found');
       }),
     };
@@ -236,7 +238,7 @@ describe('handleKenyaShaCallback', () => {
 
   test('rejects a JWT when no secretKey is configured', async () => {
     const projectWithoutSecret = { ...baseProject, secret: [{ name: 'kenyaShaClaimsAccessKey', valueString: 'ak' }] };
-    const systemRepo = { ...makeSystemRepo(baseClaim), readResource: jest.fn(async () => projectWithoutSecret) };
+    const systemRepo = { ...makeSystemRepo(baseClaim), readResource: vi.fn(async () => projectWithoutSecret) };
     getGlobalSystemRepo.mockReturnValue(systemRepo);
 
     const result = await handleKenyaShaCallback(
@@ -299,7 +301,7 @@ describe('handleKenyaShaCallback', () => {
 
     const systemRepo = {
       ...makeSystemRepo(baseClaim),
-      search: jest.fn(async ({ resourceType }: { resourceType: string }) => {
+      search: vi.fn(async ({ resourceType }: { resourceType: string }) => {
         if (resourceType === 'Task') {
           return { resourceType: 'Bundle', entry: [{ resource: openTask }] };
         }

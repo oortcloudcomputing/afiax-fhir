@@ -60,7 +60,7 @@ function extractDhaPatient(resp: PatientLookupResponse): DhaPatientMessage | und
     return r.message;
   }
   if ('found' in r || 'client_registry_id' in r) {
-    return r as DhaPatientMessage;
+    return r;
   }
   return undefined;
 }
@@ -264,7 +264,7 @@ export function KenyaPatientWizard(props: KenyaPatientWizardProps = {}): JSX.Ele
 
               <NativeSelect
                 label="ID Type"
-                data={KenyaPatientIdentificationTypes as unknown as string[]}
+                data={KenyaPatientIdentificationTypes}
                 value={idType}
                 onChange={(e) => {
                   setIdType(e.currentTarget.value as KenyaPatientIdentificationType);
@@ -466,7 +466,7 @@ export function KenyaPatientWizard(props: KenyaPatientWizardProps = {}): JSX.Ele
               <Group grow>
                 <NativeSelect
                   label="ID Type"
-                  data={KenyaPatientIdentificationTypes as unknown as string[]}
+                  data={KenyaPatientIdentificationTypes}
                   value={idType}
                   disabled
                 />

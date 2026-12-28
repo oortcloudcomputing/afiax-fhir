@@ -4,6 +4,127 @@
   "type": "collection",
   "entry": [
     {
+      "fullUrl": "https://medplum.com/fhir/SearchParameter/Enterprise-identifier",
+      "resource": {
+        "resourceType": "SearchParameter",
+        "id": "Enterprise-identifier",
+        "url": "https://medplum.com/fhir/SearchParameter/Enterprise-identifier",
+        "version": "4.0.1",
+        "name": "identifier",
+        "status": "draft",
+        "publisher": "Medplum",
+        "description": "An identifier for the enterprise",
+        "code": "identifier",
+        "base": ["Enterprise"],
+        "type": "token",
+        "expression": "Enterprise.identifier"
+      }
+    },
+    {
+      "fullUrl": "https://medplum.com/fhir/SearchParameter/Enterprise-name",
+      "resource": {
+        "resourceType": "SearchParameter",
+        "id": "Enterprise-name",
+        "url": "https://medplum.com/fhir/SearchParameter/Enterprise-name",
+        "version": "4.0.1",
+        "name": "name",
+        "status": "draft",
+        "publisher": "Medplum",
+        "description": "The name of the enterprise",
+        "code": "name",
+        "base": ["Enterprise"],
+        "type": "string",
+        "expression": "Enterprise.name"
+      }
+    },
+    {
+      "fullUrl": "https://medplum.com/fhir/SearchParameter/Enterprise-status",
+      "resource": {
+        "resourceType": "SearchParameter",
+        "id": "Enterprise-status",
+        "url": "https://medplum.com/fhir/SearchParameter/Enterprise-status",
+        "version": "4.0.1",
+        "name": "status",
+        "status": "draft",
+        "publisher": "Medplum",
+        "description": "The status of the enterprise",
+        "code": "status",
+        "base": ["Enterprise"],
+        "type": "token",
+        "expression": "Enterprise.status"
+      }
+    },
+    {
+      "fullUrl": "https://medplum.com/fhir/SearchParameter/Enterprise-organization",
+      "resource": {
+        "resourceType": "SearchParameter",
+        "id": "Enterprise-organization",
+        "url": "https://medplum.com/fhir/SearchParameter/Enterprise-organization",
+        "version": "4.0.1",
+        "name": "organization",
+        "status": "draft",
+        "publisher": "Medplum",
+        "description": "The organization represented by the enterprise",
+        "code": "organization",
+        "base": ["Enterprise"],
+        "type": "reference",
+        "expression": "Enterprise.organization",
+        "target": ["Organization"]
+      }
+    },
+    {
+      "fullUrl": "https://medplum.com/fhir/SearchParameter/Enterprise-code",
+      "resource": {
+        "resourceType": "SearchParameter",
+        "id": "Enterprise-code",
+        "url": "https://medplum.com/fhir/SearchParameter/Enterprise-code",
+        "version": "4.0.1",
+        "name": "code",
+        "status": "draft",
+        "publisher": "Medplum",
+        "description": "A code that classifies the enterprise",
+        "code": "code",
+        "base": ["Enterprise"],
+        "type": "token",
+        "expression": "Enterprise.code"
+      }
+    },
+    {
+      "fullUrl": "https://medplum.com/fhir/SearchParameter/Enterprise-project",
+      "resource": {
+        "resourceType": "SearchParameter",
+        "id": "Enterprise-project",
+        "url": "https://medplum.com/fhir/SearchParameter/Enterprise-project",
+        "version": "4.0.1",
+        "name": "project",
+        "status": "draft",
+        "publisher": "Medplum",
+        "description": "A project belonging to the enterprise",
+        "code": "project",
+        "base": ["Enterprise"],
+        "type": "reference",
+        "expression": "Enterprise.project.project",
+        "target": ["Project"]
+      }
+    },
+    {
+      "fullUrl": "https://medplum.com/fhir/SearchParameter/Enterprise-project-code",
+      "resource": {
+        "resourceType": "SearchParameter",
+        "id": "Enterprise-project-code",
+        "url": "https://medplum.com/fhir/SearchParameter/Enterprise-project-code",
+        "version": "4.0.1",
+        "name": "project-code",
+        "status": "draft",
+        "publisher": "Medplum",
+        "description": "The deployment environment of a project in the enterprise",
+        "code": "project-code",
+        "base": ["Enterprise"],
+        "type": "token",
+        "expression": "Enterprise.project.code"
+      }
+    },
+    {
       "fullUrl": "https://medplum.com/fhir/SearchParameter/Project-identifier",
       "resource": {
         "resourceType": "SearchParameter",
@@ -53,6 +174,41 @@
         "type": "reference",
         "expression": "Project.owner",
         "target": ["User"]
+      }
+    },
+    {
+      "fullUrl": "https://medplum.com/fhir/SearchParameter/Project-features",
+      "resource": {
+        "resourceType": "SearchParameter",
+        "id": "Project-features",
+        "url": "https://medplum.com/fhir/SearchParameter/Project-features",
+        "version": "4.0.1",
+        "name": "features",
+        "status": "draft",
+        "publisher": "Medplum",
+        "description": "The features of the project",
+        "code": "features",
+        "base": ["Project"],
+        "type": "token",
+        "expression": "Project.features"
+      }
+    },
+    {
+      "fullUrl": "https://medplum.com/fhir/SearchParameter/Project-link",
+      "resource": {
+        "resourceType": "SearchParameter",
+        "id": "Project-link",
+        "url": "https://medplum.com/fhir/SearchParameter/Project-link",
+        "version": "4.0.1",
+        "name": "link",
+        "status": "draft",
+        "publisher": "Medplum",
+        "description": "The linked projects of the project",
+        "code": "link",
+        "base": ["Project"],
+        "type": "reference",
+        "expression": "Project.link.project",
+        "target": ["Project"]
       }
     },
     {
@@ -230,6 +386,23 @@
       }
     },
     {
+      "fullUrl": "https://medplum.com/fhir/SearchParameter/ProjectMembership-admin",
+      "resource": {
+        "resourceType": "SearchParameter",
+        "id": "ProjectMembership-admin",
+        "url": "https://medplum.com/fhir/SearchParameter/ProjectMembership-admin",
+        "version": "4.0.1",
+        "name": "admin",
+        "status": "draft",
+        "publisher": "Medplum",
+        "description": "The admin status of the project membership",
+        "code": "admin",
+        "base": ["ProjectMembership"],
+        "type": "token",
+        "expression": "ProjectMembership.admin"
+      }
+    },
+    {
       "fullUrl": "https://medplum.com/fhir/SearchParameter/ClientApplication-name",
       "resource": {
         "resourceType": "SearchParameter",
@@ -244,6 +417,23 @@
         "base": ["ClientApplication"],
         "type": "string",
         "expression": "ClientApplication.name"
+      }
+    },
+    {
+      "fullUrl": "https://medplum.com/fhir/SearchParameter/ClientApplication-identity-provider-issuer",
+      "resource": {
+        "resourceType": "SearchParameter",
+        "id": "ClientApplication-identity-provider-issuer",
+        "url": "https://medplum.com/fhir/SearchParameter/ClientApplication-identity-provider-issuer",
+        "version": "4.0.1",
+        "name": "identity-provider-issuer",
+        "status": "draft",
+        "publisher": "Medplum",
+        "description": "The issuer of the client application's identity provider",
+        "code": "identity-provider-issuer",
+        "base": ["ClientApplication"],
+        "type": "string",
+        "expression": "ClientApplication.identityProvider.issuer"
       }
     },
     {
@@ -348,6 +538,41 @@
         "type": "reference",
         "expression": "Login.user",
         "target": ["Bot", "ClientApplication", "User"]
+      }
+    },
+    {
+      "fullUrl": "https://medplum.com/fhir/SearchParameter/Login-project",
+      "resource": {
+        "resourceType": "SearchParameter",
+        "id": "Login-project",
+        "url": "https://medplum.com/fhir/SearchParameter/Login-project",
+        "version": "4.0.1",
+        "name": "project",
+        "status": "draft",
+        "publisher": "Medplum",
+        "description": "The project of the login",
+        "code": "project",
+        "base": ["Login"],
+        "type": "reference",
+        "expression": "Login.project",
+        "target": ["Project"]
+      }
+    },
+    {
+      "fullUrl": "https://medplum.com/fhir/SearchParameter/Login-pre-authorized-code-hash",
+      "resource": {
+        "resourceType": "SearchParameter",
+        "id": "Login-pre-authorized-code-hash",
+        "url": "https://medplum.com/fhir/SearchParameter/Login-pre-authorized-code-hash",
+        "version": "4.0.1",
+        "name": "pre-authorized-code-hash",
+        "status": "draft",
+        "publisher": "Medplum",
+        "description": "The pre-authorized code hash of the login",
+        "code": "pre-authorized-code-hash",
+        "base": ["Login"],
+        "type": "token",
+        "expression": "Login.preAuthorizedCodeHash"
       }
     },
     {
@@ -1353,6 +1578,24 @@
       }
     },
     {
+      "fullUrl": "https://medplum.com/fhir/SearchParameter/AsyncJob-requester",
+      "resource": {
+        "resourceType": "SearchParameter",
+        "id": "AsyncJob-requester",
+        "url": "https://medplum.com/fhir/SearchParameter/AsyncJob-requester",
+        "version": "4.0.1",
+        "name": "requester",
+        "status": "draft",
+        "publisher": "Medplum",
+        "description": "Search for AsyncJob by requester",
+        "code": "requester",
+        "base": ["AsyncJob"],
+        "type": "reference",
+        "expression": "AsyncJob.requester",
+        "target": ["Bot", "ClientApplication", "Patient", "Practitioner", "RelatedPerson"]
+      }
+    },
+    {
       "fullUrl": "https://medplum.com/fhir/SearchParameter/Practitioner-qualification-code",
       "resource": {
         "resourceType": "SearchParameter",
@@ -1367,6 +1610,23 @@
         "base": ["Practitioner"],
         "type": "token",
         "expression": "Practitioner.qualification.code"
+      }
+    },
+    {
+      "fullUrl": "https://medplum.com/fhir/SearchParameter/Practitioner-davinci-pdex-where-valid",
+      "resource": {
+        "resourceType": "SearchParameter",
+        "id": "Practitioner-davinci-pdex-where-valid",
+        "url": "https://medplum.com/fhir/SearchParameter/Practitioner-davinci-pdex-where-valid",
+        "version": "4.0.1",
+        "name": "davinci-pdex-where-valid",
+        "status": "draft",
+        "publisher": "Medplum",
+        "description": "The jurisdiction(s) where the qualifiction is valid",
+        "code": "qualification-davinci-pdex-where-valid",
+        "base": ["Practitioner"],
+        "type": "token",
+        "expression": "Practitioner.qualification.extension.where(url='http://hl7.org/fhir/us/davinci-pdex-plan-net/StructureDefinition/practitioner-qualification').extension.where(url='whereValid').value.coding.code"
       }
     },
     {
@@ -1716,6 +1976,677 @@
         "base": ["ProjectMembership"],
         "type": "token",
         "expression": "ProjectMembership.active"
+      }
+    },
+    {
+      "fullUrl": "https://medplum.com/fhir/SearchParameter/Package-name",
+      "resource": {
+        "resourceType": "SearchParameter",
+        "id": "Package-name",
+        "url": "https://medplum.com/fhir/SearchParameter/Package-name",
+        "version": "4.0.1",
+        "name": "name",
+        "status": "draft",
+        "publisher": "Medplum",
+        "description": "The name of the package",
+        "code": "name",
+        "base": ["Package"],
+        "type": "string",
+        "expression": "Package.name"
+      }
+    },
+    {
+      "fullUrl": "https://medplum.com/fhir/SearchParameter/Package-status",
+      "resource": {
+        "resourceType": "SearchParameter",
+        "id": "Package-status",
+        "url": "https://medplum.com/fhir/SearchParameter/Package-status",
+        "version": "4.0.1",
+        "name": "status",
+        "status": "draft",
+        "publisher": "Medplum",
+        "description": "The status of the package",
+        "code": "status",
+        "base": ["Package"],
+        "type": "token",
+        "expression": "Package.status"
+      }
+    },
+    {
+      "fullUrl": "https://medplum.com/fhir/SearchParameter/Package-category",
+      "resource": {
+        "resourceType": "SearchParameter",
+        "id": "Package-category",
+        "url": "https://medplum.com/fhir/SearchParameter/Package-category",
+        "version": "4.0.1",
+        "name": "category",
+        "status": "draft",
+        "publisher": "Medplum",
+        "description": "The category of the package",
+        "code": "category",
+        "base": ["Package"],
+        "type": "token",
+        "expression": "Package.category"
+      }
+    },
+    {
+      "fullUrl": "https://medplum.com/fhir/SearchParameter/PackageRelease-package",
+      "resource": {
+        "resourceType": "SearchParameter",
+        "id": "PackageRelease-package",
+        "url": "https://medplum.com/fhir/SearchParameter/PackageRelease-package",
+        "version": "4.0.1",
+        "name": "package",
+        "status": "draft",
+        "publisher": "Medplum",
+        "description": "The Package of the package release",
+        "code": "package",
+        "base": ["PackageRelease"],
+        "type": "reference",
+        "expression": "PackageRelease.package",
+        "target": ["Package"]
+      }
+    },
+    {
+      "fullUrl": "https://medplum.com/fhir/SearchParameter/PackageRelease-version",
+      "resource": {
+        "resourceType": "SearchParameter",
+        "id": "PackageRelease-version",
+        "url": "https://medplum.com/fhir/SearchParameter/PackageRelease-version",
+        "version": "4.0.1",
+        "name": "version",
+        "status": "draft",
+        "publisher": "Medplum",
+        "description": "The version of the package release",
+        "code": "version",
+        "base": ["PackageRelease"],
+        "type": "token",
+        "expression": "PackageRelease.version"
+      }
+    },
+    {
+      "fullUrl": "https://medplum.com/fhir/SearchParameter/PackageInstallation-package",
+      "resource": {
+        "resourceType": "SearchParameter",
+        "id": "PackageInstallation-package",
+        "url": "https://medplum.com/fhir/SearchParameter/PackageInstallation-package",
+        "version": "4.0.1",
+        "name": "package",
+        "status": "draft",
+        "publisher": "Medplum",
+        "description": "The Package of the package installation",
+        "code": "package",
+        "base": ["PackageInstallation"],
+        "type": "reference",
+        "expression": "PackageInstallation.package",
+        "target": ["Package"]
+      }
+    },
+    {
+      "fullUrl": "https://medplum.com/fhir/SearchParameter/PackageInstallation-status",
+      "resource": {
+        "resourceType": "SearchParameter",
+        "id": "PackageInstallation-status",
+        "url": "https://medplum.com/fhir/SearchParameter/PackageInstallation-status",
+        "version": "4.0.1",
+        "name": "status",
+        "status": "draft",
+        "publisher": "Medplum",
+        "description": "The status of the package installation",
+        "code": "status",
+        "base": ["PackageInstallation"],
+        "type": "token",
+        "expression": "PackageInstallation.status"
+      }
+    },
+    {
+      "fullUrl": "https://medplum.com/fhir/SearchParameter/PackageInstallation-version",
+      "resource": {
+        "resourceType": "SearchParameter",
+        "id": "PackageInstallation-version",
+        "url": "https://medplum.com/fhir/SearchParameter/PackageInstallation-version",
+        "version": "4.0.1",
+        "name": "version",
+        "status": "draft",
+        "publisher": "Medplum",
+        "description": "The version of the package installation",
+        "code": "version",
+        "base": ["PackageInstallation"],
+        "type": "token",
+        "expression": "PackageInstallation.version"
+      }
+    },
+    {
+      "fullUrl": "https://medplum.com/fhir/SearchParameter/SmartHealthLink-status",
+      "resource": {
+        "resourceType": "SearchParameter",
+        "id": "SmartHealthLink-status",
+        "url": "https://medplum.com/fhir/SearchParameter/SmartHealthLink-status",
+        "version": "4.0.1",
+        "name": "status",
+        "status": "draft",
+        "publisher": "Medplum",
+        "description": "The status of the SMART Health Link",
+        "code": "status",
+        "base": ["SmartHealthLink"],
+        "type": "token",
+        "expression": "SmartHealthLink.status"
+      }
+    },
+    {
+      "fullUrl": "https://medplum.com/fhir/SearchParameter/SmartHealthLink-mode",
+      "resource": {
+        "resourceType": "SearchParameter",
+        "id": "SmartHealthLink-mode",
+        "url": "https://medplum.com/fhir/SearchParameter/SmartHealthLink-mode",
+        "version": "4.0.1",
+        "name": "mode",
+        "status": "draft",
+        "publisher": "Medplum",
+        "description": "The delivery mode of the SMART Health Link",
+        "code": "mode",
+        "base": ["SmartHealthLink"],
+        "type": "token",
+        "expression": "SmartHealthLink.mode"
+      }
+    },
+    {
+      "fullUrl": "https://medplum.com/fhir/SearchParameter/SmartHealthLink-subject",
+      "resource": {
+        "resourceType": "SearchParameter",
+        "id": "SmartHealthLink-subject",
+        "url": "https://medplum.com/fhir/SearchParameter/SmartHealthLink-subject",
+        "version": "4.0.1",
+        "name": "subject",
+        "status": "draft",
+        "publisher": "Medplum",
+        "description": "The subject whose records are shared by the SMART Health Link",
+        "code": "subject",
+        "base": ["SmartHealthLink"],
+        "type": "reference",
+        "expression": "SmartHealthLink.subject",
+        "target": ["Group", "Patient"]
+      }
+    },
+    {
+      "fullUrl": "https://medplum.com/fhir/SearchParameter/HealthcareService-offered-in",
+      "resource": {
+        "resourceType": "SearchParameter",
+        "id": "HealthcareService-offered-in",
+        "url": "https://medplum.com/fhir/SearchParameter/HealthcareService-offered-in",
+        "version": "4.0.1",
+        "name": "offered-in",
+        "status": "draft",
+        "publisher": "Medplum",
+        "description": "The service within which this service is offered",
+        "code": "offered-in",
+        "base": ["HealthcareService"],
+        "type": "reference",
+        "expression": "HealthcareService.offeredIn"
+      }
+    },
+    {
+      "fullUrl" : "https://medplum.com/fhir/SearchParameter/Provenance-activity",
+      "resource" : {
+        "resourceType" : "SearchParameter",
+        "id" : "Provenance-activity",
+        "url" : "https://medplum.com/fhir/SearchParameter/Provenance-activity",
+        "version" : "4.0.1",
+        "name" : "activity",
+        "status" : "draft",
+        "publisher": "Medplum",
+        "description" : "Activity that occurred",
+        "code" : "activity",
+        "base" : ["Provenance"],
+        "type" : "token",
+        "expression" : "Provenance.activity"
+      }
+    },
+    {
+      "fullUrl": "https://medplum.com/fhir/SearchParameter/DicomStudy-study-instance-uid",
+      "resource": {
+        "resourceType": "SearchParameter",
+        "id": "DicomStudy-study-instance-uid",
+        "url": "https://medplum.com/fhir/SearchParameter/DicomStudy-study-instance-uid",
+        "version": "4.0.1",
+        "name": "study-instance-uid",
+        "status": "draft",
+        "publisher": "Medplum",
+        "description": "The study instance UID of the DICOM study",
+        "code": "study-instance-uid",
+        "base": ["DicomStudy"],
+        "type": "string",
+        "expression": "DicomStudy.studyInstanceUid"
+      }
+    },
+    {
+      "fullUrl": "https://medplum.com/fhir/SearchParameter/DicomStudy-study-id",
+      "resource": {
+        "resourceType": "SearchParameter",
+        "id": "DicomStudy-study-id",
+        "url": "https://medplum.com/fhir/SearchParameter/DicomStudy-study-id",
+        "version": "4.0.1",
+        "name": "study-id",
+        "status": "draft",
+        "publisher": "Medplum",
+        "description": "The study ID of the DICOM study",
+        "code": "study-id",
+        "base": ["DicomStudy"],
+        "type": "string",
+        "expression": "DicomStudy.studyId"
+      }
+    },
+    {
+      "fullUrl": "https://medplum.com/fhir/SearchParameter/DicomStudy-study-date",
+      "resource": {
+        "resourceType": "SearchParameter",
+        "id": "DicomStudy-study-date",
+        "url": "https://medplum.com/fhir/SearchParameter/DicomStudy-study-date",
+        "version": "4.0.1",
+        "name": "study-date",
+        "status": "draft",
+        "publisher": "Medplum",
+        "description": "The study date of the DICOM study",
+        "code": "study-date",
+        "base": ["DicomStudy"],
+        "type": "date",
+        "expression": "DicomStudy.studyDate"
+      }
+    },
+    {
+      "fullUrl": "https://medplum.com/fhir/SearchParameter/DicomStudy-study-time",
+      "resource": {
+        "resourceType": "SearchParameter",
+        "id": "DicomStudy-study-time",
+        "url": "https://medplum.com/fhir/SearchParameter/DicomStudy-study-time",
+        "version": "4.0.1",
+        "name": "study-time",
+        "status": "draft",
+        "publisher": "Medplum",
+        "description": "The study time of the DICOM study",
+        "code": "study-time",
+        "base": ["DicomStudy"],
+        "type": "string",
+        "expression": "DicomStudy.studyTime"
+      }
+    },
+    {
+      "fullUrl": "https://medplum.com/fhir/SearchParameter/DicomStudy-accession-number",
+      "resource": {
+        "resourceType": "SearchParameter",
+        "id": "DicomStudy-accession-number",
+        "url": "https://medplum.com/fhir/SearchParameter/DicomStudy-accession-number",
+        "version": "4.0.1",
+        "name": "accession-number",
+        "status": "draft",
+        "publisher": "Medplum",
+        "description": "The accession number of the DICOM study",
+        "code": "accession-number",
+        "base": ["DicomStudy"],
+        "type": "string",
+        "expression": "DicomStudy.accessionNumber"
+      }
+    },
+    {
+      "fullUrl": "https://medplum.com/fhir/SearchParameter/DicomStudy-modalities",
+      "resource": {
+        "resourceType": "SearchParameter",
+        "id": "DicomStudy-modalities",
+        "url": "https://medplum.com/fhir/SearchParameter/DicomStudy-modalities",
+        "version": "4.0.1",
+        "name": "modalities",
+        "status": "draft",
+        "publisher": "Medplum",
+        "description": "The modalities of the DICOM study",
+        "code": "modalities",
+        "base": ["DicomStudy"],
+        "type": "token",
+        "expression": "DicomStudy.modalitiesInStudy"
+      }
+    },
+    {
+      "fullUrl": "https://medplum.com/fhir/SearchParameter/DicomStudy-referring-physicians-name",
+      "resource": {
+        "resourceType": "SearchParameter",
+        "id": "DicomStudy-referring-physicians-name",
+        "url": "https://medplum.com/fhir/SearchParameter/DicomStudy-referring-physicians-name",
+        "version": "4.0.1",
+        "name": "referring-physicians-name",
+        "status": "draft",
+        "publisher": "Medplum",
+        "description": "The referring physician's name of the DICOM study",
+        "code": "referring-physicians-name",
+        "base": ["DicomStudy"],
+        "type": "string",
+        "expression": "DicomStudy.referringPhysiciansName"
+      }
+    },
+    {
+      "fullUrl": "https://medplum.com/fhir/SearchParameter/DicomStudy-patient-name",
+      "resource": {
+        "resourceType": "SearchParameter",
+        "id": "DicomStudy-patient-name",
+        "url": "https://medplum.com/fhir/SearchParameter/DicomStudy-patient-name",
+        "version": "4.0.1",
+        "name": "patient-name",
+        "status": "draft",
+        "publisher": "Medplum",
+        "description": "The patient's name of the DICOM study",
+        "code": "patient-name",
+        "base": ["DicomStudy"],
+        "type": "string",
+        "expression": "DicomStudy.patientName"
+      }
+    },
+    {
+      "fullUrl": "https://medplum.com/fhir/SearchParameter/DicomStudy-patient-id",
+      "resource": {
+        "resourceType": "SearchParameter",
+        "id": "DicomStudy-patient-id",
+        "url": "https://medplum.com/fhir/SearchParameter/DicomStudy-patient-id",
+        "version": "4.0.1",
+        "name": "patient-id",
+        "status": "draft",
+        "publisher": "Medplum",
+        "description": "The patient's ID of the DICOM study",
+        "code": "patient-id",
+        "base": ["DicomStudy"],
+        "type": "string",
+        "expression": "DicomStudy.patientId"
+      }
+    },
+    {
+      "fullUrl": "https://medplum.com/fhir/SearchParameter/DicomSeries-study",
+      "resource": {
+        "resourceType": "SearchParameter",
+        "id": "DicomSeries-study",
+        "url": "https://medplum.com/fhir/SearchParameter/DicomSeries-study",
+        "version": "4.0.1",
+        "name": "study",
+        "status": "draft",
+        "publisher": "Medplum",
+        "description": "The study that this DICOM series belongs to",
+        "code": "study",
+        "base": ["DicomSeries"],
+        "type": "reference",
+        "expression": "DicomSeries.study",
+        "target": ["DicomStudy"]
+      }
+    },
+    {
+      "fullUrl": "https://medplum.com/fhir/SearchParameter/DicomSeries-series-instance-uid",
+      "resource": {
+        "resourceType": "SearchParameter",
+        "id": "DicomSeries-series-instance-uid",
+        "url": "https://medplum.com/fhir/SearchParameter/DicomSeries-series-instance-uid",
+        "version": "4.0.1",
+        "name": "series-instance-uid",
+        "status": "draft",
+        "publisher": "Medplum",
+        "description": "The series instance UID of the DICOM series",
+        "code": "series-instance-uid",
+        "base": ["DicomSeries"],
+        "type": "string",
+        "expression": "DicomSeries.seriesInstanceUid"
+      }
+    },
+    {
+      "fullUrl": "https://medplum.com/fhir/SearchParameter/DicomSeries-series-number",
+      "resource": {
+        "resourceType": "SearchParameter",
+        "id": "DicomSeries-series-number",
+        "url": "https://medplum.com/fhir/SearchParameter/DicomSeries-series-number",
+        "version": "4.0.1",
+        "name": "series-number",
+        "status": "draft",
+        "publisher": "Medplum",
+        "description": "The series number of the DICOM series",
+        "code": "series-number",
+        "base": ["DicomSeries"],
+        "type": "string",
+        "expression": "DicomSeries.seriesNumber"
+      }
+    },
+    {
+      "fullUrl": "https://medplum.com/fhir/SearchParameter/DicomSeries-performed-procedure-step-start-date",
+      "resource": {
+        "resourceType": "SearchParameter",
+        "id": "DicomSeries-performed-procedure-step-start-date",
+        "url": "https://medplum.com/fhir/SearchParameter/DicomSeries-performed-procedure-step-start-date",
+        "version": "4.0.1",
+        "name": "performed-procedure-step-start-date",
+        "status": "draft",
+        "publisher": "Medplum",
+        "description": "The performed procedure step start date of the DICOM series",
+        "code": "performed-procedure-step-start-date",
+        "base": ["DicomSeries"],
+        "type": "string",
+        "expression": "DicomSeries.performedProcedureStepStartDate"
+      }
+    },
+    {
+      "fullUrl": "https://medplum.com/fhir/SearchParameter/DicomSeries-performed-procedure-step-start-time",
+      "resource": {
+        "resourceType": "SearchParameter",
+        "id": "DicomSeries-performed-procedure-step-start-time",
+        "url": "https://medplum.com/fhir/SearchParameter/DicomSeries-performed-procedure-step-start-time",
+        "version": "4.0.1",
+        "name": "performed-procedure-step-start-time",
+        "status": "draft",
+        "publisher": "Medplum",
+        "description": "The performed procedure step start time of the DICOM series",
+        "code": "performed-procedure-step-start-time",
+        "base": ["DicomSeries"],
+        "type": "string",
+        "expression": "DicomSeries.performedProcedureStepStartTime"
+      }
+    },
+    {
+      "fullUrl": "https://medplum.com/fhir/SearchParameter/DicomSeries-scheduled-procedure-step-id",
+      "resource": {
+        "resourceType": "SearchParameter",
+        "id": "DicomSeries-scheduled-procedure-step-id",
+        "url": "https://medplum.com/fhir/SearchParameter/DicomSeries-scheduled-procedure-step-id",
+        "version": "4.0.1",
+        "name": "scheduled-procedure-step-id",
+        "status": "draft",
+        "publisher": "Medplum",
+        "description": "The scheduled procedure step ID of the DICOM series",
+        "code": "scheduled-procedure-step-id",
+        "base": ["DicomSeries"],
+        "type": "string",
+        "expression": "DicomSeries.scheduledProcedureStepId"
+      }
+    },
+    {
+      "fullUrl": "https://medplum.com/fhir/SearchParameter/DicomSeries-requested-procedure-id",
+      "resource": {
+        "resourceType": "SearchParameter",
+        "id": "DicomSeries-requested-procedure-id",
+        "url": "https://medplum.com/fhir/SearchParameter/DicomSeries-requested-procedure-id",
+        "version": "4.0.1",
+        "name": "requested-procedure-id",
+        "status": "draft",
+        "publisher": "Medplum",
+        "description": "The requested procedure ID of the DICOM series",
+        "code": "requested-procedure-id",
+        "base": ["DicomSeries"],
+        "type": "string",
+        "expression": "DicomSeries.requestedProcedureId"
+      }
+    },
+    {
+      "fullUrl": "https://medplum.com/fhir/SearchParameter/DicomInstance-study",
+      "resource": {
+        "resourceType": "SearchParameter",
+        "id": "DicomInstance-study",
+        "url": "https://medplum.com/fhir/SearchParameter/DicomInstance-study",
+        "version": "4.0.1",
+        "name": "study",
+        "status": "draft",
+        "publisher": "Medplum",
+        "description": "The study that this DICOM instance belongs to",
+        "code": "study",
+        "base": ["DicomInstance"],
+        "type": "reference",
+        "expression": "DicomInstance.study",
+        "target": ["DicomStudy"]
+      }
+    },
+    {
+      "fullUrl": "https://medplum.com/fhir/SearchParameter/DicomInstance-series",
+      "resource": {
+        "resourceType": "SearchParameter",
+        "id": "DicomInstance-series",
+        "url": "https://medplum.com/fhir/SearchParameter/DicomInstance-series",
+        "version": "4.0.1",
+        "name": "series",
+        "status": "draft",
+        "publisher": "Medplum",
+        "description": "The series that this DICOM instance belongs to",
+        "code": "series",
+        "base": ["DicomInstance"],
+        "type": "reference",
+        "expression": "DicomInstance.series",
+        "target": ["DicomSeries"]
+      }
+    },
+    {
+      "fullUrl": "https://medplum.com/fhir/SearchParameter/DicomInstance-sop-class-uid",
+      "resource": {
+        "resourceType": "SearchParameter",
+        "id": "DicomInstance-sop-class-uid",
+        "url": "https://medplum.com/fhir/SearchParameter/DicomInstance-sop-class-uid",
+        "version": "4.0.1",
+        "name": "sop-class-uid",
+        "status": "draft",
+        "publisher": "Medplum",
+        "description": "The SOP Class UID of the DICOM instance",
+        "code": "sop-class-uid",
+        "base": ["DicomInstance"],
+        "type": "string",
+        "expression": "DicomInstance.sopClassUid"
+      }
+    },
+    {
+      "fullUrl": "https://medplum.com/fhir/SearchParameter/DicomInstance-sop-instance-uid",
+      "resource": {
+        "resourceType": "SearchParameter",
+        "id": "DicomInstance-sop-instance-uid",
+        "url": "https://medplum.com/fhir/SearchParameter/DicomInstance-sop-instance-uid",
+        "version": "4.0.1",
+        "name": "sop-instance-uid",
+        "status": "draft",
+        "publisher": "Medplum",
+        "description": "The SOP Instance UID of the DICOM instance",
+        "code": "sop-instance-uid",
+        "base": ["DicomInstance"],
+        "type": "string",
+        "expression": "DicomInstance.sopInstanceUid"
+      }
+    },
+    {
+      "fullUrl": "https://medplum.com/fhir/SearchParameter/DicomInstance-instance-number",
+      "resource": {
+        "resourceType": "SearchParameter",
+        "id": "DicomInstance-instance-number",
+        "url": "https://medplum.com/fhir/SearchParameter/DicomInstance-instance-number",
+        "version": "4.0.1",
+        "name": "instance-number",
+        "status": "draft",
+        "publisher": "Medplum",
+        "description": "The instance number of the DICOM instance",
+        "code": "instance-number",
+        "base": ["DicomInstance"],
+        "type": "string",
+        "expression": "DicomInstance.instanceNumber"
+      }
+    },
+    {
+      "fullUrl": "https://medplum.com/fhir/SearchParameter/PractitionerRole-davinci-pdex-network",
+      "resource": {
+        "resourceType": "SearchParameter",
+        "id": "PractitionerRole-davinci-pdex-network",
+        "url": "https://medplum.com/fhir/SearchParameter/PractitionerRole-davinci-pdex-network",
+        "version": "4.0.1",
+        "name": "davinci-pdex-network",
+        "status": "draft",
+        "publisher": "Medplum",
+        "description": "Select roles where the practitioner is a member of the specified health insurance provider network",
+        "code": "network",
+        "base": ["PractitionerRole"],
+        "type": "reference",
+        "target": ["Organization"],
+        "expression": "PractitionerRole.extension.where(url='http://hl7.org/fhir/us/davinci-pdex-plan-net/StructureDefinition/network-reference').value"
+      }
+    },
+    {
+      "fullUrl": "https://medplum.com/fhir/SearchParameter/Cron-identifier",
+      "resource": {
+        "resourceType": "SearchParameter",
+        "id": "Cron-identifier",
+        "url": "https://medplum.com/fhir/SearchParameter/Cron-identifier",
+        "version": "4.0.1",
+        "name": "identifier",
+        "status": "draft",
+        "publisher": "Medplum",
+        "description": "The identifier of the cron job",
+        "code": "identifier",
+        "base": ["Cron"],
+        "type": "token",
+        "expression": "Cron.identifier"
+      }
+    },
+    {
+      "fullUrl": "https://medplum.com/fhir/SearchParameter/Cron-on-behalf-of",
+      "resource": {
+        "resourceType": "SearchParameter",
+        "id": "Cron-on-behalf-of",
+        "url": "https://medplum.com/fhir/SearchParameter/Cron-on-behalf-of",
+        "version": "4.0.1",
+        "name": "on-behalf-of",
+        "status": "draft",
+        "publisher": "Medplum",
+        "description": "The project membership on whose behalf the cron job runs",
+        "code": "on-behalf-of",
+        "base": ["Cron"],
+        "type": "reference",
+        "expression": "Cron.onBehalfOf"
+      }
+    },
+    {
+      "fullUrl": "https://medplum.com/fhir/SearchParameter/Cron-target",
+      "resource": {
+        "resourceType": "SearchParameter",
+        "id": "Cron-target",
+        "url": "https://medplum.com/fhir/SearchParameter/Cron-target",
+        "version": "4.0.1",
+        "name": "target",
+        "status": "draft",
+        "publisher": "Medplum",
+        "description": "The Bot invoked by the cron job",
+        "code": "target",
+        "base": ["Cron"],
+        "type": "reference",
+        "expression": "Cron.targetReference"
+      }
+    },
+    {
+      "fullUrl": "https://medplum.com/fhir/SearchParameter/CoverageEligibilityRequest-coverage",
+      "resource": {
+        "resourceType": "SearchParameter",
+        "id": "CoverageEligibilityRequest-coverage",
+        "url": "https://medplum.com/fhir/SearchParameter/CoverageEligibilityRequest-coverage",
+        "version": "4.0.1",
+        "name": "coverage",
+        "status": "draft",
+        "publisher": "Medplum",
+        "description": "The insurance coverage being checked for eligibility",
+        "code": "coverage",
+        "base": ["CoverageEligibilityRequest"],
+        "type": "reference",
+        "target": ["Coverage"],
+        "expression": "CoverageEligibilityRequest.insurance.coverage"
       }
     }
   ]

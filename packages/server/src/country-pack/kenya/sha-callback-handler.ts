@@ -60,7 +60,7 @@ function extractClaimResponse(body: ShaCallbackPayload): ClaimResponse | undefin
 
   // Nested claimResponse field
   if (isRecord(body.claimResponse) && body.claimResponse.resourceType === 'ClaimResponse') {
-    return body.claimResponse as unknown as ClaimResponse;
+    return body.claimResponse;
   }
 
   return undefined;

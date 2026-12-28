@@ -17,7 +17,7 @@ const medplum = new MedplumClient({
 await medplum.createResource(
   {
     resourceType: 'Patient',
-    name: [{ given: ['Homer'], family: 'Simpson' }],
+    name: [{ given: ['Baraka'], family: 'Otieno' }],
   },
   {
     headers: {
@@ -47,6 +47,6 @@ curl 'https://api.medplum.com/fhir/R4/Patient' \
   -H 'content-type: application/fhir+json' \
   -H 'x-medplum: extended' \
   -H 'x-medplum-on-behalf-of: ProjectMembership/00000000-001a-4722-afa1-0581d2c52a87' \
-  --data-raw '{"resourceType":"Patient","name":[{"given":["Homer"],"family":"Simpson"}]}'
+  --data-raw '{"resourceType":"Patient","name":[{"given":["Baraka"],"family":"Otieno"}]}'
 // end-block curlExample
 */

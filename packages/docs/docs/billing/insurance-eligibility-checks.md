@@ -4,7 +4,7 @@ sidebar_position: 3
 
 # Eligibility and Benefit Checks
 
-Eligibility and benefit checks are part of the Afiax Enterprise reimbursement workflow.
+Eligibility and benefit checks are part of the Afiax Clinical Suite reimbursement workflow.
 
 Afiax FHIR manages the canonical request and response state. Country packs execute the payer-specific or
 authority-specific integrations. Afiax Billing consumes the resulting reimbursement context for invoicing and

@@ -2,9 +2,9 @@
 sidebar_position: 2
 ---
 
-# Enterprise Platform
+# The whole platform
 
-This page describes the broader platform shape around Afiax FHIR.
+This page is for people who work on Afiax itself. It shows what sits around Afiax FHIR, and which part owns what. To build an app, start with [Build on My Afiax](/docs/my-afiax).
 
 It is intentionally wider than this repo, but it should still be read from an implementation point of view:
 
@@ -15,7 +15,7 @@ It is intentionally wider than this repo, but it should still be read from an im
 
 ## Core interpretation
 
-Afiax Enterprise is not a single application.
+Afiax Clinical Suite is not a single application.
 
 It is a layered platform built around:
 
@@ -96,7 +96,7 @@ They include:
 
 ### 6. Developer and partner platform
 
-These are the extension and integration surfaces around Afiax Enterprise.
+These are the extension and integration surfaces around Afiax Clinical Suite.
 
 They include:
 
@@ -222,7 +222,7 @@ Country packs should own:
 
 For current implementation work, the important points are:
 
-- Kenya is the first active pack, but the platform is not Kenya-shaped
+- Kenya is the first country pack. Other countries can be added in the same way.
 - Afiax FHIR remains the clinical core
 - external services can exist around it without being merged into this repo
 - the broader platform should grow by adding layers around the core, not by stuffing every concern into Afiax FHIR

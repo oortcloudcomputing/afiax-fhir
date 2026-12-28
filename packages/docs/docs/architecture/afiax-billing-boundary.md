@@ -7,7 +7,7 @@ sidebar_position: 4
 This page defines how Afiax FHIR integrates with Afiax Billing.
 
 Use it when you need to decide whether a billing, pharmacy, CRM, HR, training, or receivables feature belongs in this
-repo or in the ERP layer around Afiax Enterprise.
+repo or in the ERP layer around Afiax Clinical Suite.
 
 For the broader split between country reimbursement, Afiax Pay, and Afiax Billing, use the financial architecture
 page.
@@ -16,7 +16,7 @@ page.
 
 Afiax FHIR remains the clinical and reimbursement source of truth.
 
-Afiax Billing is the enterprise billing and operations surface under Afiax Enterprise.
+Afiax Billing is the enterprise billing and operations surface under Afiax Clinical Suite.
 
 It remains the system of record for:
 

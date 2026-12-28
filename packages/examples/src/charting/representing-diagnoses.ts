@@ -7,7 +7,7 @@ const sampleCondition: Condition =
   {
     resourceType: 'Condition',
     subject: {
-      reference: 'Patient/homer-simpson',
+      reference: 'Patient/baraka-otieno',
     },
     code: {
       coding: [

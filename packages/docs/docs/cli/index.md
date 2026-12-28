@@ -61,7 +61,7 @@ By default, the `medplum` command uses the Afiax hosted API at "https://fhir.afi
   - FHIR server authorize url
 
 ```bash
-medplum get --base-url https://api.example.com 'Patient/homer-simpson'
+medplum get --base-url https://api.example.com 'Patient/baraka-otieno'
 ```
 
 ### Auth
@@ -110,7 +110,7 @@ medplum get <url>
 Example: Search for patients:
 
 ```bash
-medplum get 'Patient?name=homer'
+medplum get 'Patient?name=baraka'
 ```
 
 Example: Read patient by ID:
@@ -135,13 +135,13 @@ medplum post <url> <body>
 Example: Create a patient:
 
 ```bash
-medplum post Patient '{"resourceType":"Patient","name":[{"family":"Simpson"}]}'
+medplum post Patient '{"resourceType":"Patient","name":[{"family":"Otieno"}]}'
 ```
 
 Example: Invoke a FHIR operation:
 
 ```bash
-medplum post 'Patient/$validate' '{"resourceType":"Patient","name":[{"family":"Simpson"}]}'
+medplum post 'Patient/$validate' '{"resourceType":"Patient","name":[{"family":"Otieno"}]}'
 ```
 
 #### `put`
@@ -155,7 +155,7 @@ medplum put <url> <body>
 Example: Update a patient:
 
 ```bash
-medplum put Patient/$id '{"resourceType":"Patient","name":[{"family":"Simpson"}]}'
+medplum put Patient/$id '{"resourceType":"Patient","name":[{"family":"Otieno"}]}'
 ```
 
 #### `patch`

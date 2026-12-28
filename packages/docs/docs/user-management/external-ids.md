@@ -22,8 +22,8 @@ Prepare JSON payload:
 ```json
 {
   "resourceType": "Patient",
-  "firstName": "Homer",
-  "lastName": "Simpson",
+  "firstName": "Baraka",
+  "lastName": "Otieno",
   "externalId": "MY_EXTERNAL_ID"
 }
 ```
@@ -40,7 +40,7 @@ Then POST to the `/invite` endpoint:
 curl 'https://${baseUrl}/admin/projects/${projectId}/invite' \
   -H 'Authorization: Bearer ${accessToken}' \
   -H 'Content-Type: application/json' \
-  --data-raw '{"resourceType":"Patient","firstName":"Homer","lastName":"Simpson","externalId":"110925489055200000000"}'
+  --data-raw '{"resourceType":"Patient","firstName":"Baraka","lastName":"Otieno","externalId":"110925489055200000000"}'
 ```
 
 ## Login example

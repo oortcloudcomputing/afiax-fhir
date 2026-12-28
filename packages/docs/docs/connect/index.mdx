@@ -1,0 +1,44 @@
+---
+sidebar_position: 1
+sidebar_label: Choose how to connect
+description: Keep the EHR that a facility already uses, and share its data with Afiax.
+---
+
+# Connect another EHR to Afiax
+
+Most facilities already have a system, and staff who know it. They don't have to give it up. Connect it to Afiax, and patients get My Afiax, or the app that you build, while clinicians keep working where they are.
+
+## Find your system
+
+| The facility uses | How to connect | Guide |
+| --- | --- | --- |
+| **KenyaEMR**, now released as **TaifaCare** | Its FHIR API | [Connect KenyaEMR](./kenyaemr.mdx) |
+| **UgandaEMR**, **Bahmni** or another system built on **OpenMRS** | The same FHIR API, if the FHIR2 module is installed | [Connect KenyaEMR](./kenyaemr.mdx), with your own identifier names |
+| A commercial system **with a FHIR API** | FHIR | [Any other EHR](./other-ehrs.md#it-has-a-fhir-api) |
+| A hospital or laboratory system **that sends HL7 v2** | HL7 v2, through the Afiax Facility Agent | [Any other EHR](./other-ehrs.md#it-sends-hl7-v2-messages) |
+| A system **with only a database or reports** | Scheduled exports | [Any other EHR](./other-ehrs.md#it-can-only-export-files) |
+| **Paper or spreadsheets** | Move to Afiax | [Migration](/docs/migration) |
+
+Not sure what the facility runs? Ask for the name and version on the sign-in page, and who supports it.
+
+## Three ways to use the connection
+
+- **Share.** The facility keeps its EHR as the main record. New data flows to Afiax every few minutes, for the patient app and reports. Start here.
+- **Share both ways.** Afiax also sends bookings or home readings back. Do this only when the first way has run well for a month, because each system can then overwrite the other.
+- **Move.** Run both for a while, and then switch to Afiax Clinical Suite. See [Migration](/docs/migration).
+
+## What the national exchange does, and what it doesn't
+
+Kenya's Digital Health Agency runs the national health information exchange. A connection to Afiax doesn't replace it.
+
+- An EHR that must report to SHA or the Shared Health Record needs its own connection. Developers start at [AfyaConnect](https://afyaconnect.dha.go.ke/get-started), the agency's developer portal.
+- Facilities on Afiax Clinical Suite get national connections as part of the service. See [Integrations](/docs/integration).
+- Don't switch off anything that a facility uses for SHA claims or MOH reports until its replacement works.
+
+## Before you connect anything
+
+1. **Get permission in writing.** The facility decides what leaves its system. Agree on which records, how often and who can see them, and sign a data processing agreement.
+2. **Take only what your app needs.** Demographics and vital signs are enough for many apps. HIV, mental health and sexual health records need extra care, and often separate consent.
+3. **Keep the data in Kenya.** Afiax stores it here. Don't pass it through a server or tool elsewhere.
+4. **Decide how to match patients.** Read [Match patients safely](./match-patients.md) before you write any code. Mixing up two patients is the most dangerous mistake that you can make.
+5. **Test with made-up patients** on both sides first.

@@ -44,8 +44,8 @@ await medplum.search('Patient', 'birthdate=1940-03-29');
         id: '2',
         name: [
           {
-            given: ['Homer'],
-            family: 'Simpson',
+            given: ['Baraka'],
+            family: 'Otieno',
           },
         ],
         birthDate: '1940-03-29',
@@ -99,13 +99,13 @@ await medplum.searchResources('Task', 'status=completed,cancelled');
 
 /*
 // start-block searchAndCurl
-curl https://api.medplum.com/fhir/R4/Patient?name=Simpson&birthdate=1940-03-29
+curl https://api.medplum.com/fhir/R4/Patient?name=Otieno&birthdate=1940-03-29
 // end-block searchAndCurl
 */
 // start-block searchAnd
-await medplum.searchResources('Patient', { name: 'Simpson', birthdate: '1940-03-29' });
+await medplum.searchResources('Patient', { name: 'Otieno', birthdate: '1940-03-29' });
 // OR
-await medplum.searchResources('Patient', 'name=Simpson&birthdate=1940-03-29');
+await medplum.searchResources('Patient', 'name=Otieno&birthdate=1940-03-29');
 
 // returns
 // [
@@ -114,8 +114,8 @@ await medplum.searchResources('Patient', 'name=Simpson&birthdate=1940-03-29');
 //     id: '2',
 //     name: [
 //       {
-//         given: ['Homer'],
-//         family: 'Simpson',
+//         given: ['Baraka'],
+//         family: 'Otieno',
 //       },
 //     ],
 //     birthDate: '1940-03-29',

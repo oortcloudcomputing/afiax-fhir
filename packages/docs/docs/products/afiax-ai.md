@@ -4,6 +4,12 @@ sidebar_position: 3
 
 # Afiax AI
 
+:::note Coming later
+
+You can't use Afiax AI yet. This page explains what we're building and the rules that it follows.
+
+:::
+
 Afiax AI brings clinical intelligence into the Clinical Suite workflow. It is a separately governed product, because AI that assists diagnosis is regulated as a higher-risk medical device (Software as a Medical Device, Class C/D). It has its own registration, clinical evidence and post-market surveillance. It is licensed as an add-on to Afiax Clinical Suite and launches in a later wave, after that registration.
 
 ## The governing rule: a clinician always decides

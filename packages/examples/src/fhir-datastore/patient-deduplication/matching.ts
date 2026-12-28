@@ -9,14 +9,14 @@ const dedupeAssessment: RiskAssessment =
   // start-block dupedPatientAssessment
   {
     resourceType: 'RiskAssessment',
-    id: 'homer-simpson-match-risk-assessment',
+    id: 'baraka-otieno-match-risk-assessment',
     status: 'final',
     subject: {
-      reference: 'Patient/homer-simpson',
+      reference: 'Patient/baraka-otieno',
     },
     basis: [
       {
-        reference: 'Patient/homer-j-simpson',
+        reference: 'Patient/baraka-j-otieno',
       },
     ],
     code: {
@@ -50,21 +50,21 @@ const doNotMatchList: List =
   // start-block doNotMatch
   {
     resourceType: 'List',
-    id: 'homer-simpson-do-not-match-list',
+    id: 'baraka-otieno-do-not-match-list',
     status: 'current',
     mode: 'snapshot',
     subject: {
-      reference: 'Patient/homer-simpson',
+      reference: 'Patient/baraka-otieno',
     },
     entry: [
       {
         item: {
-          reference: 'Patient/marge-simpson',
+          reference: 'Patient/achieng-otieno',
         },
       },
       {
         item: {
-          reference: 'Patient/lisa-simpson',
+          reference: 'Patient/neema-otieno',
         },
       },
     ],

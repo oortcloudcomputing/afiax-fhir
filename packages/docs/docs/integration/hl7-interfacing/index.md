@@ -16,7 +16,7 @@ Afiax makes consuming and publishing these feeds straightforward, in a cloud-nat
 
 ```
 MSH|^~\&|ADT1|MCM|LABADT|MCM|198808181126|SECURITY|ADT|MSG00001|P|2.1
-PID|||PATID1234^5^M11||JONES^WILLIAM^A^III||19610615|M-||C|1200 N ELM STREET^^GREENSBORO^NC^27401-1020|GL|(919)379-1212|(919)271-3434||S||PATID12345001^2^M10|123456789|987654^NC
+PID|||PATID1234^5^M11||JONES^WILLIAM^A^III||19610615|M-||C|KENYATTA AVENUE^^NAKURU^^20100|KE|0700000001|||S||PATID12345001^2^M10|123456789|987654^NC
 NK1|1|JONES^BARBARA^K|SPO|||||20011105
 PV1|1|I|2000^2012^01||||004777^LEBAUER^SIDNEY^J.|||SUR||-||1|A0-
 ```
@@ -44,7 +44,7 @@ There are infinitely many use cases for consuming and publishing HL7 messages fr
 | Diagnostic orders      | ORM              | Place a lab test order                                           |
 | Schedule display       | SIU              | Publish [scheduling](/docs/scheduling) events so another organization can consume your schedule |
 
-An estimated 95% of healthcare institutions in the US support HL7 V2, but the implementations vary widely.  Afiax provides guidance and documentation on how to do the basic consume and create workflows.
+Implementations of HL7 v2 vary widely between vendors, so ask for sample messages before you start.  Afiax provides guidance and documentation on how to do the basic consume and create workflows.
 
 ## Connecting to Legacy Systems
 
@@ -57,10 +57,6 @@ The Afiax [agent](/docs/agent) can be installed on the local area network with a
 ### File Based HL7 Integrations
 
 Some organizations will enable HL7 messages dropped as files onto an SFTP server.  The Afiax bot framework supports an [SFTP client](/docs/bots/file-uploads#sftp-uploads), using which you can connect to and acquire files from a site.  Then, using the SDK you can parse the HL7 message files using the SDK.  Bots can be run on [cron](/docs/bots/bot-cron-job) to mimic the effect of an event-driven workflow.
-
-### HL7 Aggregators
-
-There are several commercially available HL7 feed aggregators such as [HealthJump](https://www.healthjump.com/product-overview), [PointClickCare](https://pointclickcare.com/products/member-activity-visibility/) and many more, which can be connected, on-demand to an Afiax bot.  These integrations will require contracting with a third party to enable connectivity.
 
 ## Getting Started
 
@@ -76,7 +72,7 @@ After all the primitives are in place, test your implementation and ensure that 
 
 - [Bot setup for HL7](/docs/bots/hl7-into-fhir) a guide for a hello world bot to parse HL7
 - [Agent](/docs/agent) enables connectivity at the edge for HL7 feeds and more
-- [Enterprise Master Patient Index](https://www.medplum.com/blog/empi-implementation) implementations often use ADT as part of the [deduplication architecture](/docs/fhir-datastore/patient-deduplication)
+- [Match patients safely](/docs/connect/match-patients), before you create patients from messages
 - [HL7 V2](https://www.hl7.org/implement/standards/product_brief.cfm?product_id=185) - briefs and documentation
 - [Afiax Agent Demo](https://youtu.be/MmE3Dn939B4) on Youtube - 15 min
 - [HL7 Demo Bot](https://github.com/oortcloudcomputing/afiax-fhir/blob/main/examples/medplum-demo-bots/src/hl7-bot.ts)

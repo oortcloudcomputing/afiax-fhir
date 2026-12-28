@@ -1,106 +1,57 @@
 ---
 slug: /
 sidebar_position: 1
+sidebar_label: Welcome
 ---
 
 import { Section } from '@site/src/components/landing/Section.tsx';
 import { Feature, FeatureGrid } from '@site/src/components/landing/FeatureGrid.tsx';
+import { Certification, Foundation } from '@site/src/components/Certification';
 
-# Welcome to Afiax FHIR
+# Welcome to Afiax for developers
+
+Building a medical app is hard, and most of the hard work has nothing to do with your idea. You need patient records, sign-in, permissions, an audit trail, national codes, SHA, payments and servers that never lose anything.
+
+Afiax is a <Foundation /> that comes with all of it. You build on top.
 
 <Section>
   <FeatureGrid columns={3}>
-    <Feature title="Products" linkText="Read more" linkRef="/docs/products">
-      Afiax Clinical Suite, Afiax AI and Afiax Workspace: what each does and how they fit together.
+    <Feature title="Build on My Afiax" linkText="Start here" linkRef="/docs/my-afiax">
+      Take a working patient app, add your idea, and put your name on it. This is the fastest way to start.
     </Feature>
-    <Feature title="Platform architecture" linkText="Read more" linkRef="/docs/architecture">
-      Understand the broader Afiax platform model, delivery layers, and governance model.
+    <Feature title="Connect an EHR" linkText="Choose how" linkRef="/docs/connect">
+      Bring in patients from KenyaEMR, or from the system that a facility already uses.
     </Feature>
-    <Feature title="Enterprise platform" linkText="Read more" linkRef="/docs/architecture/enterprise-platform">
-      Review the clinical core, interoperability layer, digital services, and deployment models.
-    </Feature>
-    <Feature title="Canonical FHIR model" linkText="Read more" linkRef="/docs/architecture/canonical-model">
-      See how Afiax keeps the shared model country-neutral while country packs bind local requirements.
-    </Feature>
-    <Feature title="Country packs" linkText="Read more" linkRef="/docs/country-packs">
-      Learn how national integrations are packaged without turning the core into a country-specific fork.
-    </Feature>
-    <Feature title="Integration boundaries" linkText="Read more" linkRef="/docs/architecture/integration-boundaries">
-      See what belongs in Afiax FHIR, what belongs in country packs, and what belongs in adjacent services.
-    </Feature>
-    <Feature title="Afiax Cloud" linkText="Read more" linkRef="/docs/afiax-cloud">
-      The managed platform Oortcloud runs for you in Kenya: plans, onboarding, partner access and support.
+    <Feature title="Use the API" linkText="Quickstart" linkRef="/docs/quickstart">
+      Building something else? Get a key, and save your first patient in ten minutes.
     </Feature>
   </FeatureGrid>
 </Section>
 
-## What is Afiax FHIR?
+## What's in the box
 
-Afiax FHIR is the **FHIR-native clinical core** of Afiax Clinical Suite. Oortcloud Computing Limited (trading as
-Afiax Connected Healthcare) runs it, with the rest of the Afiax products, as a managed service on
-[Afiax Cloud](/docs/afiax-cloud), hosted in Kenya. Facilities subscribe; partners build on the APIs.
+| You need | Afiax gives you | Learn more |
+| --- | --- | --- |
+| A place to keep health records | A FHIR R4 record of visits, diagnoses, results, medicines and vaccines | [Store data](/docs/fhir-datastore) |
+| A patient app | My Afiax, which you can copy and change | [Build on My Afiax](/docs/my-afiax) |
+| Accounts and permissions | Sign-in for patients and staff, and rules on who sees what | [Sign-in](/docs/auth), [Access](/docs/access) |
+| Proof of who did what | An audit record for every read and write | [Security](/security) |
+| SHA, ICD-11 and national systems | The Kenya pack | [Kenya pack](/docs/country-packs/kenya) |
+| Payments | M-Pesa, recorded against the visit | [Payments](/docs/my-afiax/take-payments) |
+| Your own rules and reminders | Bots and subscriptions, which run when a record changes | [Bots](/docs/bots) |
+| Servers, backups and updates | Afiax Cloud, run for you in Kenya | [Afiax Cloud](/docs/afiax-cloud) |
 
-Afiax Enterprise combines:
+<p>
+  <Certification />
+</p>
 
-- **Clinical core**: canonical FHIR resources, access control, subscriptions, Bots, operations, and shared domain services
-- **Digital service layers**: provider workflows, patient engagement, telehealth, analytics, remote care, and partner APIs
-- **Country packs**: national terminology, registries, payer rails, claims, and exchange connectors
-- **Tenant overlays**: customer-specific configuration, workflow toggles, and deployment choices
-- **Delivery**: a managed service on Afiax Cloud, operated by Oortcloud in Kenyan data centres
+## From idea to first facility
 
-## Platform scope
+1. **Try it.** [Run My Afiax](/docs/my-afiax/run-it) on your computer. It works with no internet and no account.
+2. **Build it.** Add your page, your measure or your language. Use made-up patients in a [free project](/docs/tutorials/register).
+3. **Show it.** Take it to one facility that has the problem you're solving.
+4. **Launch it.** We review your app, set up production access and run the servers. See [Test it and go live](/docs/my-afiax/go-live).
 
-- Cloud-based electronic health record and clinical operations foundation
-- Interoperability and national exchange services built on HL7/FHIR
-- Telemedicine, remote-care, and patient engagement services
-- Financial and administrative enablement around the clinical core
-- Analytics and AI-driven decision support
-- Developer and partner platform capabilities via APIs, Bots, and country-pack contracts
-- Delivered as a managed service by Oortcloud, with per-facility plans (Starter, Professional, Enterprise)
+## Get help
 
-## How the docs are organized
-
-1. Start with the [architecture overview](/docs/architecture) for the broad Afiax platform model.
-2. Use the [enterprise platform](/docs/architecture/enterprise-platform) and [canonical FHIR model](/docs/architecture/canonical-model) docs to define the shared core.
-3. Open [country packs](/docs/country-packs) when you are ready to localize the platform for a market.
-4. Use the active pack docs under [country packs](/docs/country-packs) when you need country-specific implementation details.
-5. Use [Bots](/docs/bots), [FHIR operations](/docs/api/fhir/operations), and the [FHIR datastore](/docs/fhir-datastore) to deliver auditable workflows.
-
-## Core principles
-
-- Country-neutral core, country-specific overlays
-- FHIR-native source of truth in canonical resources
-- No direct national API calls from UI applications
-- Identifiable clinical data hosted in-country (Kenya) on Afiax Cloud
-- Audit, provenance, and reconciliation before production go-live
-
-## Country-pack note
-
-The general docs stay pan-African in scope. Country-specific implementation details live under the relevant
-country-pack docs, with Kenya documented as the current first active pack.
-
-## Platform foundation
-
-Afiax FHIR is built on Medplum open-source software and extended with Afiax-specific branding, country-pack support,
-and enterprise integration boundaries. See [Platform foundation](/docs/architecture/platform-foundation).
-
-## Building blocks
-
-- [FHIR basics](/docs/fhir-basics)
-- [FHIR datastore](/docs/fhir-datastore)
-- [Authentication and access control](/docs/auth)
-- [Bots](/docs/bots)
-- [Afiax Cloud](/docs/afiax-cloud)
-- [Integrations](/docs/integration)
-
-## Learn more
-
-Learn more about the broader company and market-facing platform at [www.afiax.africa](https://www.afiax.africa).
-
-## Reference material
-
-- [Architecture](/docs/architecture)
-- [Country packs](/docs/country-packs)
-- [API reference](/docs/api)
-- [FHIR resources](/docs/api/fhir)
-- [Contributing](/docs/contributing)
+Email [support@afiax.africa](mailto:support@afiax.africa). Tell us what you're building and where you're stuck. We're in Nairobi, and we reply on weekdays from 8:00 to 18:00 East Africa Time.

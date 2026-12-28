@@ -2,9 +2,10 @@
 sidebar_position: 3
 ---
 
-# Environments and Partner Access
+# Environments and access
 
-This page is for developers at partner organisations and facilities who connect their own software to Afiax: a laboratory system, a mobile app, a reporting tool or an insurer. Oortcloud issues and controls every credential. There is no self-service sign-up.
+This page is for developers who connect software to Afiax, such as a laboratory system, a mobile app, a reporting tool,
+or an insurer's system. You build in a free project with synthetic data, and then request production access.
 
 ## The two environments
 
@@ -15,28 +16,27 @@ This page is for developers at partner organisations and facilities who connect 
 | **Admin app** | `https://app.uat.afiax.africa` | `https://app.afiax.africa` |
 | **Data** | Synthetic only. Never load real patient data. | Real patient data |
 | **National systems** | SHA, HIE and KHIS test systems | SHA, HIE and KHIS production systems |
-| **Access** | Granted for integration development | Granted only after your integration passes testing in UAT |
+| **Access** | Self-service: [create a free project](/docs/tutorials/register) | On request, after your integration passes testing in UAT |
 
-## How to get access
+## Build in a free project
 
-1. **Request a UAT client.** Email [support@afiax.africa](mailto:support@afiax.africa) with:
-   - your organisation
-   - what you are building
-   - the resources you need to read or write (for example, "read Patient and Observation, write DiagnosticReport")
-   - the contact person.
-2. **Receive your credentials.** Oortcloud creates a *client application* in a UAT project and sends you its **client ID**, and its **client secret** through a secure channel. Its [access policy](/docs/access/access-policies) allows only what you asked for.
-3. **Get a token and call the API.** Use the OAuth2 client-credentials flow:
+1. [Create a free project](/docs/tutorials/register). You get a client ID and client secret right away.
+2. Follow the [quickstart](/docs/quickstart) to get a token and call the API.
+3. Build and test your integration with synthetic data.
 
-   ```bash
-   curl -s -X POST https://fhir.uat.afiax.africa/oauth2/token \
-     -d grant_type=client_credentials \
-     -d client_id=$CLIENT_ID \
-     -d client_secret=$CLIENT_SECRET
-   ```
+If you need something that a free project doesn't include, such as Bots, national test systems, or a narrower
+[access policy](/docs/access/access-policies), email [support@afiax.africa](mailto:support@afiax.africa). Include your
+project ID and what you're building.
 
-   Then send the returned `access_token` as `Authorization: Bearer <token>` on each request. See [Client credentials](/docs/auth/client-credentials).
-4. **Test.** Build and test against UAT with synthetic data. The [TypeScript SDK](/docs/sdk/core), [Bots](/docs/bots) and [CLI](/docs/cli) all work against UAT.
-5. **Go to production.** When your integration works in UAT, ask for production access. Oortcloud reviews the integration, the data it touches and its access policy, then issues production credentials scoped to the facilities that have agreed to use it.
+## Move to production
+
+1. Email [support@afiax.africa](mailto:support@afiax.africa) with the following:
+   - Your organization and a contact person
+   - What your integration does
+   - The resources that it reads and writes, such as "read Patient and Observation, write DiagnosticReport"
+   - The facilities that agreed to use it
+2. Oortcloud reviews the integration, the data that it uses, and its access policy.
+3. Oortcloud issues production credentials that are limited to those facilities.
 
 ## Rules for partners
 

@@ -10,17 +10,17 @@ const medplum = new MedplumClient();
 
 // start-block syntaxTs
 await medplum.searchResources('Patient', {
-  _filter: 'name eq "simpson"',
+  _filter: 'name eq "otieno"',
 });
 // end-block syntaxTs
 
 /*
 // start-block syntaxCli
-medplum get 'Patient?_filter=name eq "simpson"'
+medplum get 'Patient?_filter=name eq "otieno"'
 // end-block syntaxCli
 
 // start-block syntaxCurl
-curl 'https://api.medplum.com/fhir/R4/Patient?filter=name eq "simpson"' \
+curl 'https://api.medplum.com/fhir/R4/Patient?filter=name eq "otieno"' \
 	-H 'authorization: Bearer $ACCESS_TOKEN' \
   -H 'content-type: application/fhir+json' \
 // end-block syntaxCurl

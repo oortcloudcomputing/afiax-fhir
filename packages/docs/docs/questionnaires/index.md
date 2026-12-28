@@ -17,7 +17,7 @@ flowchart BT
 
    Q[<table><thead><tr><th>Questionnaire</th></tr></thead><tbody><tr><td>ICA Assessment</td></tr></tbody></table>]
    subgraph p1 [<i>Patient 1</i>]
-  QR1[<table><thead><tr><th>QuestionnaireResponse</th></tr></thead><tbody><tr><td>Homer Simpsons' Response</td></tr></tbody></table>]
+  QR1[<table><thead><tr><th>QuestionnaireResponse</th></tr></thead><tbody><tr><td>Baraka Otieno' Response</td></tr></tbody></table>]
   Obs11[<table><thead><tr><th>Observation</th></tr></thead><tbody><tr><td>Heart Rate: 150 bpm</td></tr></tbody></table>] -->|basedOn| QR1
   Obs12[<table><thead><tr><th>Observation</th></tr></thead><tbody><tr><td>BMI: 300</td></tr></tbody></table>] -->|basedOn| QR1
   RA11[<table><thead><tr><th>RiskAssessment</th></tr></thead><tbody><tr><td>Future Fall Risk: 80%</td></tr></tbody></table>] -->|basedOn| QR1

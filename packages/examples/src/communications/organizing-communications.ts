@@ -94,7 +94,7 @@ const communicationThread: Partial<Communication>[] = [
     // There is no `partOf` of `payload` field on this communication
     // ...
     topic: {
-      text: 'Homer Simpson April 10th lab tests',
+      text: 'Baraka Otieno April 10th lab tests',
     },
   },
 
@@ -105,11 +105,11 @@ const communicationThread: Partial<Communication>[] = [
     payload: [
       {
         id: 'example-message-1-payload',
-        contentString: 'The specimen for you patient, Homer Simpson, has been received.',
+        contentString: 'The specimen for you patient, Baraka Otieno, has been received.',
       },
     ],
     topic: {
-      text: 'Homer Simpson April 10th lab tests',
+      text: 'Baraka Otieno April 10th lab tests',
     },
     // ...
     partOf: [
@@ -134,7 +134,7 @@ const communicationThread: Partial<Communication>[] = [
       },
     ],
     topic: {
-      text: 'Homer Simpson April 10th lab tests',
+      text: 'Baraka Otieno April 10th lab tests',
     },
     // ...
     partOf: [
@@ -168,7 +168,7 @@ const communicationThread: Partial<Communication>[] = [
       },
     ],
     topic: {
-      text: 'Homer Simpson April 10th lab tests',
+      text: 'Baraka Otieno April 10th lab tests',
     },
     // ...
     partOf: [

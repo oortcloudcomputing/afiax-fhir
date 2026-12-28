@@ -13,7 +13,7 @@ const instructions: MedicationRequest =
     status: 'active',
     intent: 'order',
     subject: {
-      reference: 'Patient/homer-simpson',
+      reference: 'Patient/baraka-otieno',
     },
     authoredOn: '2023-09-04',
     medicationCodeableConcept: {
@@ -63,7 +63,7 @@ const dosageInstruction: MedicationRequest =
     status: 'active',
     intent: 'order',
     subject: {
-      reference: 'Patient/homer-simpson',
+      reference: 'Patient/baraka-otieno',
     },
     medicationCodeableConcept: {
       coding: [

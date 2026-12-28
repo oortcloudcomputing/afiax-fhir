@@ -2,19 +2,17 @@
 sidebar_position: 1
 ---
 
-# Billing
+# Billing and payments
 
-Afiax Billing is the enterprise billing capability inside Afiax Enterprise.
+A clinic only stays open if it gets paid. Afiax records what was done, works out who pays, and keeps the claim and the payment with the visit.
 
-It runs as part of Afiax Clinical Suite and connects directly to Afiax FHIR, which remains the canonical
-clinical and reimbursement source of truth.
-
-Afiax Enterprise also uses Afiax Pay as the country-neutral payments rail for co-pay, wallet, subsidy, and embedded
-insurance payment flows.
+- **Taking M-Pesa in your own app?** Follow [Take M-Pesa payments](/docs/my-afiax/take-payments).
+- **Working with SHA claims?** Read [Kenya billing and settlement](/docs/country-packs/kenya-billing-and-settlement).
+- **Changing how billing works inside Afiax?** Carry on with this section.
 
 ## Billing workflow
 
-The billing workflow in Afiax Enterprise follows a single pattern:
+The billing workflow in Afiax Clinical Suite follows a single pattern:
 
 1. Afiax FHIR records the care event.
 2. Afiax FHIR stores payer context in resources such as `Coverage`, `ChargeItem`, `Account`, `Claim`, and

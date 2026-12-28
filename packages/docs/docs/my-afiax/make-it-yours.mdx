@@ -1,0 +1,82 @@
+---
+sidebar_position: 4
+description: Give the app your own name, logo and colours, and add Kiswahili.
+---
+
+import CodeBlock from '@theme/CodeBlock';
+import language from '!!raw-loader!@site/static/samples/my-afiax/language.ts';
+
+# Make it yours
+
+Patients trust a name that they know. In this guide, you give the app your own name, logo and colours, and then add Kiswahili.
+
+## Change the name and logo
+
+1. In `index.html`, change the text in `<title>`.
+2. Replace `src/img/afiax-mark.svg` with your own icon. Keep the file name, or change it in `index.html` too.
+3. In `src/components/Logo.tsx`, replace the drawing with your logo.
+4. Search the `src` folder for `My Afiax` and `Afiax facility`, and change the wording that patients read.
+
+:::note
+
+My Afiax and Afiax are Oortcloud's names. Use your own name and logo on the app that you launch.
+
+:::
+
+## Change the colours
+
+In `src/main.tsx`, add your colour to the theme. It needs ten shades, from lightest to darkest. Buttons use the seventh, so white text must be easy to read on it:
+
+```ts
+const theme = createAfiaxTheme({
+  primaryColor: 'clinic',
+  colors: {
+    clinic: ['#eef4ff', '#dbe6fb', '#b3caf5', '#88acf0', '#6592eb', '#447ae8', '#2c5cba', '#264f9f', '#1f4183', '#183367'],
+  },
+  // Keep the fontSizes and components settings that are already here
+});
+```
+
+Many people read their phones outdoors, in bright sun. Check that your text stays readable against your colour.
+
+## Add Kiswahili
+
+![The home page in Kiswahili](/img/my-afiax/home-sw.webp)
+
+1. Create `src/language.ts` with this code:
+
+   <CodeBlock language="ts" title="src/language.ts">{language}</CodeBlock>
+
+2. In `src/pages/HomePage.tsx`, import `t`, and wrap the words that patients see:
+
+   ```tsx
+   import { t } from '../language';
+
+   // In the cards on the home page
+   {t(item.title)}
+   {t(item.description)}
+   ```
+
+3. In `src/components/Header.tsx`, add a way to switch, above **Sign out**:
+
+   ```tsx
+   import { getLanguage, setLanguage } from '../language';
+
+   <Menu.Item onClick={() => setLanguage(getLanguage() === 'sw' ? 'en' : 'sw')}>
+     {getLanguage() === 'sw' ? 'English' : 'Kiswahili'}
+   </Menu.Item>;
+   ```
+
+4. Do the same on each page that you want to translate. Words that you haven't translated stay in English, so you can go one page at a time.
+
+You can add Dholuo, Gĩkũyũ, Somali, Amharic or any other language in the same way.
+
+:::caution
+
+Ask a health worker who speaks the language to check your words before patients see them. A small mistake in a medicine instruction can hurt someone.
+
+:::
+
+## What's next
+
+[Add a health measure](./add-a-measure.md).

@@ -19,10 +19,10 @@ Chained search is only available when using the FHIR Rest API as described here.
 
 [Search parameters](/docs/search/basic-search) with the `reference` type can be chained together to search on the elements of the referenced resource.
 
-In the below example we search for all [`Observation`](/docs/api/fhir/resources/observation) resources that are linked to a [`Patient`](/docs/api/fhir/resources/patient) with the name of 'homer' using the syntax `patient.name=homer`. The way to read this is "search for all [`Observation`](/docs/api/fhir/resources/observation) resources that reference a [`Patient`](/docs/api/fhir/resources/patient) (using the `patient` search parameter) and has a name of 'homer'.
+In the below example we search for all [`Observation`](/docs/api/fhir/resources/observation) resources that are linked to a [`Patient`](/docs/api/fhir/resources/patient) with the name of 'baraka' using the syntax `patient.name=baraka`. The way to read this is "search for all [`Observation`](/docs/api/fhir/resources/observation) resources that reference a [`Patient`](/docs/api/fhir/resources/patient) (using the `patient` search parameter) and has a name of 'baraka'.
 
 <details>
-  <summary>Example: Search for any [`Observations`](/docs/api/fhir/resources/observation) about a [`Patient`](/docs/api/fhir/resources/patient) with the name 'homer'</summary>
+  <summary>Example: Search for any [`Observations`](/docs/api/fhir/resources/observation) about a [`Patient`](/docs/api/fhir/resources/patient) with the name 'baraka'</summary>
   <Tabs groupId="language">
     <TabItem value="ts" label="Typescript">
       <MedplumCodeBlock language="ts" selectBlocks="simpleChainedSearchTs">
@@ -44,14 +44,14 @@ In the below example we search for all [`Observation`](/docs/api/fhir/resources/
 
 The target resource for every link in the chain must be unambiguous. If a search parameter can reference multiple resource types, you must specify the resource type in your search.
 
-Just like the example above, the below example searches for all [`Observation`](/docs/api/fhir/resources/observation) resources linked to a [`Patient`](/docs/api/fhir/resources/patient) with a name of 'homer', this time using the syntax `subject:Patient.name=homer`. The way to read this is "search for all [`Observation`](/docs/api/fhir/resources/observation) resources whose `subject` parameter is of type [`Patient`](/docs/api/fhir/resources/patient) and has a name 'homer'".
+Just like the example above, the below example searches for all [`Observation`](/docs/api/fhir/resources/observation) resources linked to a [`Patient`](/docs/api/fhir/resources/patient) with a name of 'baraka', this time using the syntax `subject:Patient.name=baraka`. The way to read this is "search for all [`Observation`](/docs/api/fhir/resources/observation) resources whose `subject` parameter is of type [`Patient`](/docs/api/fhir/resources/patient) and has a name 'baraka'".
 
 In the above example, the `patient` parameter can only search for [`Patient`](/docs/api/fhir/resources/patient) resources, so it was not necessary to explicitly state which resource type we were searching for.
 
 The general syntax for a forward chained search is `<reference searchParam>:<referenced resource type>.<referenced resource searchParam>=<value>`.
 
 <details>
-  <summary>Example: Search for any [`Observations`](/docs/api/fhir/resources/observation) about a subject that is a [`Patient`](/docs/api/fhir/resources/patient) with the name 'homer'</summary>
+  <summary>Example: Search for any [`Observations`](/docs/api/fhir/resources/observation) about a subject that is a [`Patient`](/docs/api/fhir/resources/patient) with the name 'baraka'</summary>
   <Tabs groupId="language">
     <TabItem value="ts" label="Typescript">
       <MedplumCodeBlock language="ts" selectBlocks="chainedSearchTs">

@@ -1,41 +1,45 @@
 ---
 sidebar_position: 3
-sidebar_label: Import Sample Data
+sidebar_label: Import sample patients
 ---
 
-# Import Sample Data
+# Import sample patients
 
-When starting development, it can be really useful to have some sample data to work with, and to test your application. This tutorial will walk you through importing sample FHIR data into your Afiax project to aid in building a realistic application.
+An empty project is hard to build on. This page gives you two made-up patients at a made-up clinic in Kisumu:
 
-:::tip The Afiax App
+- **Wanjiku Kamau**, who is managing diabetes. She has blood sugar and blood pressure readings, and a prescription.
+- **Baraka Otieno**, a toddler with a vaccine and a weight.
 
-The Afiax app is an administrative console, where developers can view their Afiax data, audit resource changes, and configure project settings. Most Afiax users do not use the Afiax app for patient or physician workflows, but rather build customized experiences or build on Afiax's example applications.
+## Before you begin
 
-Read more about the Afiax App [here](/docs/app)
+[Create a free project](./register.md), and [get an access token](/docs/quickstart#get-an-access-token). You need `$TOKEN` from that page.
 
-:::
+## Import them
 
-## Download JSON Files
+1. [Download `sample-patients.json`](pathname:///samples/sample-patients.json).
+2. Send it to your project:
 
-Below are resources belonging to two patients. This is FHIR data constructed in accordance with the [USCDI Data Element](/docs/country-packs/kenya-terminology-and-surveillance) standards. That means that the FHIR Resources provided are tagged with the right [CodableConcepts](/docs/fhir-basics#standardizing-data-codeable-concepts) and ontologies to match the interoperability requirements for an EHR in the US.
+   ```bash
+   curl -s -X POST https://fhir.uat.afiax.africa/fhir/R4 \
+     -H "Authorization: Bearer $TOKEN" \
+     -H "Content-Type: application/fhir+json" \
+     -d @sample-patients.json | jq -r '.entry[].response.status'
+   ```
 
-Download one or both of the following files:
+   Each line shows `201` for a new record.
 
-| Data      | Download                                                                                                    |
-| --------- | ----------------------------------------------------------------------------------------------------------- |
-| Patient 1 | [Patient 1 Download](https://drive.google.com/file/d/1bEyKSy55k9ZrrDLBj1NkHyL4ou75_eRX/view?usp=sharing)    |
-| Patient 2 | [Patient 2 Download](https://drive.google.com/file/d/1Zj3EWeWj7-wP52CAZjSqzwCxZMlx6QZM/view?usp=share_link) |
+You can run it again at any time. It updates the same records and doesn't make copies.
 
-## Batch Upload Tool
+## See what you have
 
-Log into Afiax and navigate to the [batch create](https://app.afiax.africa/batch) tool. Upload the files you downloaded in the previous section.
+List Wanjiku's blood sugar readings, oldest first:
 
-:::caution Note
+```bash
+curl -s "https://fhir.uat.afiax.africa/fhir/R4/Observation?subject:Patient.family=Kamau&code=15074-8&_sort=date" \
+  -H "Authorization: Bearer $TOKEN" | jq '.entry[].resource | {date: .effectiveDateTime, value: .valueQuantity.value}'
+```
 
-**Do not upload files twice.** If you aren't sure whether the upload worked, go to the [Patient](https://app.afiax.africa/Patient) page. If you see a patient there - it worked.
+## What's next
 
-:::
-
-![Batch create tool](/img/tutorials/batch-create.png)
-
-The batch upload tool is a lightweight wrapper around the [batch/transaction api](https://www.hl7.org/fhir/http.html#transaction) and here is the documentation on how to [upload a batch using the SDK](/docs/sdk/core.medplumclient.executebatch).
+- Change the file to match your own idea. Each record has an `identifier` that you choose.
+- [Show these readings in an app](/docs/my-afiax/add-a-measure).

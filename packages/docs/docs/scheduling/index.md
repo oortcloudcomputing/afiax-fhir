@@ -21,14 +21,14 @@ For a brief overview of Scheduling at Afiax, see the video below.
 
 flowchart BT
    schedule[<table><thead><tr><th>Schedule</th></tr></thead><tbody><tr><td>Dr. Alice Smith's Schedule</td></tr></tbody></table>]
-   patient[<table><thead><tr><th>Patient</th></tr></thead><tbody><tr><td>Homer Simpson</td></tr></tbody></table>]
+   patient[<table><thead><tr><th>Patient</th></tr></thead><tbody><tr><td>Baraka Otieno</td></tr></tbody></table>]
     subgraph availability [<i>Availability</i>]
    slot1[<table><thead><tr><th>Slot</th></tr></thead><tbody><tr><td>Monday, June 3rd 2024</td></tr><tr><td> 11:00am - 11:30am</td><tr></tbody></table>]
    slot2[<table><thead><tr><th>Slot</th></tr></thead><tbody><tr><td>Monday, June 3rd 2024</td></tr><tr><td> 11:30am - 12:00pm</td><tr></tbody></table>]
    end
 
    subgraph appointments [<i>Appointments</i>]
-   app1[<table><thead><tr><th>Appointment</th></tr></thead><tbody><tr><td>Homer Simpson</td></tr><tr><td>Fall Assessment</td><tr></tbody></table>]
+   app1[<table><thead><tr><th>Appointment</th></tr></thead><tbody><tr><td>Baraka Otieno</td></tr><tr><td>Fall Assessment</td><tr></tbody></table>]
    end
 
    slot1 --> schedule

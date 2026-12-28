@@ -1,44 +1,13 @@
-# Patient Experience and Digital Front Door
+---
+title: Patient apps
+---
 
-Afiax supports white-label patient-facing experiences for registration, records access, scheduling, messaging, remote
-care, and program participation.
+# Patient apps
 
-## Common use cases
+My Afiax already lets patients see their results, medicines and vaccines, message their care team and book visits. Copy it, add what's missing for your patients, and launch it under your own name.
 
-- registration and onboarding
-- patient questionnaires and consent capture
-- appointment booking and visit readiness
-- records and document access
-- secure messaging and follow-up
-- virtual-care and remote-engagement workflows
-- coverage and financial self-service where appropriate
+- **Keep:** sign-in, health records, messages and booking
+- **Add:** your own measures, pages, languages and payments
+- **Never worry about:** where the records live, or who can see them
 
-## Why this matters
-
-Patient-facing experiences are often where adoption succeeds or fails. Afiax uses the same canonical data model and
-workflow engine behind provider operations, so patient apps do not become disconnected side systems.
-
-## Platform capabilities
-
-- [questionnaires](/products/questionnaires) for onboarding and follow-up
-- [scheduling](/products/scheduling) for patient access
-- [communications](/products/communications) for secure interaction
-- [care plans](/products/careplans) for longitudinal engagement
-- [access control](/docs/access/access-policies) for patient and caregiver permissions
-
-## Delivery patterns
-
-Patient-facing applications can support:
-
-- clinics and hospitals
-- telemedicine and hybrid care models
-- public-health and program enrollment workflows
-- multi-facility networks
-- localized country-pack workflows where national exchange or identity requirements apply
-
-## Related docs
-
-- [Custom clinical applications](/solutions/custom-ehr)
-- [Provider portal](/solutions/provider-portal)
-- [Questionnaires](/products/questionnaires)
-- [Scheduling](/products/scheduling)
+[Build on My Afiax](/docs/my-afiax)

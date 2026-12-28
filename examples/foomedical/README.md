@@ -39,13 +39,17 @@ MEDPLUM_PROJECT_ID=<your local Afiax project id>
 
 ### Running it
 
+First build the packages it uses, from the top of the repository: `npm ci`, then `npx turbo run build --filter=foomedical^...`.
+
 From this folder:
 
-```bash
-npm run dev
-```
+| Command               | What it does                                                              |
+| --------------------- | ------------------------------------------------------------------------- |
+| `npm run dev:offline` | Runs with a made-up patient in memory. No server, account or internet     |
+| `npm run dev:demo`    | Signs in to the public demo patient on the test (UAT) server              |
+| `npm run dev`         | Uses the server in `MEDPLUM_BASE_URL`. **Without it, that is production** |
 
-The app runs on `http://localhost:3000/`.
+The app runs on `http://localhost:3000/`. To add to it, see [Build on My Afiax](https://fhirdocs.afiax.africa/docs/my-afiax).
 
 ### Tests
 

@@ -3,22 +3,12 @@ id: contact
 slug: /contact
 ---
 
-# Contact Us
+# Talk to us
 
-## General Inquiries
+| You want to | Contact |
+| --- | --- |
+| Get help with your code or your free project | [support@afiax.africa](mailto:support@afiax.africa) |
+| Talk about an idea, a price or a partnership | [info@afiax.africa](mailto:info@afiax.africa) |
+| Report a security problem | [security@afiax.africa](mailto:security@afiax.africa) |
 
-For platform questions, architecture discussions, or partnership inquiries, email [info@afiax.africa](mailto:info@afiax.africa).
-
-## Website
-
-Visit [www.afiax.africa](https://www.afiax.africa) for the broader Afiax platform story.
-
-## Documentation and Platform Access
-
-For the admin application, use [app.afiax.africa](https://app.afiax.africa).
-
-## Report Vulnerabilities
-
-Found a potential issue? Please help us by reporting it so we can fix it quickly.
-
-Contact us at [info@afiax.africa](mailto:info@afiax.africa) with the subject line `Security`.
+Tell us what you're building, who it's for and where you're stuck. Leave out patient names and passwords. We reply on weekdays from 8:00 to 18:00 East Africa Time.

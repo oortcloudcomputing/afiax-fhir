@@ -48,7 +48,7 @@ Proper Visit documentation ensures continuity of care, supports clinical decisio
 4. **Billing for Your Visit**
    - On the “Details & Billing” tab, you will also see the individual Charge Items related to the Visit which will need to be configured as part of your Care Template ahead of time (see [“Setting Up Care Templates”](#setting-up-care-templates-via-afiax-admin-app) )
    - Once billing details are finalized, you can export a claim as a CMS 1500 form to submit for billing.
-   - Afiax Enterprise can also connect billing workflows to partner services such as Stedi and Candid Health where required
+   - Afiax Clinical Suite can also connect billing workflows to partner services such as a facility's existing billing partners where required
      - To discuss these integrations, contact [info@afiax.africa](mailto:info@afiax.africa)
 
 ---

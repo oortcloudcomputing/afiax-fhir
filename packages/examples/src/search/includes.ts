@@ -39,7 +39,7 @@ let response: Resource[] =
       valueCodeableConcept: {
         coding: [{ code: '260385009', display: 'Negative', system: SNOMED }],
       },
-      subject: { reference: 'Patient/1', display: 'Homer Simpson III' },
+      subject: { reference: 'Patient/1', display: 'Baraka Otieno III' },
       effectiveDateTime: '2022-11-01T19:33:00.000Z',
     },
     {
@@ -49,7 +49,7 @@ let response: Resource[] =
         versionId: '98a92482-bc3b-4f09-b7ce-08fea48fa135',
         lastUpdated: '2023-03-22T03:05:21.361Z',
       },
-      name: [{ given: ['Homer'], family: 'Simpson', suffix: ['III'] }],
+      name: [{ given: ['Baraka'], family: 'Otieno', suffix: ['III'] }],
       gender: 'male',
       birthDate: '1956-05-12',
     },
@@ -71,7 +71,7 @@ let response: Resource[] =
       valueCodeableConcept: {
         coding: [{ code: '10828004', display: 'Positive', system: SNOMED }],
       },
-      subject: { reference: 'Patient/1', display: 'Homer Simpson III' },
+      subject: { reference: 'Patient/1', display: 'Baraka Otieno III' },
       effectiveDateTime: '2023-02-04T11:45:00.000Z',
     },
     {
@@ -91,7 +91,7 @@ let response: Resource[] =
       valueCodeableConcept: {
         coding: [{ code: '260385009', display: 'Negative', system: SNOMED }],
       },
-      subject: { reference: 'Patient/2', display: 'Lisa Simpson' },
+      subject: { reference: 'Patient/2', display: 'Neema Otieno' },
       effectiveDateTime: '2022-06-12T16:03:00.000Z',
       meta: { versionId: 'd4c4e4c7-a867-4b90-afd6-1c2bb84158de', lastUpdated: '2022-12-21T01:55:34.799Z' },
     },
@@ -102,7 +102,7 @@ let response: Resource[] =
         versionId: '98a92482-bc3b-4f09-b7ce-08fea48fa135',
         lastUpdated: '2023-03-22T03:05:21.361Z',
       },
-      name: [{ given: ['Lisa'], family: 'Simpson' }],
+      name: [{ given: ['Neema'], family: 'Otieno' }],
       gender: 'female',
       birthDate: '2015-08-13',
     },
@@ -150,14 +150,14 @@ response =
       valueCodeableConcept: {
         coding: [{ code: '260385009', display: 'Negative', system: SNOMED }],
       },
-      subject: { reference: 'Patient/1', display: 'Homer Simpson III' },
+      subject: { reference: 'Patient/1', display: 'Baraka Otieno III' },
       effectiveDateTime: '2022-11-01T19:33:00.000Z',
     },
     {
       resourceType: 'Patient',
       id: '1',
       meta: { versionId: '98a92482-bc3b-4f09-b7ce-08fea48fa135', lastUpdated: '2023-03-22T03:05:21.361Z' },
-      name: [{ given: ['Homer'], family: 'Simpson', suffix: ['III'] }],
+      name: [{ given: ['Baraka'], family: 'Otieno', suffix: ['III'] }],
       gender: 'male',
       birthDate: '1956-05-12',
       generalPractitioner: [{ reference: 'Practitioner/1' }],
@@ -179,7 +179,7 @@ response =
       valueCodeableConcept: {
         coding: [{ code: '10828004', display: 'Positive', system: SNOMED }],
       },
-      subject: { reference: 'Patient/1', display: 'Homer Simpson III' },
+      subject: { reference: 'Patient/1', display: 'Baraka Otieno III' },
       effectiveDateTime: '2023-02-04T11:45:00.000Z',
     },
     {
@@ -192,7 +192,7 @@ response =
       valueCodeableConcept: {
         coding: [{ code: '260385009', display: 'Negative', system: SNOMED }],
       },
-      subject: { reference: 'Patient/2', display: 'Lisa Simpson' },
+      subject: { reference: 'Patient/2', display: 'Neema Otieno' },
       effectiveDateTime: '2022-06-12T16:03:00.000Z',
       meta: { versionId: 'd4c4e4c7-a867-4b90-afd6-1c2bb84158de', lastUpdated: '2022-12-21T01:55:34.799Z' },
     },
@@ -203,7 +203,7 @@ response =
         versionId: '98a92482-bc3b-4f09-b7ce-08fea48fa135',
         lastUpdated: '2023-03-22T03:05:21.361Z',
       },
-      name: [{ given: ['Lisa'], family: 'Simpson' }],
+      name: [{ given: ['Neema'], family: 'Otieno' }],
       gender: 'female',
       birthDate: '2015-08-13',
       generalPractitioner: [{ reference: 'Practitioner/1' }],
@@ -213,18 +213,18 @@ response =
 
 // start-block relatedPersonTs
 await medplum.searchResources('Patient', {
-  _id: 'lisa-simpson',
+  _id: 'neema-otieno',
   _revinclude: 'RelatedPerson:patient',
 });
 // end-block relatedPersonTs
 
 /*
 // start-block relatedPersonCli
-medplum get 'Patient?_id=lisa-simpson&_revinclude=RelatedPerson:patient'
+medplum get 'Patient?_id=neema-otieno&_revinclude=RelatedPerson:patient'
 // end-block relatedPersonCli
 
 // start-block relatedPersonCurl
-curl 'https://api.medplum.com/fhir/R4/Patient?_id=lisa-simpson&_revinclude=RelatedPerson:patient' \
+curl 'https://api.medplum.com/fhir/R4/Patient?_id=neema-otieno&_revinclude=RelatedPerson:patient' \
   -H 'authorization: Bearer $ACCESS_TOKEN' \
   -H 'content-type: application/fhir+json' \
 // end-block relatedPersonCurl
@@ -232,7 +232,7 @@ curl 'https://api.medplum.com/fhir/R4/Patient?_id=lisa-simpson&_revinclude=Relat
 
 // start-block relatedPersonPatientTs
 await medplum.searchResources('Patient', {
-  _id: 'lisa-simpson',
+  _id: 'neema-otieno',
   _revinclude: 'RelatedPerson:patient',
   '_revinclude:iterate': 'Patient:link',
 });
@@ -240,11 +240,11 @@ await medplum.searchResources('Patient', {
 
 /*
 // start-block relatedPersonPatientCli
-medplum get 'Patient?_id=lisa-simpson&_revinclude=RelatedPerson:patient&_revinclude:iterate=Patient:link'
+medplum get 'Patient?_id=neema-otieno&_revinclude=RelatedPerson:patient&_revinclude:iterate=Patient:link'
 // end-block relatedPersonPatientCli
 
 // start-block relatedPersonPatientCurl
-curl 'https://api.medplum.com/fhir/R4/Patient?_id=lisa-simpson&_revinclude=RelatedPerson:patient&_revinclude:iterate=Patient:link' \
+curl 'https://api.medplum.com/fhir/R4/Patient?_id=neema-otieno&_revinclude=RelatedPerson:patient&_revinclude:iterate=Patient:link' \
   -H 'authorization: Bearer $ACCESS_TOKEN' \
   -H 'content-type: application/fhir+json' \
 // end-block relatedPersonPatientCurl
@@ -272,7 +272,7 @@ curl 'https://api.medplum.com/fhir/R4/Location?_id=example-location&_revinclude=
 
 // start-block careTeamTs
 await medplum.searchResources('Patient', {
-  _id: 'homer-simpson',
+  _id: 'baraka-otieno',
   _revinclude: 'CareTeam:patient',
   '_include:iterate': 'CareTeam:participant',
 });
@@ -280,11 +280,11 @@ await medplum.searchResources('Patient', {
 
 /*
 // start-block careTeamCli
-medplum get 'Patient?_id=homer-simpson&_revinclude=CareTeam:patient&_include:iterate=CareTeam:participant'
+medplum get 'Patient?_id=baraka-otieno&_revinclude=CareTeam:patient&_include:iterate=CareTeam:participant'
 // end-block careTeamCli
 
 // start-block careTeamCurl
-curl 'https://api.medplum.com/fhir/R4/Patient?_id=homer-simpson&_revinclude=CareTeam:patient&_include:iterate=CareTeam:participant' \
+curl 'https://api.medplum.com/fhir/R4/Patient?_id=baraka-otieno&_revinclude=CareTeam:patient&_include:iterate=CareTeam:participant' \
 	-H 'authorization: Bearer $ACCESS_TOKEN' \
   -H 'content-type: application/fhir+json' \
 // end-block careTeamCurl

@@ -13,7 +13,7 @@ The `$clone` operation creates a complete copy of an Afiax project, including al
 - **Cloning Specific Resources**: Selectively clone bots, questionnaires, or other resources
 
 :::caution Performed by Oortcloud
-This operation requires super admin privileges, which are only available on self-hosted Afiax deployments. If you are using Afiax's cloud-hosted service and need to clone a project, please contact [Afiax support](/contact).
+This operation requires super admin privileges, which only Oortcloud's platform team has. If you are using Afiax's cloud-hosted service and need to clone a project, please contact [Afiax support](/contact).
 :::
 
 ## Invocation

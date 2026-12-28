@@ -1,0 +1,76 @@
+---
+sidebar_position: 7
+description: Let patients pay for a visit with M-Pesa, and confirm the payment safely.
+---
+
+import CodeBlock from '@theme/CodeBlock';
+import page from '!!raw-loader!@site/static/samples/my-afiax/PayPage.tsx';
+
+# Take M-Pesa payments
+
+In this guide, a patient types their number, gets a prompt on their phone and enters their PIN. The app then shows that the payment arrived.
+
+![The pay page, asking the patient to check their phone](/img/my-afiax/pay.webp)
+
+## Which way to use
+
+| Your facility | Use |
+| --- | --- |
+| Already bills through Afiax Clinical Suite | [Afiax Pay](/docs/integration/afiax-pay). It records the payment against the visit and the claim for you. |
+| Has its own Till or Paybill, and your app does the billing | This guide, with your own Daraja account. |
+
+## How it fits together
+
+Your app never talks to M-Pesa directly. A small server of yours does, because it holds your secret keys and sets the price:
+
+1. The app asks your server for a payment.
+2. Your server asks M-Pesa to prompt the patient's phone.
+3. The patient enters their PIN.
+4. Your server asks M-Pesa whether it was paid, and tells the app.
+
+## Set up your server
+
+Follow [Take an M-Pesa payment](https://developers.oortcloudcomputing.co.ke/tutorials/mpesa-payment/) on the Oortcloud developer site. It gives you a small server to run and a free M-Pesa sandbox. When you start the server, set its port to 4000:
+
+```bash
+PORT=4000 node server.mjs
+```
+
+## Add the page
+
+1. Create `src/pages/PayPage.tsx`:
+
+   <CodeBlock language="tsx" title="src/pages/PayPage.tsx">{page}</CodeBlock>
+
+2. In `src/Router.tsx`, add its address:
+
+   ```tsx
+   import { PayPage } from './pages/PayPage';
+
+   <Route path="pay" element={<PayPage />} />;
+   ```
+
+3. In `vite.config.ts`, replace the `proxy` setting, so that the app can reach your server while you develop:
+
+   ```ts
+   proxy: {
+     ...(target ? Object.fromEntries(serverPaths.map((path) => [path, { target, changeOrigin: true }])) : {}),
+     '/payments/': { target: 'http://localhost:4000', rewrite: (path) => path.replace('/payments', '') },
+   },
+   ```
+
+4. Run `npm run dev:offline`, and open `http://localhost:3000/offline.html#/pay`.
+
+When you go live, set up the same `/payments/` route on your web server.
+
+## Before you take real money
+
+- **Know who is paying.** The sample server accepts a request from anyone. Send the patient's access token with each request, and have your server check it with Afiax.
+- **Set prices on the server.** Anyone can change a price in the browser.
+- **Never trust the callback alone.** Ask M-Pesa for the result, as the sample does. A forged callback can otherwise mark a visit as paid.
+- **Expect the network to drop.** If the answer is late, the page asks the patient to check their messages before they pay again, so nobody pays twice.
+- **Save payments in a database.** The sample forgets them when it restarts.
+
+## What's next
+
+[Test it and go live](./go-live.mdx).

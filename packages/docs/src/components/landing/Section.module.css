@@ -4,8 +4,8 @@
 }
 
 .section pre {
-  background-color: #faf8ff;
-  border-radius: 2rem;
+  background-color: var(--brand-soft);
+  border-radius: 0;
   padding: 3rem;
   flex: 1;
   font-size: 16px;
@@ -16,5 +16,5 @@
 }
 
 .section code {
-  color: #569aff;
+  color: var(--ifm-color-primary);
 }

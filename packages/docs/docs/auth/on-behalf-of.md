@@ -98,6 +98,6 @@ Here is the resulting FHIR JSON:
       "display": "My Test User"
     }
   },
-  "name": [{ "given": ["Homer"], "family": "Simpson" }]
+  "name": [{ "given": ["Baraka"], "family": "Otieno" }]
 }
 ```

@@ -1,32 +1,14 @@
-# Pediatrics
+---
+title: Mothers and children
+---
 
-Pediatric care models often need more flexible family access, communication-heavy workflows, and stronger operational
-coordination than adult-first systems assume. Afiax can support pediatric delivery patterns on the same Afiax core
-without forcing pediatric teams into generic workflow assumptions.
+# Mothers and children
 
-## Common pediatric requirements
+A mother manages her own visits, her baby's vaccines and her older child's cough, usually on one phone. Build for her.
 
-- caregiver access to one or more children
-- messaging and asynchronous follow-up
-- referral coordination and record requests
-- task-heavy administrative operations
-- scheduling across pediatricians, specialists, and support teams
+- Add [antenatal and clinic visits](/docs/my-afiax/add-a-page) to My Afiax
+- Record [immunizations](/docs/api/fhir/resources/immunization) and growth measurements
+- Link a child to a parent with [family relationships](/docs/fhir-datastore/family-relationships)
+- Write in [the language that she speaks](/docs/my-afiax/make-it-yours)
 
-## Platform capabilities
-
-- **caregiver and family access:** use access-control and relationship patterns to support guardians and siblings
-- **communications:** support patient-parent-provider messaging and asynchronous encounter workflows
-- **tasks and coordination:** route front-desk, referral, and clinician work through task-based workflow
-- **records and continuity:** preserve a longitudinal child record while supporting referrals and partner access
-
-## Why this matters
-
-Pediatric workflows are a strong example of why Afiax should remain configurable at the workflow and access-policy
-layer while keeping Afiax as the canonical record layer.
-
-## Related docs
-
-- [Family relationships](/docs/fhir-datastore/family-relationships)
-- [Asynchronous encounters](/docs/communications/async-encounters)
-- [Tasks](/docs/careplans/tasks)
-- [Access control](/docs/access/access-policies)
+Take care when you [match children's records](/docs/connect/match-patients). They often share a parent's phone and ID number.

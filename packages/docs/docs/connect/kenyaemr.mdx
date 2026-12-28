@@ -1,0 +1,157 @@
+---
+sidebar_position: 2
+description: Send patients and vital signs from KenyaEMR to Afiax, from a small script inside the facility.
+---
+
+import CodeBlock from '@theme/CodeBlock';
+import sync from '!!raw-loader!@site/static/samples/connect/kenyaemr-sync.mjs';
+
+# Connect KenyaEMR to Afiax
+
+KenyaEMR is an [OpenMRS](https://openmrs.org/) system built for Kenya's Ministry of Health. Since version 19.2 it's released under the name TaifaCare. In this guide, a small script reads new and changed records from KenyaEMR and sends them to Afiax, so that patients can see them in My Afiax or in your app.
+
+The script also works with other OpenMRS systems that have the FHIR2 module. You change the names of the identifiers.
+
+## How it works
+
+```mermaid
+flowchart LR
+  subgraph facility[Inside the facility]
+    emr[(KenyaEMR)] -->|FHIR API| script[Sync script]
+  end
+  script -->|HTTPS, outgoing only| afiax[(Afiax FHIR)]
+  afiax --> app[My Afiax or your app]
+```
+
+- The script runs on a computer inside the facility. It only makes outgoing connections, so you don't open KenyaEMR to the internet.
+- It asks KenyaEMR for what changed since the last run. If the internet is down, nothing is lost: the next run starts from the same point.
+- It never writes to KenyaEMR.
+
+## Before you begin
+
+- Written permission from the facility. See [Before you connect anything](./index.mdx#before-you-connect-anything).
+- A test copy of KenyaEMR with made-up patients. Don't start on the live one.
+- A [free Afiax project](/docs/tutorials/register), with its client ID and secret.
+- A computer on the facility's network that stays on, with [Node.js](https://nodejs.org/) 22 or later.
+
+## Check what your KenyaEMR can do
+
+Releases and facilities differ, so check first. Replace `localhost:8080` with the address of the KenyaEMR server:
+
+```bash
+curl -s http://localhost:8080/openmrs/ws/fhir2/R4/metadata | jq '{fhirVersion, resources: [.rest[0].resource[].type]}'
+```
+
+If you get a list that includes `Patient` and `Observation`, carry on. If you get a 404, the FHIR2 module isn't installed. Ask whoever supports the facility's KenyaEMR to add it.
+
+Good to know about this API:
+
+- **Orders are mostly read-only.** You can read prescriptions and test requests, but don't plan to create them this way.
+- **A corrected observation is a new record.** OpenMRS gives it a new ID, and doesn't say which one it replaced.
+- **Lists come in pages** of 10 by default, and 100 at most, unless the facility changed the setting.
+
+## Create an account for the script
+
+1. In KenyaEMR, create a user named, for example, `afiax-sync`. Don't use a person's account.
+2. Give it only the privileges to view patients, encounters and observations.
+3. Choose a long password **without a colon (`:`)**. The FHIR2 module reads the password only up to the first one.
+
+Check that it works:
+
+```bash
+curl -s -u 'afiax-sync:YOUR_PASSWORD' "http://localhost:8080/openmrs/ws/fhir2/R4/Patient?_count=1" | jq '.entry[0].resource.identifier'
+```
+
+Look at `type.text` on each identifier. The script uses those names.
+
+## Set up the script
+
+1. [Download `kenyaemr-sync.mjs`](pathname:///samples/connect/kenyaemr-sync.mjs), or copy it from [the end of this page](#the-script).
+2. Look at `identifierSystems` and `measurements` near the top. Remove anything that the facility didn't agree to share.
+3. Set the addresses and credentials:
+
+   ```bash
+   export EMR_BASE_URL="http://localhost:8080/openmrs/ws/fhir2/R4"
+   export EMR_USER="afiax-sync"
+   export EMR_PASSWORD="YOUR_PASSWORD"
+   export AFIAX_BASE_URL="https://fhir.uat.afiax.africa"
+   export AFIAX_CLIENT_ID="YOUR_CLIENT_ID"
+   export AFIAX_CLIENT_SECRET="YOUR_CLIENT_SECRET"
+   export SOURCE_SYSTEM="https://YOUR_DOMAIN/kenyaemr/FACILITY_MFL_CODE"
+   ```
+
+   `SOURCE_SYSTEM` is a web address on a domain that you own. It doesn't have to open a page. It marks these records as this facility's, so that patient 1024 in Kisumu never becomes patient 1024 in Garissa.
+
+4. Count what it would send. This sends nothing:
+
+   ```bash
+   node kenyaemr-sync.mjs --dry-run
+   ```
+
+5. Send it:
+
+   ```bash
+   node kenyaemr-sync.mjs
+   ```
+
+6. Run it again. This time it sends only what changed in the last few minutes.
+
+## Run it every 15 minutes
+
+1. Save the `export` lines in a file named `/etc/afiax-sync.env` that only the script's user can read:
+
+   ```bash
+   sudo chown afiax-sync /etc/afiax-sync.env && sudo chmod 600 /etc/afiax-sync.env
+   ```
+
+2. Add this line to that user's `crontab`. `flock` stops two runs from overlapping:
+
+   ```text
+   */15 * * * * . /etc/afiax-sync.env && cd /opt/afiax-sync && flock -n sync.lock node kenyaemr-sync.mjs >> sync.log 2>&1
+   ```
+
+The log holds counts only, never names. Have someone look at it each week.
+
+## What gets sent
+
+| KenyaEMR | Afiax | Notes |
+| --- | --- | --- |
+| Name, sex, date of birth, phone | `Patient` | |
+| **OpenMRS ID**, **National ID**, **CR Number** | `Patient.identifier` | KenyaEMR describes the CR Number as the SHA identification number. Confirm with the facility how it's used. |
+| **Unique Patient Number** (CCC number) | *Not sent* | It shows that a person is in HIV care. |
+| Weight, height, temperature, heart rate | `Observation` | Only when KenyaEMR has a LOINC code for them. |
+| Systolic and diastolic pressure | One blood pressure `Observation` | KenyaEMR stores two. The script joins them, so that My Afiax can chart them. |
+
+### If measurements are missing
+
+KenyaEMR names its measurements with its own concepts, and adds LOINC codes where someone mapped them. Look at one:
+
+```bash
+curl -s -u 'afiax-sync:YOUR_PASSWORD' "http://localhost:8080/openmrs/ws/fhir2/R4/Observation?_count=1" | jq '.entry[0].resource.code.coding'
+```
+
+If there's no entry with `http://loinc.org`, ask the facility's KenyaEMR support to add the mapping. Don't guess a code from the name.
+
+## Before you go live
+
+- [ ] A clinician compared ten patients in both systems, reading by reading.
+- [ ] You checked that no HIV programme numbers or other private details reached Afiax.
+- [ ] You unplugged the internet during a run, and the next run caught up.
+- [ ] Someone gets a message when the script hasn't finished for a day.
+- [ ] You agreed how to handle [possible duplicates](./match-patients.md).
+
+The script has limits that you need to plan for:
+
+- **Deletions aren't copied.** A record that staff void in KenyaEMR stays in Afiax. Compare the two systems each month.
+- **Corrected readings appear twice**, because OpenMRS gives the correction a new ID.
+- **The first run can take hours** at a big facility. Run it on a weekend night.
+
+This guide was tested with a stand-in for KenyaEMR and a real Afiax FHIR server. Test it with your own version before you rely on it.
+
+## Send something back
+
+To show home readings or bookings in KenyaEMR, write to the same API. It accepts new `Observation` and `Encounter` records, but each encounter needs a type from that KenyaEMR's own list. Agree with the facility on who reviews them. A reading that nobody looks at is worse than no reading.
+
+## The script
+
+<CodeBlock language="js" title="kenyaemr-sync.mjs" showLineNumbers>{sync}</CodeBlock>

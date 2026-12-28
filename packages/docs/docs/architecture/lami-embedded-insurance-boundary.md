@@ -4,14 +4,14 @@ sidebar_position: 6
 
 # Lami Embedded Insurance Boundary
 
-This page defines how Lami fits into Afiax Enterprise as an embedded-insurance partner integration.
+This page defines how Lami fits into Afiax Clinical Suite as an embedded-insurance partner integration.
 
 Lami sits on the embedded-insurance rail around Afiax FHIR, Afiax Pay, and Afiax Billing. It does not replace the
 clinical core, the payments rail, or the country-pack reimbursement layer.
 
 ## Partner role
 
-Lami provides the partner-facing embedded-insurance capability in the Afiax Enterprise model.
+Lami provides the partner-facing embedded-insurance capability in the Afiax Clinical Suite model.
 
 In this role, the integration covers:
 
@@ -75,7 +75,7 @@ Afiax Billing provides:
 - receivable and settlement views
 - downstream reconciliation when partner insurance outcomes affect enterprise finance
 
-## What Lami provides to Afiax Enterprise
+## What Lami provides to Afiax Clinical Suite
 
 Lami provides the partner integration layer for embedded-insurance workflows.
 

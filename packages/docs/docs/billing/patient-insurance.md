@@ -31,7 +31,7 @@ Coverage in Afiax FHIR supports:
 
 ## Core elements
 
-The most important Coverage fields in the Afiax Enterprise workflow are:
+The most important Coverage fields in the Afiax Clinical Suite workflow are:
 
 - `Coverage.status`
 - `Coverage.beneficiary`

@@ -199,12 +199,12 @@ In some cases you may want to search for a [`Patient`](/docs/api/fhir/resources/
 ```mermaid
 flowchart TD
     subgraph Search Results
-        A(Patient/lisa-simpson)
+        A(Patient/neema-otieno)
     end
 
     subgraph _revinclude
-        B(RelatedPerson/marge-simpson)
-        C(RelatedPerson/homer-simpson)
+        B(RelatedPerson/achieng-otieno)
+        C(RelatedPerson/baraka-otieno)
     end
 
     B --> |patient| A
@@ -242,17 +242,17 @@ However, some models use the [`RelatedPerson`](/docs/api/fhir/resources/relatedp
 ```mermaid
 flowchart TD
     subgraph Search Results
-        A(Patient/lisa-simpson)
+        A(Patient/neema-otieno)
     end
 
     subgraph _revinclude
-        B(RelatedPerson/marge-lisa)
-        C(RelatedPerson/homer-lisa)
+        B(RelatedPerson/achieng-lisa)
+        C(RelatedPerson/baraka-lisa)
     end
 
     subgraph _revinclude:iterate
-        D(Patient/marge-simpson)
-        E(Patient/homer-simpson)
+        D(Patient/achieng-otieno)
+        E(Patient/baraka-otieno)
     end
 
     B --> |patient| A
@@ -347,11 +347,11 @@ You may want to display a [`Patient`](/docs/api/fhir/resources/patient) resource
 ```mermaid
 flowchart TD
     subgraph Search Results
-       A(Patient/homer-simpson)
+       A(Patient/baraka-otieno)
     end
 
     subgraph _revinclude
-        B(CareTeam/homer-care-team)
+        B(CareTeam/baraka-care-team)
     end
 
     subgraph _include:iterate

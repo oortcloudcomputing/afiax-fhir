@@ -1,0 +1,50 @@
+/*
+ * Afiax colors, from the Oortcloud Design System v0.4.5 (Afiax, Precision theme).
+ * --brand-8 is accent-dark, --brand-9 is action-bg-hover, and 0 to 3 are tints of accent.
+ * --brand-5 and --brand-6 are lighter, so that links stay readable on dark backgrounds.
+ */
+:root {
+  --brand-0: #f2fbf6;
+  --brand-0-rgb: 242, 251, 246;
+  --brand-1: #e6f6ee;
+  --brand-1-rgb: 230, 246, 238;
+  --brand-2: #b2e4ca;
+  --brand-2-rgb: 178, 228, 202;
+  --brand-3: #80d2a8;
+  --brand-3-rgb: 128, 210, 168;
+  --brand-5: #33b873;
+  --brand-5-rgb: 51, 184, 115;
+  --brand-6: #33b873;
+  --brand-6-rgb: 51, 184, 115;
+  --brand-8: #007a3b;
+  --brand-8-rgb: 0, 122, 59;
+  --brand-9: #006b33;
+  --brand-9-rgb: 0, 107, 51;
+  --brand-ink: #231f20;
+  --brand-soft: #f2f2f2;
+  --brand-line: #d9d9d9;
+}
+
+@font-face {
+  font-family: 'Archivo Variable';
+  font-style: normal;
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+  src: url(/fonts/archivo-latin-ext.woff2) format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F,
+    U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Archivo Variable';
+  font-style: normal;
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+  src: url(/fonts/archivo-latin.woff2) format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC,
+    U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}

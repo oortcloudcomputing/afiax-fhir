@@ -5,7 +5,15 @@ toc_max_heading_level: 4
 
 # Run the Stack
 
-Follow these instructions to get the complete Afiax stack running directly on your host machine.
+Follow these instructions to run the complete Afiax stack on your computer so that you can test a change to the Afiax
+source code.
+
+:::note For contributors only
+
+To build an app on Afiax, [create a free project](/docs/tutorials/register) instead. This local setup is for development
+only, and Oortcloud doesn't support it as a way to host Afiax.
+
+:::
 
 <div className="responsive-iframe-wrapper">
   <iframe width="560" height="315" src="https://www.youtube.com/embed/nf6OElRWOJ4" title="YouTube video player" frameborder="0"

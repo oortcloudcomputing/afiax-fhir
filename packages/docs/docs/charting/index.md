@@ -25,7 +25,7 @@ React components are available to aid in building a quick charting experience. [
 ```mermaid
 
 flowchart BT
-    homer[<table><thead><tr><th>Patient</th></tr></thead><tbody><tr><td>Homer Simpson</td></tr></tbody></table>]
+    baraka[<table><thead><tr><th>Patient</th></tr></thead><tbody><tr><td>Baraka Otieno</td></tr></tbody></table>]
     obsA[<table><thead><tr><th>Observation</th></tr></thead><tbody><tr><td>Heart Rate: 150 bpm</td></tr></tbody></table>]
     obsB[<table><thead><tr><th>Observation</th></tr></thead><tbody><tr><td>Pregnancy Status: 26 weeks</td></tr></tbody></table>]
     condition[<table><thead><tr><th>Condition</th></tr></thead><tbody><tr><td>Type II Diabetes</td></tr></tbody></table>]
@@ -34,13 +34,13 @@ flowchart BT
     immunization[<table><thead><tr><th>Immunization</th></tr></thead><tbody><tr><td>Fluvax</td></tr></tbody></table>]
     risk[<table><thead><tr><th>RiskAssessment</th></tr></thead><tbody><tr><td>Heart Attack: 10%</td></tr></tbody></table>]
 
-obsA -->|subject| homer
-obsB -->|subject| homer
-condition -->|subject| homer
-allergy -->|patient| homer
-medication -->|subject| homer
-immunization -->|patient| homer
-risk -->|subject| homer
+obsA -->|subject| baraka
+obsB -->|subject| baraka
+condition -->|subject| baraka
+allergy -->|patient| baraka
+medication -->|subject| baraka
+immunization -->|patient| baraka
+risk -->|subject| baraka
 
 
 ```
@@ -83,13 +83,13 @@ Some implementations have a library of [Questionnaires](/docs/questionnaires/) t
 
 flowchart BT
 
- app1[<table><thead><tr><th>Appointment</th></tr></thead><tbody><tr><td>Homer Simpson</td></tr><tr><td>Fall Assessment</td><tr></tbody></table>]
- encounter[<table><thead><tr><th>Encounter</th></tr></thead><tbody><tr><td>Homer Simpson</td></tr><tr><td>Fall Assessment Encounter</td><tr></tbody></table>]
- patient[<table><thead><tr><th>Patient</th></tr></thead><tbody><tr><td>Homer Simpson</td></tr></tbody></table>]
+ app1[<table><thead><tr><th>Appointment</th></tr></thead><tbody><tr><td>Baraka Otieno</td></tr><tr><td>Fall Assessment</td><tr></tbody></table>]
+ encounter[<table><thead><tr><th>Encounter</th></tr></thead><tbody><tr><td>Baraka Otieno</td></tr><tr><td>Fall Assessment Encounter</td><tr></tbody></table>]
+ patient[<table><thead><tr><th>Patient</th></tr></thead><tbody><tr><td>Baraka Otieno</td></tr></tbody></table>]
  condition[<table><thead><tr><th>Condition</th></tr></thead><tbody><tr><td>Arthritis</td></tr></tbody></table>]
 
  subgraph Results
-   note[<table><thead><tr><th>Clinical Impression</th></tr></thead><tbody><tr><td>Homer Simpson</td></tr><tr><td>Fall Assessment Note</td><tr></tbody></table>]
+   note[<table><thead><tr><th>Clinical Impression</th></tr></thead><tbody><tr><td>Baraka Otieno</td></tr><tr><td>Fall Assessment Note</td><tr></tbody></table>]
    obs1[<table><thead><tr><th>Observation</th></tr></thead><tbody><tr><td>Heart Rate: 150 bpm</td></tr></tbody></table>]
    ra1[<table><thead><tr><th>RiskAssessment</th></tr></thead><tbody><tr><td>Fall Risk: 80%</td></tr></tbody></table>]
  end

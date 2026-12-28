@@ -31,6 +31,8 @@ describe('Admin Invite', () => {
 
   beforeAll(async () => {
     const config = await loadTestConfig();
+    // Invites use serializable transactions, which other suites' changes to the same tables can interrupt
+    config.transactionAttempts = 6;
     config.emailProvider = 'awsses';
     await withTestContext(() => initApp(app, config));
   });

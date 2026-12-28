@@ -17,13 +17,13 @@ await medplum.executeBatch({
     {
       request: {
         method: 'GET',
-        url: 'Patient/homer-simpson',
+        url: 'Patient/baraka-otieno',
       },
     },
     {
       request: {
         method: 'GET',
-        url: 'Patient/marge-simpson',
+        url: 'Patient/achieng-otieno',
       },
     },
   ],
@@ -39,13 +39,13 @@ medplum post Bundle '
       {
         "request": {
           "method": "GET",
-          "url": "Patient/homer-simpson",
+          "url": "Patient/baraka-otieno",
         },
       },
       {
         "request": {
           "method": "GET",
-          "url": "Patient/marge-simpson",
+          "url": "Patient/achieng-otieno",
         },
       },
     ],
@@ -64,13 +64,13 @@ curl 'https://api.medplum.com/fhir/R4' \
       {
         "request": {
           "method": "GET",
-          "url": "Patient/homer-simpson",
+          "url": "Patient/baraka-otieno",
         },
       },
       {
         "request": {
           "method": "GET",
-          "url": "Patient/marge-simpson",
+          "url": "Patient/achieng-otieno",
         },
       },
     ],
@@ -106,13 +106,13 @@ const batchCreate: Bundle =
           identifier: [
             {
               system: 'https://example-org.com/patient-ids',
-              value: 'homer-simpson',
+              value: 'baraka-otieno',
             },
           ],
           name: [
             {
-              family: 'Simpson',
-              given: ['Homer', 'Jay'],
+              family: 'Otieno',
+              given: ['Baraka', 'Jay'],
             },
           ],
         },
@@ -127,13 +127,13 @@ const batchCreate: Bundle =
           identifier: [
             {
               system: 'https://example-org.com/patient-ids',
-              value: 'marge-simpson',
+              value: 'achieng-otieno',
             },
           ],
           name: [
             {
-              family: 'Simpson',
-              given: ['Marge', 'Jacqueline'],
+              family: 'Otieno',
+              given: ['Achieng', 'Jacqueline'],
             },
           ],
         },
@@ -155,13 +155,13 @@ const history: Bundle =
       {
         request: {
           method: 'GET',
-          url: 'Patient/homer-simpson/_history',
+          url: 'Patient/baraka-otieno/_history',
         },
       },
       {
         request: {
           method: 'GET',
-          url: 'Patient/marge-simpson/_history',
+          url: 'Patient/achieng-otieno/_history',
         },
       },
       {
@@ -351,8 +351,8 @@ await medplum.createResource({
   resourceType: 'Patient',
   name: [
     {
-      family: 'Simpson',
-      given: ['Homer', 'Jay'],
+      family: 'Otieno',
+      given: ['Baraka', 'Jay'],
     },
   ],
 });
@@ -380,8 +380,8 @@ patientsToCreate.push(
     resourceType: 'Patient',
     name: [
       {
-        family: 'Simpson',
-        given: ['Homer', 'Jay'],
+        family: 'Otieno',
+        given: ['Baraka', 'Jay'],
       },
     ],
   })

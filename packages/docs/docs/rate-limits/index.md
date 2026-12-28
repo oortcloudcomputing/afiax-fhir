@@ -16,7 +16,7 @@ send many requests in quick succession may receive HTTP error responses with sta
 
 All rate limits are calculated per IP address over a one minute window.
 
-Rate limits can be increased for paid plans. Please [contact us](mailto:info+rate-limits@medplum.com?subject=Increase%20rate%20limits) for more information.
+Rate limits can be increased for paid plans. Please [contact us](mailto:support@afiax.africa?subject=Increase%20rate%20limits) for more information.
 
 ## FHIR Interaction Load Rate Limit
 

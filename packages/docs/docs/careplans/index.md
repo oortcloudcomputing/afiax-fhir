@@ -27,7 +27,7 @@ flowchart LR
    T2 -->|focus| F2
    end
 
-   CarePlan-->|subject| D[<table><thead><tr><th>Patient</th></tr></thead><tbody><tr><td>Homer Simpson</td></tr></tbody></table>]
+   CarePlan-->|subject| D[<table><thead><tr><th>Patient</th></tr></thead><tbody><tr><td>Baraka Otieno</td></tr></tbody></table>]
    CarePlan -->|goal| Goal
    CarePlan -->|activity| T1
    CarePlan -->|activity| T2

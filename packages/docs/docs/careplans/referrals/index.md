@@ -24,7 +24,7 @@ React components are available to aid in building a quick referral experience. [
 
 flowchart BT
     referral[<table><thead><tr><th>ServiceRequest</th></tr></thead><tbody><tr><td>Cardiology Referral</td></tr></tbody></table>]
-    patient[<table><thead><tr><th>Patient</th></tr></thead><tbody><tr><td>Homer Simpson</td></tr></tbody></table>]
+    patient[<table><thead><tr><th>Patient</th></tr></thead><tbody><tr><td>Baraka Otieno</td></tr></tbody></table>]
     requester[<table><thead><tr><th>Practitioner</th></tr></thead><tbody><tr><td>Dr. Julius Hibbert</td></tr></tbody></table>]
     performer[<table><thead><tr><th>Practitioner</th></tr></thead><tbody><tr><td>Dr. Nick Riviera</td></tr></tbody></table>]
     condition[<table><thead><tr><th>Condition</th></tr></thead><tbody><tr><td>Chest Pain</td></tr></tbody></table>]

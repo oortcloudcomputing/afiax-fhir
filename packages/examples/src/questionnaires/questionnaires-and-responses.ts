@@ -273,18 +273,18 @@ const response: QuestionnaireResponse =
   // start-block response
   {
     resourceType: 'QuestionnaireResponse',
-    id: 'homer-simpson-conditional-response',
+    id: 'baraka-otieno-conditional-response',
     status: 'completed',
     questionnaire: 'http://example.org/Questionnaires/conditional-questionnaire',
     subject: {
-      reference: 'Patient/homer-simpson',
+      reference: 'Patient/baraka-otieno',
     },
     author: {
-      reference: 'Patient/homer-simpson',
+      reference: 'Patient/baraka-otieno',
     },
     authored: '2023-11-18',
     source: {
-      reference: 'Patient/homer-simpson',
+      reference: 'Patient/baraka-otieno',
     },
     item: [
       {

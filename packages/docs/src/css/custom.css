@@ -6,29 +6,34 @@
 
 /* Import Open Color for standard color definitions. */
 @import 'open-color/open-color.css';
+@import './brand.css';
 
 /* You can override the default Infima variables here. */
 :root {
   --ifm-font-size-base: 16px;
   --ifm-code-font-size: 95%;
-  --ifm-font-family-base: 'Poppins', sans-serif;
-  --ifm-color-primary: var(--oc-grape-8);
-  --ifm-color-primary-dark: var(--oc-grape-8);
-  --ifm-color-primary-darker: var(--oc-grape-9);
-  --ifm-color-primary-darkest: var(--oc-grape-9);
-  --ifm-color-primary-light: var(--oc-grape-2);
-  --ifm-color-primary-lighter: var(--oc-grape-1);
-  --ifm-color-primary-lightest: var(--oc-grape-0);
-  --ifm-heading-color: #000000;
+  --ifm-font-family-base: 'Archivo Variable', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  --ifm-color-primary: var(--brand-8);
+  --ifm-color-primary-dark: var(--brand-8);
+  --ifm-color-primary-darker: var(--brand-9);
+  --ifm-color-primary-darkest: var(--brand-9);
+  --ifm-color-primary-light: var(--brand-2);
+  --ifm-color-primary-lighter: var(--brand-1);
+  --ifm-color-primary-lightest: var(--brand-0);
+  --ifm-heading-color: var(--brand-ink);
+  --ifm-global-radius: 0;
+  --ifm-button-border-radius: 0;
+  --ifm-code-border-radius: 0;
+  --ifm-heading-font-weight: 500;
   --code-block-shadow: rgba(0, 0, 0, 0.15) 0 2px 4px;
   --img-block-shadow: rgba(0, 0, 0, 0.15) 0 2px 4px;
   --docusaurus-highlighted-code-line-bg: rgba(72, 77, 91, 0.2);
 
-  --ifm-footer-background-color: black;
+  --ifm-footer-background-color: var(--brand-ink);
   --ifm-footer-color: var(--oc-gray-7);
   --ifm-footer-title-color: var(--oc-gray-7);
   --ifm-footer-link-color: var(--oc-gray-0);
-  --ifm-footer-link-hover-color: var(--oc-grape-6);
+  --ifm-footer-link-hover-color: var(--brand-6);
   --ifm-footer-padding-vertical: 80px;
 
   --layout-max-width: 80rem;
@@ -40,17 +45,19 @@
 *,
 *::before,
 *::after {
-  font-feature-settings: 'ss02' on, 'ss04' on;
+  font-feature-settings:
+    'ss02' on,
+    'ss04' on;
 }
 
 [data-theme='dark'] {
-  --ifm-color-primary: var(--oc-grape-5);
-  --ifm-color-primary-dark: #6646af;
-  --ifm-color-primary-darker: #402c6e;
-  --ifm-color-primary-darkest: #19122c;
-  --ifm-color-primary-light: #ba9ff9;
-  --ifm-color-primary-lighter: #ba9ff9;
-  --ifm-color-primary-lightest: #ded1fc;
+  --ifm-color-primary: var(--brand-5);
+  --ifm-color-primary-dark: #00a650;
+  --ifm-color-primary-darker: #00a650;
+  --ifm-color-primary-darkest: var(--brand-8);
+  --ifm-color-primary-light: #5cc78f;
+  --ifm-color-primary-lighter: #5cc78f;
+  --ifm-color-primary-lightest: #99dcb9;
   --ifm-heading-color: #ffffff;
   --code-block-shadow: rgba(0, 0, 0, 0.35) 0 2px 4px;
   --img-block-shadow: rgba(0, 0, 0, 0.95) 0 2px 4px;
@@ -141,62 +148,6 @@
   --ifm-alert-border-color: var(--oc-red-5);
 }
 
-@font-face {
-  font-family: 'Poppins';
-  font-style: italic;
-  font-weight: 400;
-  src: url(/fonts/Poppins-Italic-400.woff2) format('woff2');
-}
-
-@font-face {
-  font-family: 'Poppins';
-  font-style: normal;
-  font-weight: 200;
-  src: url(/fonts/Poppins-200.woff2) format('woff2');
-}
-
-@font-face {
-  font-family: 'Poppins';
-  font-style: normal;
-  font-weight: 300;
-  src: url(/fonts/Poppins-300.woff2) format('woff2');
-}
-
-@font-face {
-  font-family: 'Poppins';
-  font-style: normal;
-  font-weight: 400;
-  src: url(/fonts/Poppins-400.woff2) format('woff2');
-}
-
-@font-face {
-  font-family: 'Poppins';
-  font-style: normal;
-  font-weight: 500;
-  src: url(/fonts/Poppins-500.woff2) format('woff2');
-}
-
-@font-face {
-  font-family: 'Poppins';
-  font-style: normal;
-  font-weight: 600;
-  src: url(/fonts/Poppins-600.woff2) format('woff2');
-}
-
-@font-face {
-  font-family: 'Poppins';
-  font-style: normal;
-  font-weight: 700;
-  src: url(/fonts/Poppins-700.woff2) format('woff2');
-}
-
-@font-face {
-  font-family: 'Poppins';
-  font-style: normal;
-  font-weight: 800;
-  src: url(/fonts/Poppins-800.woff2) format('woff2');
-}
-
 .docusaurus-highlight-code-line {
   background-color: rgba(0, 0, 0, 0.1);
   display: block;
@@ -232,9 +183,14 @@ html[data-theme='dark'] .docusaurus-highlight-code-line {
   background-color: var(--docsearch-searchbox-background) !important;
 }
 
+h1,
+h2 {
+  font-stretch: 125%;
+}
+
 h1 {
   font-style: normal;
-  font-weight: 600;
+  font-weight: 500;
   font-size: 44px;
   line-height: 130%;
 }
@@ -374,7 +330,7 @@ li.theme-doc-sidebar-item-link:not(:first-child) strong {
 }
 
 .navbar-btn {
-  border-radius: 50px !important;
+  border-radius: 0 !important;
   padding: 12px 20px !important;
   font-size: 14px !important;
   line-height: 100%;
@@ -390,8 +346,8 @@ li.theme-doc-sidebar-item-link:not(:first-child) strong {
 }
 
 .navbar-btn.navbar-btn-outlined:hover {
-  color: var(--oc-grape-8);
-  border-color: var(--oc-grape-8);
+  color: var(--ifm-color-primary);
+  border-color: var(--brand-8);
   background-color: transparent;
 }
 
@@ -401,19 +357,18 @@ li.theme-doc-sidebar-item-link:not(:first-child) strong {
 }
 
 [data-theme='dark'] .navbar-btn.navbar-btn-outlined:hover {
-  color: var(--oc-grape-5);
-  border-color: var(--oc-grape-5);
+  color: var(--brand-5);
+  border-color: var(--brand-5);
   background-color: transparent;
 }
 
 .navbar-btn.navbar-btn-filled {
   order: 4;
-  background-color: var(--oc-grape-8);
-  border-color: var(--oc-grape-8);
+  background-color: var(--brand-8);
+  border-color: var(--brand-8);
 }
 
 .navbar-btn.navbar-btn-filled:hover {
-  background-color: var(--oc-grape-9);
-  border-color: var(--oc-grape-9);
+  background-color: var(--brand-9);
+  border-color: var(--brand-9);
 }
-

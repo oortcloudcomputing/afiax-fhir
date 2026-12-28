@@ -74,11 +74,8 @@ To switch to the SuperAdmin project or check if you are already in it, you can u
 
 ## Creating a Project
 
-#### Afiax App
-
-- Visit the https://app.afiax.africa/register or visit https://app.afiax.africa/signin and click the "Register" link
-- Sign in with an existing user, or enter the details for a new user account
-- Enter your project name
+- **For development:** [create a free project](/docs/tutorials/register) from your Oortcloud account.
+- **For production:** Oortcloud creates the project during [onboarding](/docs/afiax-cloud/plans-and-onboarding).
 
 ## Project Settings {#settings}
 

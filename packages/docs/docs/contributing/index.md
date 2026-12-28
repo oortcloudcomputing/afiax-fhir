@@ -6,7 +6,12 @@ sidebar_position: 1
 
 This section is for anyone who wants to change Afiax: fix a bug, add a feature, or improve these docs. You don't need to be an expert. Each page walks you through one task from start to finish.
 
-If you want to *use* Afiax rather than change it, start with the [App](/docs/app) or [API](/docs/api) docs instead.
+:::tip Building an app?
+
+You don't need this section or a local server. [Create a free project](/docs/tutorials/register), and follow the
+[quickstart](/docs/quickstart).
+
+:::
 
 ## Where to start
 
@@ -15,6 +20,7 @@ Follow these pages in order the first time:
 1. **[Local development setup](/docs/contributing/local-dev-setup)**: get a copy of the code onto your computer.
 2. **[Run the stack](/docs/contributing/run-the-stack)**: check your hardware, install the tools, then start the Afiax server and web app locally.
 3. **[Testing](/docs/contributing/testing)**: run the automated tests before you open a pull request.
+4. **[Kenya pack internals](/docs/contributing/kenya-pack-internals)**: the code map, operations, and tests for the Kenya country pack.
 
 ## How we work
 

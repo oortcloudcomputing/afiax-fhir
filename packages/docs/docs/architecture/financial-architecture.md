@@ -4,7 +4,7 @@ sidebar_position: 4
 
 # Afiax Financial Architecture
 
-This page defines the financial architecture around Afiax FHIR inside Afiax Enterprise.
+This page defines the financial architecture around Afiax FHIR inside Afiax Clinical Suite.
 
 Use it as the engineering guide for deciding where a financial workflow belongs, which system owns which state, and
 how write-back should work when payment or reimbursement outcomes affect the canonical clinical ledger.
@@ -51,7 +51,7 @@ In Kenya, this rail is implemented through the Kenya pack for SHA workflows.
 
 This rail is country-neutral and runs through Afiax Pay.
 
-Afiax Pay is the payment and wallet platform inside Afiax Enterprise.
+Afiax Pay is the payment and wallet platform inside Afiax Clinical Suite.
 
 It covers:
 
@@ -67,7 +67,7 @@ It covers:
 
 This rail runs through Afiax Billing.
 
-Afiax Billing is the enterprise finance and operations surface inside Afiax Enterprise.
+Afiax Billing is the enterprise finance and operations surface inside Afiax Clinical Suite.
 
 It covers:
 
@@ -82,7 +82,7 @@ It covers:
 
 Embedded insurance sits on top of the payment and finance rails and connects into reimbursement workflows when needed.
 
-In Afiax Enterprise, this rail uses:
+In Afiax Clinical Suite, this rail uses:
 
 - Afiax FHIR for clinical and coverage context
 - Afiax Pay for payment and premium orchestration

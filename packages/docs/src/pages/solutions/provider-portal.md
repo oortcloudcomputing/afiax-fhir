@@ -1,32 +1,11 @@
-# Provider and Partner Portal
+---
+title: Referral and partner portals
+---
 
-Afiax supports provider-facing and partner-facing portals for referrals, diagnostics, specialist coordination,
-distributed care delivery, and cross-organization collaboration.
+# Referral and partner portals
 
-## Common use cases
+A dispensary refers a patient to a county hospital, and then hears nothing. Close that gap: let both sides see the referral, the visit and the result.
 
-- referring clinician portals
-- specialist collaboration workspaces
-- diagnostics and results distribution
-- payer or partner visibility into controlled workflow data
-- shared reporting for distributed provider networks
-
-## Platform capabilities
-
-- **search and access controls:** give each partner the exact data scope they need
-- **communications and follow-up:** support provider-to-provider collaboration and referral-loop closure
-- **notifications:** trigger email, SMS, and other partner events through Bots
-- **documents and results:** share reports and linked records through structured workflows
-- **API access:** allow institutions and partners to connect directly to Afiax services when a portal is not enough
-
-## Why this matters
-
-Cross-organization coordination is a core Afiax use case. Provider and partner portals make the platform useful beyond
-the four walls of one facility while preserving auditability and access boundaries.
-
-## Related docs
-
-- [Communications](/products/communications)
-- [Interoperability engine](/products/integration)
-- [Access control](/docs/access/access-policies)
-- [Bots](/products/bots)
+- [Referrals](/docs/careplans/referrals) shows how to record and track one
+- [Access policies](/docs/access/access-policies) let a partner see only the patients that you share
+- [Tasks](/docs/careplans/tasks) show who has to act next
